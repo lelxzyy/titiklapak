@@ -83,6 +83,7 @@ export default function SunmorMap({
 }: SunmorMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const hasFitRouteForRef = useRef<string | null>(null);
   const layersRef = useRef<{
     boundary: L.LayerGroup;
     zones: L.LayerGroup;
@@ -280,7 +281,10 @@ export default function SunmorMap({
     if (!layers || !map) return;
 
     layers.route.clearLayers();
-    if (routeCoords.length < 2) return;
+    if (routeCoords.length < 2) {
+      hasFitRouteForRef.current = null;
+      return;
+    }
 
     // Outer black outline for crisp editorial contrast
     L.polyline(routeCoords, {
@@ -301,8 +305,12 @@ export default function SunmorMap({
       lineCap: "round",
     }).addTo(layers.route);
 
-    map.fitBounds(routeLine.getBounds(), { padding: [55, 55], maxZoom: 18 });
-  }, [routeCoords]);
+    const routeKey = selectedStandCode ?? "__route__";
+    if (hasFitRouteForRef.current !== routeKey) {
+      hasFitRouteForRef.current = routeKey;
+      map.fitBounds(routeLine.getBounds(), { padding: [55, 55], maxZoom: 17 });
+    }
+  }, [routeCoords, selectedStandCode]);
 
   return (
     <div

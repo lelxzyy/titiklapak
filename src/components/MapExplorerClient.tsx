@@ -84,6 +84,7 @@ export function MapExplorerClient({
   const [pickUserMode, setPickUserMode] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const watchIdRef = useRef<number | null>(null);
+  const hasCenteredLiveGpsRef = useRef(false);
 
   // Navigation route state
   const [isNavigating, setIsNavigating] = useState(false);
@@ -183,12 +184,16 @@ export function MapExplorerClient({
       return;
     }
     stopLiveWatch();
+    hasCenteredLiveGpsRef.current = false;
     setGpsMode("live");
     watchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
         const next: LatLng = [pos.coords.latitude, pos.coords.longitude];
         setUserPosition(next);
-        setCenterOverride(next);
+        if (!hasCenteredLiveGpsRef.current) {
+          hasCenteredLiveGpsRef.current = true;
+          setCenterOverride(next);
+        }
       },
       () => {
         setGpsError(
