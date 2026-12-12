@@ -1,0 +1,61 @@
+import { prisma } from "@/lib/db";
+import { computeStandStatus } from "@/lib/stand-status";
+import { Shell } from "@/components/Shell";
+import { MapExplorerClient } from "@/components/MapExplorerClient";
+import type { LatLng } from "@/lib/sunmor-graph";
+
+export const dynamic = "force-dynamic";
+
+export default async function MapPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ stand?: string }>;
+}) {
+  const { stand } = await searchParams;
+
+  const [boundaries, zones, stands, categories] = await Promise.all([
+    prisma.mapBoundary.findMany({ orderBy: { updatedAt: "desc" }, take: 1 }),
+    prisma.zone.findMany({ orderBy: { code: "asc" } }),
+    prisma.stand.findMany({
+      include: {
+        category: true,
+        zone: true,
+        products: { orderBy: { price: "asc" } },
+      },
+      orderBy: { code: "asc" },
+    }),
+    prisma.category.findMany({ orderBy: { name: "asc" } }),
+  ]);
+
+  let boundaryPolygon: LatLng[] = [];
+  if (boundaries[0]?.polygonJson) {
+    try {
+      boundaryPolygon = JSON.parse(boundaries[0].polygonJson) as LatLng[];
+    } catch {
+      boundaryPolygon = [];
+    }
+  }
+
+  const enrichedStands = stands.map((s) => ({
+    ...s,
+    computedStatus: computeStandStatus(s),
+    minPrice:
+      s.products.length > 0
+        ? Math.min(...s.products.map((p) => p.price))
+        : null,
+    availableCount: s.products.filter((p) => p.stockStatus !== "SOLD_OUT")
+      .length,
+  }));
+
+  return (
+    <Shell hideFooter>
+      <MapExplorerClient
+        boundaryPolygon={boundaryPolygon}
+        zones={zones}
+        stands={enrichedStands}
+        categories={categories}
+        initialStandCode={stand ?? null}
+      />
+    </Shell>
+  );
+}

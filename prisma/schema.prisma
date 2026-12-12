@@ -1,0 +1,96 @@
+// Smart Sunmor Database Schema
+// Using SQLite for zero-config local persistence.
+// To switch to PostgreSQL or MySQL, change provider = "postgresql" (or "mysql")
+// and update DATABASE_URL in .env.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("VISITOR") // VISITOR | MERCHANT | ADMIN
+  phone        String?
+  isVerified   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  stands       Stand[]
+}
+
+model Zone {
+  id          String  @id @default(cuid())
+  code        String  @unique // e.g., ZONA-A
+  name        String
+  description String
+  color       String
+  polygonJson String  // JSON array of [lat, lng]
+  centerLat   Float
+  centerLng   Float
+  stands      Stand[]
+}
+
+model MapBoundary {
+  id          String   @id @default(cuid())
+  name        String
+  polygonJson String   // JSON array of [lat, lng]
+  updatedAt   DateTime @updatedAt
+}
+
+model Category {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  name        String
+  image       String
+  accentColor String
+  stands      Stand[]
+}
+
+model Stand {
+  id              String    @id @default(cuid())
+  code            String    @unique // e.g., SM-B012
+  name            String
+  ownerName       String
+  description     String
+  image           String
+  categoryId      String
+  category        Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  zoneId          String
+  zone            Zone      @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  merchantId      String?
+  merchant        User?     @relation(fields: [merchantId], references: [id], onDelete: SetNull)
+  lat             Float
+  lng             Float
+  openDays        String    @default("Sunday")
+  openTime        String    @default("06:00")
+  closeTime       String    @default("11:30")
+  manualStatus    String    @default("OPEN") // OPEN | CLOSED | NOT_OPEN_YET | TEMPORARILY_UNAVAILABLE | RELOCATED
+  statusNote      String?
+  statusUpdatedAt DateTime  @default(now())
+  isFeatured      Boolean   @default(false)
+  isVerified      Boolean   @default(true)
+  visitCount      Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  products        Product[]
+}
+
+model Product {
+  id             String   @id @default(cuid())
+  standId        String
+  stand          Stand    @relation(fields: [standId], references: [id], onDelete: Cascade)
+  name           String
+  price          Int      // IDR integer
+  description    String
+  image          String
+  stockQty       Int      @default(0)
+  stockStatus    String   @default("AVAILABLE") // AVAILABLE | LIMITED_STOCK | SOLD_OUT
+  stockUpdatedAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+}

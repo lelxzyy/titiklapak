@@ -1,0 +1,163 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Shell } from "@/components/Shell";
+import { LogIn, Store, ShieldCheck, Loader2 } from "lucide-react";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function submitLogin(targetEmail: string, targetPass: string) {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: targetEmail, password: targetPass }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Login gagal.");
+        setLoading(false);
+        return;
+      }
+
+      if (data.user.role === "ADMIN") {
+        router.push("/admin");
+      } else if (data.user.role === "MERCHANT") {
+        router.push("/merchant");
+      } else {
+        router.push("/discover");
+      }
+      router.refresh();
+    } catch {
+      setError("Terjadi kesalahan jaringan.");
+      setLoading(false);
+    }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    submitLogin(email, password);
+  }
+
+  return (
+    <Shell>
+      <section className="px-5 sm:px-10 py-12 max-w-xl mx-auto">
+        <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-6 sm:p-8 space-y-6">
+          <div className="text-center space-y-2">
+            <span className="inline-block rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] px-3.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em]">
+              SMART SUNMOR ACCOUNT
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight">
+              MERCHANT &amp; ADMIN LOGIN
+            </h1>
+            <p className="text-xs text-[#171717]/75">
+              Masuk untuk memperbarui status buka/tutup stand, stok produk, dan
+              koordinat lokasi di peta Sunmor UGM.
+            </p>
+          </div>
+
+          {error && (
+            <div className="bg-[#C85C50] text-[#FFF9F0] border-[1.5px] border-[#171717] px-4 py-2.5 text-xs font-bold">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase tracking-wider mb-1.5">
+                Email
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="merchant@smartsunmor.id"
+                className="w-full h-11 px-4 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#E72B2B]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase tracking-wider mb-1.5">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-11 px-4 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#E72B2B]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-12 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] text-xs font-extrabold uppercase tracking-[0.12em] flex items-center justify-center gap-2 hover:bg-[#E72B2B] hover:text-[#FFF9F0] transition-colors cursor-pointer"
+            >
+              {loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <LogIn className="w-4 h-4" />
+              )}
+              MASUK SEKARANG
+            </button>
+          </form>
+
+          {/* Quick Demo Accounts */}
+          <div className="pt-4 border-t-[1.5px] border-[#171717]/20 space-y-2.5">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#171717]/70 text-center">
+              Quick Demo Access (1-Click)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail("merchant@smartsunmor.id");
+                  setPassword("merchant123");
+                  submitLogin("merchant@smartsunmor.id", "merchant123");
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#171717] bg-[#E99A45] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:opacity-90 cursor-pointer"
+              >
+                <Store className="w-3.5 h-3.5" />
+                Demo Merchant (SM-B012)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail("admin@smartsunmor.id");
+                  setPassword("admin123");
+                  submitLogin("admin@smartsunmor.id", "admin123");
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#171717] hover:text-[#F5EBDD] transition-colors cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Demo Admin UGM
+              </button>
+            </div>
+          </div>
+
+          <p className="text-center text-xs font-medium text-[#171717]/75">
+            Belum punya akun pedagang UMKM?{" "}
+            <Link
+              href="/register"
+              className="font-extrabold text-[#E72B2B] hover:underline"
+            >
+              Daftar di sini →
+            </Link>
+          </p>
+        </div>
+      </section>
+    </Shell>
+  );
+}

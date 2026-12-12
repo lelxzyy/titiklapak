@@ -1,69 +1,365 @@
-import Image from "next/image";
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { computeStandStatus } from "@/lib/stand-status";
+import { Shell } from "@/components/Shell";
+import { StandCard } from "@/components/StandCard";
+import {
+  BurstStrokesLeft,
+  BurstStrokesRight,
+  EditorialUnderline,
+  SparkleIcon,
+} from "@/components/DoodleAccents";
+import {
+  OpenNowGrid,
+  QuickSearchBar,
+} from "@/components/HomeInteractiveSections";
+import { MiniMapPreview } from "@/components/MiniMapPreview";
+import type { LatLng } from "@/lib/sunmor-graph";
+import { MapPin, ArrowRight } from "lucide-react";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const [categories, stands, zones, boundary] = await Promise.all([
+    prisma.category.findMany({
+      include: { _count: { select: { stands: true } } },
+      orderBy: { name: "asc" },
+    }),
+    prisma.stand.findMany({
+      include: {
+        category: true,
+        zone: true,
+        products: { orderBy: { price: "asc" } },
+      },
+      orderBy: [{ isFeatured: "desc" }, { visitCount: "desc" }],
+    }),
+    prisma.zone.findMany({ orderBy: { code: "asc" } }),
+    prisma.mapBoundary.findFirst(),
+  ]);
+
+  const enrichedStands = stands.map((s) => ({
+    ...s,
+    computedStatus: computeStandStatus(s),
+    minPrice:
+      s.products.length > 0
+        ? Math.min(...s.products.map((p) => p.price))
+        : null,
+    availableCount: s.products.filter((p) => p.stockStatus !== "SOLD_OUT")
+      .length,
+  }));
+
+  const featuredStands = enrichedStands
+    .filter((s) => s.isFeatured)
+    .slice(0, 3);
+  const openNowStands = enrichedStands.filter(
+    (s) => s.computedStatus.isOpenNow
+  );
+
+  let boundaryPolygon: LatLng[] = [];
+  if (boundary?.polygonJson) {
+    try {
+      boundaryPolygon = JSON.parse(boundary.polygonJson) as LatLng[];
+    } catch {
+      boundaryPolygon = [];
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <Shell>
+      {/* 2. HERO SECTION */}
+      <section className="relative bg-[#F5EBDD] pt-10 sm:pt-14 px-5 sm:px-10 overflow-hidden border-b-[1.5px] border-[#171717]">
+        {/* Top Tagline Pill */}
+        <div className="flex justify-center mb-5">
+          <span className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-4 py-1 text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.16em]">
+            <SparkleIcon className="w-3.5 h-3.5" />
+            SUNDAY MORNING UGM · YOGYAKARTA
+          </span>
+        </div>
+
+        {/* Oversized Editorial Heading with Playful Burst Doodles */}
+        <div className="relative max-w-4xl mx-auto text-center">
+          <div className="flex items-center justify-center gap-3 sm:gap-5">
+            <BurstStrokesLeft className="hidden sm:block w-8 h-10 shrink-0" />
+            <h1 className="text-[36px] sm:text-[54px] lg:text-[64px] font-black uppercase leading-[0.96] tracking-[-0.03em] text-[#171717]">
+              DISCOVER YOUR FAVORITE SPOTS AT{" "}
+              <span className="relative inline-block text-[#E72B2B]">
+                SUNMOR.
+                <EditorialUnderline className="w-full h-3.5 absolute -bottom-1.5 left-0" />
+              </span>
+            </h1>
+            <BurstStrokesRight className="hidden sm:block w-8 h-10 shrink-0" />
+          </div>
+
+          <p className="mt-5 text-sm sm:text-base text-[#171717]/80 max-w-2xl mx-auto font-normal leading-relaxed">
+            Find local favorites, explore amazing UMKM, and navigate your way
+            through Sunday Morning UGM — lengkap dengan status buka real-time,
+            info stok produk, dan rute pejalan kaki GPS.
           </p>
+
+          {/* CTA Buttons */}
+          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+            <Link
+              href="/map"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-8 py-3.5 text-xs font-extrabold uppercase tracking-[0.12em] hover:bg-[#E72B2B] hover:text-[#FFF9F0] transition-colors editorial-shadow-sm"
+            >
+              <MapPin className="w-4 h-4" />
+              EXPLORE SUNMOR
+            </Link>
+            <Link
+              href="/discover?category=food"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#FFF9F0] text-[#171717] border-[1.5px] border-[#171717] px-8 py-3.5 text-xs font-extrabold uppercase tracking-[0.12em] hover:bg-[#E99A45] transition-colors"
+            >
+              FIND YOUR FAVORITE FOOD
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        {/* 3 Angled Editorial Product/UMKM Showcase (Reference Composition) */}
+        <div className="mt-10 sm:mt-12 grid grid-cols-3 gap-3 sm:gap-6 max-w-4xl mx-auto items-end -mb-4 sm:-mb-6">
+          {/* Left Angled Card - Orange Accent */}
+          <Link
+            href="/stands/SM-A001"
+            className="group relative bg-[#E99A45] border-[1.5px] border-[#171717] p-2 sm:p-3 -rotate-3 hover:rotate-0 transition-transform duration-300 editorial-shadow"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+            <div className="aspect-[3/4] overflow-hidden border-[1.5px] border-[#171717] bg-[#FFF9F0]">
+              <img
+                src="/images/bakso-bakar.jpg"
+                alt="Bakso Bakar Mas Bro"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[#171717]">
+              <span className="text-[9px] sm:text-xs font-black uppercase truncate">
+                SM-A001
+              </span>
+              <span className="hidden sm:inline text-[10px] font-bold uppercase">
+                Food
+              </span>
+            </div>
+          </Link>
+
+          {/* Center Hero Card - Red Accent */}
+          <Link
+            href="/stands/SM-B012"
+            className="group relative z-10 bg-[#E72B2B] border-[1.5px] border-[#171717] p-2.5 sm:p-3.5 translate-y-1 hover:-translate-y-1 transition-transform duration-300 editorial-shadow"
+          >
+            <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-3 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-[#171717] whitespace-nowrap">
+              MOST POPULAR
+            </span>
+            <div className="aspect-[3/4] overflow-hidden border-[1.5px] border-[#171717] bg-[#FFF9F0]">
+              <img
+                src="/images/es-teh-jumbo.jpg"
+                alt="Es Teh Jumbo Cak Gendut"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[#FFF9F0]">
+              <span className="text-[10px] sm:text-xs font-black uppercase truncate">
+                SM-B012 · Es Teh
+              </span>
+              <span className="hidden sm:inline text-[10px] font-bold uppercase">
+                Zona B
+              </span>
+            </div>
+          </Link>
+
+          {/* Right Angled Card - Deep Black Accent */}
+          <Link
+            href="/stands/SM-C003"
+            className="group relative bg-[#171717] border-[1.5px] border-[#171717] p-2 sm:p-3 rotate-3 hover:rotate-0 transition-transform duration-300 editorial-shadow"
+          >
+            <div className="aspect-[3/4] overflow-hidden border-[1.5px] border-[#171717] bg-[#FFF9F0]">
+              <img
+                src="/images/thrift-fashion.jpg"
+                alt="Thrift & Vintage Bulaksumur"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[#F5EBDD]">
+              <span className="text-[9px] sm:text-xs font-black uppercase truncate">
+                SM-C003
+              </span>
+              <span className="hidden sm:inline text-[10px] font-bold uppercase">
+                Fashion
+              </span>
+            </div>
+          </Link>
+        </div>
+      </section>
+
+      {/* 3. QUICK SEARCH SECTION */}
+      <section className="bg-[#FFF9F0] px-5 sm:px-10 py-10 border-b-[1.5px] border-[#171717]">
+        <div className="text-center mb-5">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
+            INSTANT STAND &amp; MENU FINDER
+          </p>
+          <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-[#171717] mt-1">
+            WHAT ARE YOU CRAVING TODAY?
+          </h2>
+        </div>
+        <QuickSearchBar categories={categories} />
+      </section>
+
+      {/* 4. CATEGORY SECTION */}
+      <section
+        id="categories"
+        className="bg-[#F5EBDD] px-5 sm:px-10 py-12 border-b-[1.5px] border-[#171717]"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
+              BROWSE BY INTEREST
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-[#171717] mt-1">
+              WHAT ARE YOU LOOKING FOR?
+            </h2>
+          </div>
+          <Link
+            href="/discover"
+            className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.08em] hover:bg-[#171717] hover:text-[#F5EBDD] transition-colors self-start sm:self-auto"
+          >
+            VIEW ALL CATEGORIES
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          {categories.map((cat) => (
+            <Link
+              key={cat.id}
+              href={`/discover?category=${cat.slug}`}
+              className="group bg-[#FFF9F0] border-[1.5px] border-[#171717] flex flex-col overflow-hidden hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#171717] transition-all"
+            >
+              <div className="aspect-square w-full overflow-hidden border-b-[1.5px] border-[#171717] bg-[#F5EBDD]">
+                <img
+                  src={cat.image}
+                  alt={cat.name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+              </div>
+              <div className="p-3 flex items-center justify-between gap-1">
+                <div>
+                  <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-tight text-[#171717]">
+                    {cat.name}
+                  </h3>
+                  <p className="text-[10px] font-semibold text-[#171717]/65">
+                    {cat._count.stands} Stands
+                  </p>
+                </div>
+                <span className="text-xs font-black group-hover:translate-x-0.5 transition-transform">
+                  →
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* 5. FEATURED UMKM SECTION ("MEET THE LOCAL HEROES.") */}
+      <section className="bg-[#F5EBDD] px-5 sm:px-10 py-12 border-b-[1.5px] border-[#171717]">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
+              CURATED SUNMOR FAVORITES
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-[#171717] mt-1">
+              MEET THE LOCAL HEROES.
+            </h2>
+          </div>
+          <Link
+            href="/discover"
+            className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.08em] hover:bg-[#171717] hover:text-[#F5EBDD] transition-colors self-start sm:self-auto"
+          >
+            VIEW ALL UMKM
+          </Link>
+        </div>
+
+        {/* Desktop 3-column grid / Mobile horizontal swipe strip */}
+        <div className="flex md:grid md:grid-cols-3 gap-5 overflow-x-auto md:overflow-visible pb-3 md:pb-0 snap-x snap-mandatory no-scrollbar">
+          {featuredStands.map((stand, idx) => (
+            <div
+              key={stand.code}
+              className="min-w-[80%] sm:min-w-[46%] md:min-w-0 snap-start"
+            >
+              <StandCard stand={stand} showExploreSticker={idx === 0} />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 6. OPEN NOW SECTION */}
+      <section className="bg-[#FFF9F0] px-5 sm:px-10 py-12 border-b-[1.5px] border-[#171717]">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#171717] bg-[#72966B] text-[#FFF9F0] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider mb-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#FFF9F0]" />
+              LIVE STATUS · {openNowStands.length} STANDS ACTIVE
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-[#171717]">
+              OPEN AND READY TO SERVE.
+            </h2>
+          </div>
+          <Link
+            href="/discover?status=OPEN"
+            className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.08em] hover:bg-[#171717] hover:text-[#F5EBDD] transition-colors self-start sm:self-auto"
+          >
+            SEE ALL OPEN STANDS
+          </Link>
+        </div>
+
+        <OpenNowGrid stands={openNowStands} />
+      </section>
+
+      {/* 7. EXPLORE MAP BANNER */}
+      <section className="bg-[#F5EBDD] px-5 sm:px-10 py-12">
+        <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-5 space-y-4">
+            <span className="inline-block rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em]">
+              GPS + WALKWAY NAVIGATION
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-black uppercase leading-[1.02] tracking-tight text-[#171717]">
+              LOST IN SUNMOR? NOT ANYMORE.
+            </h2>
+            <p className="text-sm text-[#171717]/80 leading-relaxed">
+              Find exactly where you are and discover the fastest way to your
+              favorite stand. Dilengkapi batas kawasan resmi Sunmor UGM,
+              pembagian Zona A–D, kode stand unik, dan rute jalan kaki akurat.
+            </p>
+            <div className="pt-2 flex flex-wrap gap-3">
+              <Link
+                href="/map"
+                className="inline-flex items-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-7 py-3.5 text-xs font-extrabold uppercase tracking-[0.12em] hover:bg-[#E72B2B] hover:text-[#FFF9F0] transition-colors editorial-shadow-sm"
+              >
+                <MapPin className="w-4 h-4" />
+                OPEN SUNMOR MAP
+              </Link>
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-2 rounded-full bg-[#F5EBDD] text-[#171717] border-[1.5px] border-[#171717] px-6 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em] hover:bg-[#E99A45] transition-colors"
+              >
+                DAFTAR UMKM
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <MiniMapPreview
+              boundaryPolygon={boundaryPolygon}
+              zones={zones}
+              stands={enrichedStands}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <p className="mt-2 text-[11px] font-semibold text-[#171717]/70 flex items-center justify-between">
+              <span>Klik marker kode stand untuk detail atau buka peta penuh.</span>
+              <Link
+                href="/map"
+                className="font-extrabold text-[#E72B2B] hover:underline uppercase"
+              >
+                Full Screen Map →
+              </Link>
+            </p>
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+    </Shell>
   );
 }

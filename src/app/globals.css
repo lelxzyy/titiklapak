@@ -1,26 +1,79 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --color-sunmor-red: #E72B2B;
+  --color-sunmor-cream: #F5EBDD;
+  --color-sunmor-paper: #FFF9F0;
+  --color-sunmor-black: #171717;
+  --color-sunmor-orange: #E99A45;
+  --color-sunmor-green: #72966B;
+  --color-sunmor-muted-red: #C85C50;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #E72B2B;
+  color: #171717;
+  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Custom editorial utilities */
+.editorial-border {
+  border: 1.5px solid #171717;
+}
+
+.editorial-shadow {
+  box-shadow: 4px 4px 0px #171717;
+}
+
+.editorial-shadow-sm {
+  box-shadow: 2.5px 2.5px 0px #171717;
+}
+
+/* Hide horizontal scrollbar for mobile card strip while preserving swipe */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Leaflet overrides so markers & tiles blend cleanly with Smart Sunmor */
+.leaflet-container {
+  font-family: var(--font-poppins), ui-sans-serif, sans-serif !important;
+  background: #F5EBDD;
+}
+
+.smart-stand-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+.smart-user-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.user-gps-pulse {
+  animation: pulseRing 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }

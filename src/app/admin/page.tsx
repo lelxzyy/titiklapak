@@ -1,0 +1,680 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Shell } from "@/components/Shell";
+import { StandStatusBadge, StockStatusBadge } from "@/components/StatusBadge";
+import { formatIDR } from "@/lib/stand-status";
+import {
+  ShieldCheck,
+  Store,
+  Users,
+  Map as MapIcon,
+  Tag,
+  CheckCircle,
+  Star,
+  Trash2,
+  Loader2,
+  Plus,
+  Save,
+} from "lucide-react";
+
+interface AdminOverview {
+  stats: {
+    totalStands: number;
+    openStands: number;
+    unverifiedStands: number;
+    totalProducts: number;
+    soldOutProducts: number;
+    totalMerchants: number;
+    totalVisits: number;
+  };
+  stands: Array<{
+    id: string;
+    code: string;
+    name: string;
+    ownerName: string;
+    isFeatured: boolean;
+    isVerified: boolean;
+    visitCount: number;
+    lat: number;
+    lng: number;
+    category: { name: string };
+    zone: { code: string; name: string };
+    computedStatus: { status: string; updatedAgo: string };
+  }>;
+  products: Array<{
+    id: string;
+    name: string;
+    price: number;
+    stockQty: number;
+    stockStatus: string;
+    stand: { code: string; name: string };
+  }>;
+  users: Array<{
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    phone: string | null;
+    isVerified: boolean;
+    _count: { stands: number };
+  }>;
+  categories: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    image: string;
+    accentColor: string;
+    _count: { stands: number };
+  }>;
+  zones: Array<{
+    id: string;
+    code: string;
+    name: string;
+    description: string;
+    color: string;
+    polygonJson: string;
+    _count: { stands: number };
+  }>;
+  boundary: {
+    id: string;
+    name: string;
+    polygonJson: string;
+  } | null;
+}
+
+type AdminTab = "stands" | "users" | "categories" | "map";
+
+export default function AdminDashboardPage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<AdminOverview | null>(null);
+  const [tab, setTab] = useState<AdminTab>("stands");
+  const [toast, setToast] = useState<string | null>(null);
+
+  // New Category form
+  const [newCat, setNewCat] = useState({
+    name: "",
+    image: "/images/bakso-bakar.jpg",
+    accentColor: "#E99A45",
+  });
+
+  // Boundary edit form
+  const [boundaryName, setBoundaryName] = useState("");
+  const [boundaryPoly, setBoundaryPoly] = useState("");
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const meRes = await fetch("/api/auth/me");
+      const me = await meRes.json();
+      if (!me?.user || me.user.role !== "ADMIN") {
+        router.push("/login");
+        return;
+      }
+
+      const res = await fetch("/api/admin/overview");
+      if (!res.ok) {
+        router.push("/login");
+        return;
+      }
+      const json: AdminOverview = await res.json();
+      setData(json);
+      if (json.boundary) {
+        setBoundaryName(json.boundary.name);
+        setBoundaryPoly(json.boundary.polygonJson);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  async function toggleStandField(
+    code: string,
+    payload: { isFeatured?: boolean; isVerified?: boolean; manualStatus?: string }
+  ) {
+    const res = await fetch(`/api/stands/${code}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      notify(`Stand ${code} diperbarui.`);
+      await loadOverview();
+    }
+  }
+
+  async function deleteStand(code: string) {
+    const res = await fetch(`/api/stands/${code}`, { method: "DELETE" });
+    if (res.ok) {
+      notify(`Stand ${code} dihapus.`);
+      await loadOverview();
+    }
+  }
+
+  async function updateUser(
+    id: string,
+    payload: { role?: string; isVerified?: boolean }
+  ) {
+    const res = await fetch(`/api/admin/users/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      notify("Akun pengguna diperbarui.");
+      await loadOverview();
+    }
+  }
+
+  async function createCategory(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newCat),
+    });
+    if (res.ok) {
+      setNewCat({
+        name: "",
+        image: "/images/bakso-bakar.jpg",
+        accentColor: "#E99A45",
+      });
+      notify("Kategori baru ditambahkan.");
+      await loadOverview();
+    }
+  }
+
+  async function deleteCategory(id: string) {
+    const res = await fetch(`/api/categories/${id}`, { method: "DELETE" });
+    const json = await res.json();
+    if (res.ok) {
+      notify("Kategori dihapus.");
+      await loadOverview();
+    } else {
+      notify(json.error || "Gagal menghapus kategori.");
+    }
+  }
+
+  async function saveZone(zoneId: string, name: string, color: string) {
+    const res = await fetch(`/api/zones/${zoneId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, color }),
+    });
+    if (res.ok) {
+      notify("Zona Sunmor diperbarui.");
+      await loadOverview();
+    }
+  }
+
+  async function saveBoundary(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/map-boundary", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: boundaryName, polygonJson: boundaryPoly }),
+    });
+    if (res.ok) {
+      notify("Batas area Sunmor diperbarui!");
+      await loadOverview();
+    }
+  }
+
+  if (loading || !data) {
+    return (
+      <Shell>
+        <div className="p-16 flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-widest">
+          <Loader2 className="w-4 h-4 animate-spin" /> Loading Admin Console...
+        </div>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell>
+      <section className="px-5 sm:px-10 py-8 sm:py-10 space-y-8">
+        {toast && (
+          <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] editorial-shadow-sm px-4 py-2.5 text-xs font-bold">
+            {toast}
+          </div>
+        )}
+
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-[1.5px] border-[#171717] pb-6">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
+              <ShieldCheck className="w-3.5 h-3.5" /> SMART SUNMOR ADMIN CONSOLE
+            </span>
+            <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight mt-0.5">
+              ECOSYSTEM MONITORING
+            </h1>
+          </div>
+          <Link
+            href="/map"
+            className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E72B2B] self-start"
+          >
+            <MapIcon className="w-4 h-4" /> Buka Peta Live
+          </Link>
+        </div>
+
+        {/* KPI Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
+            <span className="text-[10px] font-bold uppercase text-[#171717]/65">
+              Total Stand UMKM
+            </span>
+            <p className="text-2xl font-black mt-0.5">{data.stats.totalStands}</p>
+            <span className="text-[11px] font-bold text-[#72966B]">
+              {data.stats.openStands} Buka Sekarang
+            </span>
+          </div>
+          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
+            <span className="text-[10px] font-bold uppercase text-[#171717]/65">
+              Total Produk
+            </span>
+            <p className="text-2xl font-black mt-0.5">{data.stats.totalProducts}</p>
+            <span className="text-[11px] font-bold text-[#C85C50]">
+              {data.stats.soldOutProducts} Sold Out
+            </span>
+          </div>
+          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
+            <span className="text-[10px] font-bold uppercase text-[#171717]/65">
+              Pedagang Terdaftar
+            </span>
+            <p className="text-2xl font-black mt-0.5">{data.stats.totalMerchants}</p>
+            <span className="text-[11px] font-bold text-[#171717]/70">
+              {data.stats.unverifiedStands} Stand Perlu Verifikasi
+            </span>
+          </div>
+          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
+            <span className="text-[10px] font-bold uppercase text-[#171717]/65">
+              Total Kunjungan Stand
+            </span>
+            <p className="text-2xl font-black text-[#E72B2B] mt-0.5">
+              {data.stats.totalVisits}
+            </p>
+            <span className="text-[11px] font-bold text-[#171717]/70">
+              Minggu Ini
+            </span>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: "stands", label: "Stands & Status", icon: Store },
+            { id: "users", label: "Merchants & Users", icon: Users },
+            { id: "categories", label: "Categories & Stock", icon: Tag },
+            { id: "map", label: "Zones & Map Area", icon: MapIcon },
+          ].map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id as AdminTab)}
+                className={`inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#171717] px-5 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
+                  active
+                    ? "bg-[#E72B2B] text-[#FFF9F0]"
+                    : "bg-[#FFF9F0] text-[#171717] hover:bg-[#E99A45]"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* TAB 1: STANDS & MONITORING */}
+        {tab === "stands" && (
+          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b-[1.5px] border-[#171717] bg-[#F5EBDD] text-[10px] font-black uppercase tracking-wider">
+                  <th className="p-3">Kode</th>
+                  <th className="p-3">Nama Stand</th>
+                  <th className="p-3">Zona</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3">Featured</th>
+                  <th className="p-3">Verified</th>
+                  <th className="p-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#171717]/15">
+                {data.stands.map((stand) => (
+                  <tr key={stand.id} className="hover:bg-[#F5EBDD]/50">
+                    <td className="p-3 font-black text-[#E72B2B]">
+                      <Link href={`/stands/${stand.code}`} className="hover:underline">
+                        {stand.code}
+                      </Link>
+                    </td>
+                    <td className="p-3">
+                      <p className="font-extrabold uppercase">{stand.name}</p>
+                      <p className="text-[11px] text-[#171717]/65">
+                        {stand.ownerName} · {stand.category.name}
+                      </p>
+                    </td>
+                    <td className="p-3 font-bold">{stand.zone.code}</td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-2">
+                        <StandStatusBadge
+                          status={stand.computedStatus.status}
+                          compact
+                        />
+                        <select
+                          value={stand.computedStatus.status}
+                          onChange={(e) =>
+                            toggleStandField(stand.code, {
+                              manualStatus: e.target.value,
+                            })
+                          }
+                          className="rounded border border-[#171717] bg-[#F5EBDD] px-1.5 py-0.5 text-[10px] font-bold"
+                        >
+                          <option value="OPEN">OPEN</option>
+                          <option value="CLOSED">CLOSED</option>
+                          <option value="NOT_OPEN_YET">NOT_OPEN_YET</option>
+                          <option value="TEMPORARILY_UNAVAILABLE">PAUSED</option>
+                          <option value="RELOCATED">RELOCATED</option>
+                        </select>
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleStandField(stand.code, {
+                            isFeatured: !stand.isFeatured,
+                          })
+                        }
+                        className={`inline-flex items-center gap-1 rounded-full border border-[#171717] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                          stand.isFeatured
+                            ? "bg-[#E99A45] text-[#171717]"
+                            : "bg-[#F5EBDD] text-[#171717]/60"
+                        }`}
+                      >
+                        <Star className="w-3 h-3" />
+                        {stand.isFeatured ? "Featured" : "Regular"}
+                      </button>
+                    </td>
+                    <td className="p-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleStandField(stand.code, {
+                            isVerified: !stand.isVerified,
+                          })
+                        }
+                        className={`inline-flex items-center gap-1 rounded-full border border-[#171717] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                          stand.isVerified
+                            ? "bg-[#72966B] text-[#FFF9F0]"
+                            : "bg-[#C85C50] text-[#FFF9F0]"
+                        }`}
+                      >
+                        <CheckCircle className="w-3 h-3" />
+                        {stand.isVerified ? "Verified" : "Pending"}
+                      </button>
+                    </td>
+                    <td className="p-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => deleteStand(stand.code)}
+                        className="p-1.5 rounded-full border border-[#171717] bg-[#FFF9F0] hover:bg-[#C85C50] hover:text-[#FFF9F0] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* TAB 2: USERS & VERIFICATION */}
+        {tab === "users" && (
+          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b-[1.5px] border-[#171717] bg-[#F5EBDD] text-[10px] font-black uppercase tracking-wider">
+                  <th className="p-3">Nama</th>
+                  <th className="p-3">Email</th>
+                  <th className="p-3">Role</th>
+                  <th className="p-3">Stand</th>
+                  <th className="p-3">Verifikasi Pedagang</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#171717]/15">
+                {data.users.map((u) => (
+                  <tr key={u.id}>
+                    <td className="p-3 font-extrabold">{u.name}</td>
+                    <td className="p-3 font-medium text-[#171717]/75">
+                      {u.email}
+                    </td>
+                    <td className="p-3">
+                      <select
+                        value={u.role}
+                        onChange={(e) =>
+                          updateUser(u.id, { role: e.target.value })
+                        }
+                        className="rounded-lg border border-[#171717] bg-[#F5EBDD] px-2.5 py-1 text-[11px] font-bold uppercase"
+                      >
+                        <option value="VISITOR">VISITOR</option>
+                        <option value="MERCHANT">MERCHANT</option>
+                        <option value="ADMIN">ADMIN</option>
+                      </select>
+                    </td>
+                    <td className="p-3 font-bold">{u._count.stands} Stand</td>
+                    <td className="p-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateUser(u.id, { isVerified: !u.isVerified })
+                        }
+                        className={`rounded-full border border-[#171717] px-3 py-1 text-[10px] font-extrabold uppercase cursor-pointer ${
+                          u.isVerified
+                            ? "bg-[#72966B] text-[#FFF9F0]"
+                            : "bg-[#E99A45] text-[#171717]"
+                        }`}
+                      >
+                        {u.isVerified ? "Verified" : "Verify Now"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* TAB 3: CATEGORIES & PRODUCT STOCK */}
+        {tab === "categories" && (
+          <div className="space-y-6">
+            <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-4">
+              <h2 className="text-base font-black uppercase">
+                Manajemen Kategori ({data.categories.length})
+              </h2>
+              <form
+                onSubmit={createCategory}
+                className="flex flex-wrap gap-2.5 items-center"
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama Kategori Baru"
+                  value={newCat.name}
+                  onChange={(e) =>
+                    setNewCat({ ...newCat, name: e.target.value })
+                  }
+                  className="h-10 px-4 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 h-10 px-5 rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] text-xs font-extrabold uppercase cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah Kategori
+                </button>
+              </form>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {data.categories.map((c) => (
+                  <div
+                    key={c.id}
+                    className="bg-[#F5EBDD] border-[1.5px] border-[#171717] p-3 flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <p className="text-xs font-black uppercase">{c.name}</p>
+                      <p className="text-[10px] font-semibold text-[#171717]/65">
+                        {c._count.stands} Stand
+                      </p>
+                    </div>
+                    {c._count.stands === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => deleteCategory(c.id)}
+                        className="p-1 rounded-full border border-[#171717] bg-[#FFF9F0] hover:bg-[#C85C50] hover:text-[#FFF9F0] cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-3">
+              <h2 className="text-base font-black uppercase">
+                Monitoring Stok Produk ({data.products.length})
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {data.products.slice(0, 18).map((p) => (
+                  <div
+                    key={p.id}
+                    className="bg-[#F5EBDD] border-[1.5px] border-[#171717] p-3 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-black text-[#E72B2B]">
+                        {p.stand.code} · {p.stand.name}
+                      </p>
+                      <p className="text-xs font-extrabold truncate">{p.name}</p>
+                      <p className="text-[11px] font-bold">
+                        {formatIDR(p.price)}
+                      </p>
+                    </div>
+                    <StockStatusBadge status={p.stockStatus} qty={p.stockQty} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: ZONES & MAP BOUNDARY */}
+        {tab === "map" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-4">
+              <h2 className="text-base font-black uppercase">
+                Manajemen Zona Sunmor UGM ({data.zones.length})
+              </h2>
+              <div className="space-y-3">
+                {data.zones.map((z) => (
+                  <ZoneEditorRow key={z.id} zone={z} onSave={saveZone} />
+                ))}
+              </div>
+            </div>
+
+            <form
+              onSubmit={saveBoundary}
+              className="lg:col-span-5 bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-4"
+            >
+              <h2 className="text-base font-black uppercase">
+                Batas Kawasan Resmi Sunmor
+              </h2>
+              <div>
+                <label className="block text-[10px] font-bold uppercase mb-1">
+                  Nama Kawasan
+                </label>
+                <input
+                  type="text"
+                  value={boundaryName}
+                  onChange={(e) => setBoundaryName(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase mb-1">
+                  Koordinat Polygon Batas Area (JSON [lat, lng][])
+                </label>
+                <textarea
+                  rows={7}
+                  value={boundaryPoly}
+                  onChange={(e) => setBoundaryPoly(e.target.value)}
+                  className="w-full p-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-[11px] font-mono"
+                />
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-5 py-2.5 text-xs font-extrabold uppercase cursor-pointer hover:bg-[#E72B2B]"
+              >
+                <Save className="w-4 h-4" /> Simpan Batas Area
+              </button>
+            </form>
+          </div>
+        )}
+      </section>
+    </Shell>
+  );
+}
+
+function ZoneEditorRow({
+  zone,
+  onSave,
+}: {
+  zone: AdminOverview["zones"][number];
+  onSave: (id: string, name: string, color: string) => void;
+}) {
+  const [name, setName] = useState(zone.name);
+  const [color, setColor] = useState(zone.color);
+
+  return (
+    <div className="bg-[#F5EBDD] border-[1.5px] border-[#171717] p-3.5 space-y-2">
+      <div className="flex items-center justify-between text-xs font-black">
+        <span>{zone.code}</span>
+        <span>{zone._count.stands} Stand</span>
+      </div>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="flex-1 h-9 px-3 rounded-lg border border-[#171717] bg-[#FFF9F0] text-xs font-bold"
+        />
+        <input
+          type="color"
+          value={color}
+          onChange={(e) => setColor(e.target.value)}
+          className="h-9 w-12 rounded-lg border border-[#171717] bg-[#FFF9F0] p-1 cursor-pointer"
+        />
+        <button
+          type="button"
+          onClick={() => onSave(zone.id, name, color)}
+          className="h-9 px-4 rounded-full border border-[#171717] bg-[#171717] text-[#F5EBDD] text-[11px] font-extrabold uppercase cursor-pointer"
+        >
+          Simpan
+        </button>
+      </div>
+    </div>
+  );
+}
