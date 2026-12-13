@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { ensureSeeded, prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { computeStandStatus } from "@/lib/stand-status";
 
 export async function GET(req: Request) {
   try {
+    await ensureSeeded();
     const { searchParams } = new URL(req.url);
     const q = (searchParams.get("q") ?? "").trim().toLowerCase();
     const category = (searchParams.get("category") ?? "").trim().toLowerCase();

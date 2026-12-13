@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 
 export async function GET() {
   try {
+    await ensureSeeded();
     const [boundaries, zones, stands] = await Promise.all([
       prisma.mapBoundary.findMany({ orderBy: { updatedAt: "desc" }, take: 1 }),
       prisma.zone.findMany({ orderBy: { code: "asc" } }),

@@ -1,35 +1,17 @@
 import { PrismaClient } from "@prisma/client";
-import fs from "fs";
-import path from "path";
+import { seedDatabase } from "./seed-data";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
+  seedPromise: Promise<void> | undefined;
 };
 
-function resolveDatabaseUrl(): string | undefined {
-  if (process.env.DATABASE_URL) {
-    return process.env.DATABASE_URL;
-  }
-
-  // On Vercel (or any read-only deployment without DATABASE_URL),
-  // copy the bundled seeded SQLite template to writable /tmp/sunmor.db.
-  const localDevDb = path.join(process.cwd(), "prisma", "dev.db");
-  if (process.env.VERCEL === "1" || !fs.existsSync(localDevDb)) {
-    const tmpDb = "/tmp/sunmor.db";
-    if (!fs.existsSync(tmpDb)) {
-      const seedDb = path.join(process.cwd(), "prisma", "seed.db");
-      if (fs.existsSync(seedDb)) {
-        fs.copyFileSync(seedDb, tmpDb);
-      }
-    }
-    return `file:${tmpDb}`;
-  }
-
-  return undefined;
+function resolveMongoUrl(): string | undefined {
+  return process.env.DATABASE_URL || process.env.MONGODB_URI;
 }
 
 function createPrismaClient() {
-  const url = resolveDatabaseUrl();
+  const url = resolveMongoUrl();
   return new PrismaClient({
     ...(url ? { datasources: { db: { url } } } : {}),
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
@@ -40,4 +22,24 @@ export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
+}
+
+export async function ensureSeeded() {
+  if (globalForPrisma.seedPromise) {
+    return globalForPrisma.seedPromise;
+  }
+
+  globalForPrisma.seedPromise = (async () => {
+    try {
+      const userCount = await prisma.user.count();
+      if (userCount === 0) {
+        await seedDatabase(prisma, { reset: false });
+      }
+    } catch (err) {
+      globalForPrisma.seedPromise = undefined;
+      console.error("Auto-seed check failed:", err);
+    }
+  })();
+
+  return globalForPrisma.seedPromise;
 }

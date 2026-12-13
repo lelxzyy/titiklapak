@@ -4,9 +4,6 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  outputFileTracingIncludes: {
-    "/**": ["./prisma/seed.db"],
-  },
   turbopack: {
     rules: {
       "*.css": {

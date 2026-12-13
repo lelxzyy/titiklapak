@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { ensureSeeded, prisma } from "@/lib/db";
 import {
   hashPassword,
   signToken,
@@ -9,6 +9,7 @@ import {
 
 export async function POST(req: Request) {
   try {
+    await ensureSeeded();
     const body = await req.json();
     const name = String(body.name ?? "").trim();
     const email = String(body.email ?? "").trim().toLowerCase();

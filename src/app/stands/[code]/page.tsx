@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/db";
+import { ensureSeeded, prisma } from "@/lib/db";
 import {
   computeStandStatus,
   formatIDR,
@@ -28,6 +28,7 @@ export default async function StandDetailPage({
   params: Promise<{ code: string }>;
 }) {
   const { code } = await params;
+  await ensureSeeded();
 
   const stand = await prisma.stand.findUnique({
     where: { code: code.toUpperCase() },
