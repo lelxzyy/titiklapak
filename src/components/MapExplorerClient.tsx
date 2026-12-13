@@ -15,6 +15,8 @@ import {
   MousePointerClick,
   ArrowRight,
   SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import type { MapStand, MapZone } from "./SunmorMap";
 import {
@@ -59,6 +61,7 @@ export function MapExplorerClient({
   const [selectedStatus, setSelectedStatus] = useState("ALL");
   const [selectedZone, setSelectedZone] = useState("ALL");
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
+  const [sheetMinimized, setSheetMinimized] = useState(false);
 
   const initialStand = useMemo(
     () =>
@@ -311,6 +314,7 @@ export function MapExplorerClient({
 
   const handleSelectStand = useCallback((stand: MapStand) => {
     setSelectedStand(stand);
+    setSheetMinimized(false);
     setCenterOverride([stand.lat, stand.lng]);
     setIsNavigating(false);
     setRouteCoords([]);
@@ -323,26 +327,27 @@ export function MapExplorerClient({
   };
 
   return (
-    <div className="flex flex-col lg:grid lg:grid-cols-12 min-h-[calc(100vh-8rem)] bg-[#F5EBDD]">
+    <div className="flex flex-col h-[calc(100dvh-7.5rem)] lg:h-auto lg:min-h-[calc(100vh-7.5rem)] lg:grid lg:grid-cols-12 bg-[#F5EBDD] overflow-hidden lg:overflow-visible">
       {/* LEFT SIDEBAR (Desktop) / TOP CONTROLS (Mobile) */}
-      <aside className="lg:col-span-4 xl:col-span-4 border-b-[1.5px] lg:border-b-0 lg:border-r-[1.5px] border-[#171717] bg-[#F5EBDD] flex flex-col max-h-none lg:max-h-[calc(100vh-7.5rem)] lg:overflow-y-auto">
+      <aside className="shrink-0 lg:col-span-4 xl:col-span-4 border-b-[1.5px] lg:border-b-0 lg:border-r-[1.5px] border-[#171717] bg-[#F5EBDD] flex flex-col max-h-[46vh] overflow-y-auto lg:max-h-[calc(100vh-7.5rem)]">
         {/* Top Search & GPS Toolbar */}
-        <div className="p-4 space-y-3 border-b-[1.5px] border-[#171717] bg-[#FFF9F0]">
+        <div className="p-3 lg:p-4 space-y-2 lg:space-y-3 border-b-[1.5px] border-[#171717] bg-[#FFF9F0]">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#E72B2B]">
+              <span className="hidden sm:block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#E72B2B]">
                 SUNMOR UGM DIGITAL MAP
               </span>
-              <h1 className="text-lg font-black uppercase tracking-tight text-[#171717] leading-none">
+              <h1 className="text-sm sm:text-lg font-black uppercase tracking-tight text-[#171717] leading-none">
                 EXPLORE &amp; NAVIGATE
               </h1>
             </div>
             <button
               type="button"
               onClick={() => setShowFiltersMobile((v) => !v)}
-              className="lg:hidden inline-flex items-center gap-1 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] px-3 py-1.5 text-[11px] font-bold uppercase"
+              className="lg:hidden inline-flex items-center gap-1 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] px-3 py-1 text-[11px] font-bold uppercase cursor-pointer"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" /> Filter
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {showFiltersMobile ? "Tutup Filter" : "Filter"}
             </button>
           </div>
 
@@ -354,12 +359,12 @@ export function MapExplorerClient({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari stand, produk, atau kode (SM-B012)..."
-              className="w-full pl-9 pr-3 py-2 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#E72B2B]"
+              className="w-full pl-9 pr-3 py-1.5 lg:py-2 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#E72B2B]"
             />
           </div>
 
           {/* GPS Controls */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-nowrap lg:flex-wrap gap-1.5 lg:gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
             <button
               type="button"
               onClick={activateLiveGps}
@@ -486,7 +491,7 @@ export function MapExplorerClient({
 
         {/* YOU ARE HERE Card */}
         {userLocationMeta && (
-          <div className="m-4 mb-0 p-3.5 bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow-sm space-y-1.5">
+          <div className="mx-3 my-2 lg:m-4 lg:mb-0 p-2.5 lg:p-3.5 bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow-sm space-y-1">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E72B2B] text-[#FFF9F0] border border-[#171717] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
                 <MapPin className="w-3 h-3" /> YOU ARE HERE!
@@ -681,7 +686,7 @@ export function MapExplorerClient({
       </aside>
 
       {/* RIGHT MAP CANVAS */}
-      <div className="lg:col-span-8 xl:col-span-8 relative h-[62vh] sm:h-[68vh] lg:h-[calc(100vh-7.5rem)] min-h-[420px]">
+      <div className="flex-1 min-h-0 lg:col-span-8 xl:col-span-8 relative lg:h-[calc(100vh-7.5rem)]">
         <SunmorMap
           boundaryPolygon={boundaryPolygon}
           zones={zones}
@@ -697,7 +702,7 @@ export function MapExplorerClient({
         />
 
         {/* Floating Map Legend (Top Right) */}
-        <div className="hidden sm:flex absolute top-3 right-3 z-[400] bg-[#FFF9F0] border-[1.5px] border-[#171717] px-3 py-2 gap-3 text-[10px] font-bold uppercase editorial-shadow-sm">
+        <div className="hidden sm:flex absolute top-3 right-3 z-10 bg-[#FFF9F0] border-[1.5px] border-[#171717] px-3 py-2 gap-3 text-[10px] font-bold uppercase editorial-shadow-sm">
           <span className="flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-[#72966B] border border-[#171717]" />
             Open
@@ -714,7 +719,7 @@ export function MapExplorerClient({
 
         {/* MOBILE BOTTOM SHEET FOR SELECTED STAND */}
         {selectedStand && (
-          <div className="lg:hidden fixed bottom-14 left-2 right-2 z-[500] bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-4 space-y-2.5">
+          <div className="lg:hidden fixed bottom-[62px] left-2.5 right-2.5 z-40 bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-3.5 space-y-2.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -734,18 +739,33 @@ export function MapExplorerClient({
                 <h3 className="text-sm font-black uppercase truncate mt-0.5">
                   {selectedStand.name}
                 </h3>
-                <p className="text-[11px] font-medium text-[#171717]/70 truncate">
-                  {selectedStand.zone.name}
-                </p>
+                {!sheetMinimized && (
+                  <p className="text-[11px] font-medium text-[#171717]/70 truncate">
+                    {selectedStand.zone.name}
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <BookmarkButton standCode={selectedStand.code} variant="icon" />
+                <button
+                  type="button"
+                  onClick={() => setSheetMinimized((v) => !v)}
+                  aria-label={sheetMinimized ? "Expand panel" : "Minimize panel"}
+                  className="p-1.5 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD]"
+                >
+                  {sheetMinimized ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedStand(null);
                     stopNavigation();
                   }}
+                  aria-label="Close stand panel"
                   className="p-1.5 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD]"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -753,50 +773,60 @@ export function MapExplorerClient({
               </div>
             </div>
 
-            {isNavigating && (
-              <div
-                className={`px-3 py-2 border-[1.5px] border-[#171717] text-xs font-bold flex items-center justify-between gap-2 ${
-                  arrivedAtStand ? "bg-[#72966B] text-[#FFF9F0]" : "bg-[#F5EBDD]"
-                }`}
-              >
-                <span>
-                  {arrivedAtStand
-                    ? "KAMU SUDAH SAMPAI DI STAND!"
-                    : `${routeDistance ?? selectedStandDistance ?? 0}m · ${formatDuration(
-                        routeDuration
-                      )}`}
-                </span>
-                {gpsMode === "simulated" && !arrivedAtStand && (
+            {!sheetMinimized && (
+              <>
+                {isNavigating && (
+                  <div
+                    className={`px-3 py-2 border-[1.5px] border-[#171717] text-xs font-bold flex items-center justify-between gap-2 ${
+                      arrivedAtStand
+                        ? "bg-[#72966B] text-[#FFF9F0]"
+                        : "bg-[#F5EBDD]"
+                    }`}
+                  >
+                    <span>
+                      {arrivedAtStand
+                        ? "KAMU SUDAH SAMPAI DI STAND!"
+                        : `${
+                            routeDistance ?? selectedStandDistance ?? 0
+                          }m · ${formatDuration(routeDuration)}`}
+                    </span>
+                    {gpsMode === "simulated" && !arrivedAtStand && (
+                      <button
+                        type="button"
+                        onClick={stepCloserAlongRoute}
+                        className="rounded-full bg-[#171717] text-[#F5EBDD] px-2.5 py-0.5 text-[10px] font-extrabold uppercase"
+                      >
+                        Step →
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={stepCloserAlongRoute}
-                    className="rounded-full bg-[#171717] text-[#F5EBDD] px-2.5 py-0.5 text-[10px] font-extrabold uppercase"
+                    onClick={isNavigating ? stopNavigation : startNavigation}
+                    className={`rounded-full border-[1.5px] border-[#171717] py-2.5 text-[11px] font-extrabold uppercase tracking-wider ${
+                      isNavigating
+                        ? "bg-[#C85C50] text-[#FFF9F0]"
+                        : "bg-[#E72B2B] text-[#FFF9F0]"
+                    }`}
                   >
-                    Step →
+                    {isNavigating ? "Stop Route" : "Navigate Here"}
                   </button>
-                )}
-              </div>
+                  <Link
+                    href={`/stands/${selectedStand.code}`}
+                    className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] py-2.5 text-[11px] font-extrabold uppercase tracking-wider"
+                  >
+                    Detail (
+                    {selectedStand.minPrice
+                      ? formatIDR(selectedStand.minPrice)
+                      : "Menu"}
+                    )
+                  </Link>
+                </div>
+              </>
             )}
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={isNavigating ? stopNavigation : startNavigation}
-                className={`rounded-full border-[1.5px] border-[#171717] py-2.5 text-[11px] font-extrabold uppercase tracking-wider ${
-                  isNavigating
-                    ? "bg-[#C85C50] text-[#FFF9F0]"
-                    : "bg-[#E72B2B] text-[#FFF9F0]"
-                }`}
-              >
-                {isNavigating ? "Stop Route" : "Navigate Here"}
-              </button>
-              <Link
-                href={`/stands/${selectedStand.code}`}
-                className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] py-2.5 text-[11px] font-extrabold uppercase tracking-wider"
-              >
-                Detail ({selectedStand.minPrice ? formatIDR(selectedStand.minPrice) : "Menu"})
-              </Link>
-            </div>
           </div>
         )}
       </div>

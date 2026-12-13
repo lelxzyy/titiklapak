@@ -65,7 +65,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[#F5EBDD] border-b-[1.5px] border-[#171717]">
+      <header className="sticky top-0 z-50 bg-[#F5EBDD] border-b-[1.5px] border-[#171717]">
         <div className="px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
           {/* Desktop Left Links */}
           <nav className="hidden md:flex items-center gap-6">
@@ -231,7 +231,7 @@ export function Navbar() {
       </header>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#F5EBDD] border-t-[1.5px] border-[#171717] px-2 py-1.5 flex items-center justify-around">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#F5EBDD] border-t-[1.5px] border-[#171717] px-2 py-1.5 flex items-center justify-around">
         <Link
           href="/"
           className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${

@@ -315,7 +315,7 @@ export default function SunmorMap({
   return (
     <div
       ref={containerRef}
-      className="w-full h-full min-h-[280px] z-0"
+      className="w-full h-full min-h-[260px] isolate relative z-0"
       aria-label="Interactive Sunmor UGM Map"
     />
   );
