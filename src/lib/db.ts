@@ -6,8 +6,21 @@ const globalForPrisma = globalThis as unknown as {
   seedPromise: Promise<void> | undefined;
 };
 
+function normalizeMongoUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const u = new URL(raw);
+    if (!u.pathname || u.pathname === "/") {
+      u.pathname = "/smartsunmor";
+    }
+    return u.toString();
+  } catch {
+    return raw;
+  }
+}
+
 function resolveMongoUrl(): string | undefined {
-  return process.env.DATABASE_URL || process.env.MONGODB_URI;
+  return normalizeMongoUrl(process.env.DATABASE_URL || process.env.MONGODB_URI);
 }
 
 function createPrismaClient() {
