@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db";
+import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
 import { DiscoverClient } from "@/components/DiscoverClient";
@@ -11,6 +11,7 @@ export default async function DiscoverPage({
   searchParams: Promise<{ q?: string; category?: string; status?: string }>;
 }) {
   const { q, category, status } = await searchParams;
+  await ensureSeeded();
 
   const [stands, categories, zones] = await Promise.all([
     prisma.stand.findMany({

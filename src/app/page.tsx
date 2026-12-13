@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { prisma } from "@/lib/db";
+import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
 import { StandCard } from "@/components/StandCard";
@@ -20,6 +20,7 @@ import { MapPin, ArrowRight } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
+  await ensureSeeded();
   const [categories, stands, zones, boundary] = await Promise.all([
     prisma.category.findMany({
       include: { _count: { select: { stands: true } } },

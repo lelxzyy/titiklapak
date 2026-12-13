@@ -54,6 +54,13 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const { id } = await context.params;
+    const standCount = await prisma.stand.count({ where: { zoneId: id } });
+    if (standCount > 0) {
+      return NextResponse.json(
+        { error: "Cannot delete zone that still contains stands." },
+        { status: 400 }
+      );
+    }
     await prisma.zone.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (err) {

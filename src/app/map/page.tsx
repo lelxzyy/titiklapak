@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db";
+import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
 import { MapExplorerClient } from "@/components/MapExplorerClient";
@@ -12,6 +12,7 @@ export default async function MapPage({
   searchParams: Promise<{ stand?: string }>;
 }) {
   const { stand } = await searchParams;
+  await ensureSeeded();
 
   const [boundaries, zones, stands, categories] = await Promise.all([
     prisma.mapBoundary.findMany({ orderBy: { updatedAt: "desc" }, take: 1 }),

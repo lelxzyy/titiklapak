@@ -1,19 +1,17 @@
-// Smart Sunmor Database Schema
-// Using SQLite for zero-config local persistence.
-// To switch to PostgreSQL or MySQL, change provider = "postgresql" (or "mysql")
-// and update DATABASE_URL in .env.
+// Smart Sunmor Database Schema (MongoDB)
+// Set DATABASE_URL (or MONGODB_URI) in Vercel Environment Variables.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = "file:./dev.db"
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
   name         String
   email        String   @unique
   passwordHash String
@@ -25,7 +23,7 @@ model User {
 }
 
 model Zone {
-  id          String  @id @default(cuid())
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
   code        String  @unique // e.g., ZONA-A
   name        String
   description String
@@ -37,14 +35,14 @@ model Zone {
 }
 
 model MapBoundary {
-  id          String   @id @default(cuid())
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
   name        String
   polygonJson String   // JSON array of [lat, lng]
   updatedAt   DateTime @updatedAt
 }
 
 model Category {
-  id          String  @id @default(cuid())
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
   slug        String  @unique
   name        String
   image       String
@@ -53,17 +51,17 @@ model Category {
 }
 
 model Stand {
-  id              String    @id @default(cuid())
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
   code            String    @unique // e.g., SM-B012
   name            String
   ownerName       String
   description     String
   image           String
-  categoryId      String
-  category        Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  zoneId          String
-  zone            Zone      @relation(fields: [zoneId], references: [id], onDelete: Restrict)
-  merchantId      String?
+  categoryId      String    @db.ObjectId
+  category        Category  @relation(fields: [categoryId], references: [id], onDelete: NoAction)
+  zoneId          String    @db.ObjectId
+  zone            Zone      @relation(fields: [zoneId], references: [id], onDelete: NoAction)
+  merchantId      String?   @db.ObjectId
   merchant        User?     @relation(fields: [merchantId], references: [id], onDelete: SetNull)
   lat             Float
   lng             Float
@@ -82,8 +80,8 @@ model Stand {
 }
 
 model Product {
-  id             String   @id @default(cuid())
-  standId        String
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  standId        String   @db.ObjectId
   stand          Stand    @relation(fields: [standId], references: [id], onDelete: Cascade)
   name           String
   price          Int      // IDR integer
