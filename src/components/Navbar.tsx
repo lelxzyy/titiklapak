@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { clearBookmarkCache } from "./BookmarkButton";
 import {
   MapPin,
   Menu,
@@ -35,7 +36,7 @@ export function Navbar() {
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => {
-        if (active && d?.user) setUser(d.user);
+        if (active) setUser(d?.user ?? null);
       })
       .catch(() => {});
     return () => {
@@ -45,6 +46,7 @@ export function Navbar() {
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    clearBookmarkCache();
     setUser(null);
     setMobileOpen(false);
     router.push("/");
@@ -56,7 +58,7 @@ export function Navbar() {
       ? "/admin"
       : user?.role === "MERCHANT"
       ? "/merchant"
-      : "/saved";
+      : "/account";
 
   const linkClass = (href: string) =>
     `text-[11px] font-semibold uppercase tracking-[0.09em] transition-colors hover:text-[#E72B2B] ${
@@ -129,7 +131,7 @@ export function Navbar() {
                     ? "Admin"
                     : user.role === "MERCHANT"
                     ? "Merchant"
-                    : "Tersimpan"}
+                    : "Akun"}
                 </Link>
                 <button
                   onClick={handleLogout}
@@ -271,10 +273,11 @@ export function Navbar() {
           Saved
         </Link>
         <Link
-          href={user ? dashboardHref : "/login"}
+          href={user ? "/account" : "/login"}
           className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
             pathname.startsWith("/merchant") ||
             pathname.startsWith("/admin") ||
+            pathname.startsWith("/account") ||
             pathname.startsWith("/login")
               ? "text-[#E72B2B]"
               : "text-[#171717]"
