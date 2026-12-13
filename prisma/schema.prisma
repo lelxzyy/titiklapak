@@ -18,8 +18,9 @@ model User {
   role         String   @default("VISITOR") // VISITOR | MERCHANT | ADMIN
   phone        String?
   isVerified   Boolean  @default(false)
-  createdAt    DateTime @default(now())
+  createdAt    DateTime   @default(now())
   stands       Stand[]
+  bookmarks    Bookmark[]
 }
 
 model Zone {
@@ -75,8 +76,20 @@ model Stand {
   isVerified      Boolean   @default(true)
   visitCount      Int       @default(0)
   createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  updatedAt       DateTime   @updatedAt
   products        Product[]
+  bookmarks       Bookmark[]
+}
+
+model Bookmark {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  standId   String   @db.ObjectId
+  stand     Stand    @relation(fields: [standId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, standId])
 }
 
 model Product {

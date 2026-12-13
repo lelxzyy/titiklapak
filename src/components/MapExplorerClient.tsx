@@ -23,6 +23,7 @@ import {
   type LatLng,
 } from "@/lib/sunmor-graph";
 import { StandStatusBadge } from "./StatusBadge";
+import { BookmarkButton } from "./BookmarkButton";
 import { formatIDR } from "@/lib/stand-status";
 
 const SunmorMap = dynamic(() => import("./SunmorMap"), {
@@ -534,16 +535,19 @@ export function MapExplorerClient({
                     {selectedStand.name}
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedStand(null);
-                    stopNavigation();
-                  }}
-                  className="p-1 rounded-full border-[1.5px] border-[#171717] hover:bg-[#171717] hover:text-[#FFF9F0] cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <BookmarkButton standCode={selectedStand.code} variant="icon" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedStand(null);
+                      stopNavigation();
+                    }}
+                    className="p-1 rounded-full border-[1.5px] border-[#171717] hover:bg-[#171717] hover:text-[#FFF9F0] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               <div className="aspect-[16/9] w-full overflow-hidden border-[1.5px] border-[#171717]">
@@ -734,16 +738,19 @@ export function MapExplorerClient({
                   {selectedStand.zone.name}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedStand(null);
-                  stopNavigation();
-                }}
-                className="p-1.5 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD]"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <BookmarkButton standCode={selectedStand.code} variant="icon" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedStand(null);
+                    stopNavigation();
+                  }}
+                  className="p-1.5 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             {isNavigating && (

@@ -1,0 +1,132 @@
+import Link from "next/link";
+import { getSessionUser } from "@/lib/auth";
+import { ensureSeeded, prisma } from "@/lib/db";
+import { computeStandStatus } from "@/lib/stand-status";
+import { Shell } from "@/components/Shell";
+import { StandCard } from "@/components/StandCard";
+import { Bookmark, Compass, LogIn } from "lucide-react";
+
+export const dynamic = "force-dynamic";
+
+export default async function SavedStandsPage() {
+  const user = await getSessionUser();
+
+  let savedStands: Array<{
+    code: string;
+    name: string;
+    image: string;
+    category: { name: string; slug: string };
+    zone: { code: string; name: string };
+    minPrice: number | null;
+    availableCount: number;
+    computedStatus: ReturnType<typeof computeStandStatus>;
+  }> = [];
+
+  if (user) {
+    await ensureSeeded();
+    const bookmarks = await prisma.bookmark.findMany({
+      where: { userId: user.id },
+      include: {
+        stand: {
+          include: {
+            category: true,
+            zone: true,
+            products: { orderBy: { price: "asc" } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    savedStands = bookmarks.map((b) => ({
+      ...b.stand,
+      computedStatus: computeStandStatus(b.stand),
+      minPrice:
+        b.stand.products.length > 0
+          ? Math.min(...b.stand.products.map((p) => p.price))
+          : null,
+      availableCount: b.stand.products.filter(
+        (p) => p.stockStatus !== "SOLD_OUT"
+      ).length,
+    }));
+  }
+
+  return (
+    <Shell>
+      <section className="px-5 sm:px-10 py-10 sm:py-12 space-y-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-[1.5px] border-[#171717] pb-6">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
+              <Bookmark className="w-3.5 h-3.5 fill-current" /> BOOKMARK PENGUNJUNG
+            </span>
+            <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-[#171717] mt-1">
+              STAND TERSIMPAN.
+            </h1>
+            <p className="text-sm text-[#171717]/80 mt-1">
+              Simpan pedagang UMKM favoritmu agar mudah dicek status bukanya
+              dan dinavigasikan saat berkunjung ke Sunmor UGM.
+            </p>
+          </div>
+          <Link
+            href="/discover"
+            className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#171717] hover:text-[#F5EBDD] transition-colors self-start"
+          >
+            <Compass className="w-4 h-4" /> Jelajahi UMKM
+          </Link>
+        </div>
+
+        {!user ? (
+          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-8 sm:p-12 text-center space-y-4 max-w-xl mx-auto">
+            <div className="w-12 h-12 rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] flex items-center justify-center mx-auto">
+              <Bookmark className="w-5 h-5" />
+            </div>
+            <h2 className="text-xl font-black uppercase">
+              Login untuk Melihat Stand Tersimpan
+            </h2>
+            <p className="text-xs text-[#171717]/75 leading-relaxed">
+              Masuk dengan akun pengunjung atau daftar gratis untuk menyimpan
+              daftar stand UMKM favorit Anda di MongoDB.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3 pt-2">
+              <Link
+                href="/login?next=/saved"
+                className="inline-flex items-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-7 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E72B2B]"
+              >
+                <LogIn className="w-4 h-4" /> Login Sekarang
+              </Link>
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-2 rounded-full bg-[#F5EBDD] text-[#171717] border-[1.5px] border-[#171717] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E99A45]"
+              >
+                Daftar Gratis
+              </Link>
+            </div>
+          </div>
+        ) : savedStands.length === 0 ? (
+          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-10 text-center space-y-4">
+            <p className="text-lg font-black uppercase">
+              Belum Ada Stand yang Disimpan
+            </p>
+            <p className="text-xs text-[#171717]/75 max-w-md mx-auto">
+              Tekan ikon bookmark pada kartu stand atau tombol{" "}
+              <strong>SIMPAN</strong> di halaman detail stand untuk menambahkannya
+              ke daftar favoritmu.
+            </p>
+            <Link
+              href="/discover"
+              className="inline-flex items-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E72B2B]"
+            >
+              Cari UMKM Sekarang
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {savedStands.map((stand) => (
+              <StandCard key={stand.code} stand={stand} showExploreSticker />
+            ))}
+          </div>
+        )}
+      </section>
+    </Shell>
+  );
+}

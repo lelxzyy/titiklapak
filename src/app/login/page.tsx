@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell } from "@/components/Shell";
-import { LogIn, Store, ShieldCheck, Loader2 } from "lucide-react";
+import { LogIn, Store, ShieldCheck, Loader2, User } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,12 +29,16 @@ export default function LoginPage() {
         return;
       }
 
-      if (data.user.role === "ADMIN") {
+      const params = new URLSearchParams(window.location.search);
+      const nextUrl = params.get("next");
+      if (nextUrl && nextUrl.startsWith("/")) {
+        router.push(nextUrl);
+      } else if (data.user.role === "ADMIN") {
         router.push("/admin");
       } else if (data.user.role === "MERCHANT") {
         router.push("/merchant");
       } else {
-        router.push("/discover");
+        router.push("/saved");
       }
       router.refresh();
     } catch {
@@ -119,7 +123,19 @@ export default function LoginPage() {
             <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#171717]/70 text-center">
               Quick Demo Access (1-Click)
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail("visitor@smartsunmor.id");
+                  setPassword("visitor123");
+                  submitLogin("visitor@smartsunmor.id", "visitor123");
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#171717] bg-[#72966B] text-[#FFF9F0] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:opacity-90 cursor-pointer"
+              >
+                <User className="w-3.5 h-3.5" />
+                Demo Visitor
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -130,7 +146,7 @@ export default function LoginPage() {
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#171717] bg-[#E99A45] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:opacity-90 cursor-pointer"
               >
                 <Store className="w-3.5 h-3.5" />
-                Demo Merchant (SM-B012)
+                Demo Merchant
               </button>
               <button
                 type="button"
@@ -142,7 +158,7 @@ export default function LoginPage() {
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#171717] hover:text-[#F5EBDD] transition-colors cursor-pointer"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Demo Admin UGM
+                Demo Admin
               </button>
             </div>
           </div>
