@@ -8,6 +8,7 @@ import {
 } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
 import { StandStatusBadge, StockStatusBadge } from "@/components/StatusBadge";
+import { BookmarkButton } from "@/components/BookmarkButton";
 import { SunburstRadiate } from "@/components/DoodleAccents";
 import { VisitTracker } from "@/components/VisitTracker";
 import {
@@ -151,7 +152,7 @@ export default async function StandDetailPage({
             </div>
           </div>
 
-          {/* Primary CTA: FIND THIS STAND */}
+          {/* Primary CTA: FIND THIS STAND + BOOKMARK */}
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <Link
               href={`/map?stand=${stand.code}`}
@@ -160,6 +161,7 @@ export default async function StandDetailPage({
               <Navigation className="w-4 h-4" />
               FIND THIS STAND
             </Link>
+            <BookmarkButton standCode={stand.code} variant="pill" />
             <Link
               href="/map"
               className="inline-flex items-center justify-center rounded-full bg-[#F5EBDD] text-[#171717] border-[1.5px] border-[#171717] px-6 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em] hover:bg-[#E99A45] transition-colors"

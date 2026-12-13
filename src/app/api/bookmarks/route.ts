@@ -1,0 +1,134 @@
+import { NextResponse } from "next/server";
+import { ensureSeeded, prisma } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
+import { computeStandStatus } from "@/lib/stand-status";
+
+export async function GET() {
+  try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ bookmarks: [], standCodes: [] });
+    }
+
+    await ensureSeeded();
+
+    const bookmarks = await prisma.bookmark.findMany({
+      where: { userId: user.id },
+      include: {
+        stand: {
+          include: {
+            category: true,
+            zone: true,
+            products: { orderBy: { price: "asc" } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    const enriched = bookmarks.map((b) => ({
+      id: b.id,
+      createdAt: b.createdAt,
+      stand: {
+        ...b.stand,
+        computedStatus: computeStandStatus(b.stand),
+        minPrice:
+          b.stand.products.length > 0
+            ? Math.min(...b.stand.products.map((p) => p.price))
+            : null,
+        availableCount: b.stand.products.filter(
+          (p) => p.stockStatus !== "SOLD_OUT"
+        ).length,
+      },
+    }));
+
+    return NextResponse.json({
+      bookmarks: enriched,
+      standCodes: enriched.map((b) => b.stand.code),
+    });
+  } catch (err) {
+    console.error("GET /api/bookmarks error:", err);
+    return NextResponse.json(
+      { error: "Failed to load bookmarks." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: "Silakan login terlebih dahulu untuk menyimpan stand." },
+        { status: 401 }
+      );
+    }
+
+    await ensureSeeded();
+
+    const body = await req.json();
+    const standCode = body.standCode
+      ? String(body.standCode).trim().toUpperCase()
+      : null;
+    const standId = body.standId ? String(body.standId).trim() : null;
+    const action = String(body.action ?? "toggle").toLowerCase();
+
+    const stand = standId
+      ? await prisma.stand.findUnique({ where: { id: standId } })
+      : standCode
+      ? await prisma.stand.findUnique({ where: { code: standCode } })
+      : null;
+
+    if (!stand) {
+      return NextResponse.json(
+        { error: "Stand tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    const existing = await prisma.bookmark.findUnique({
+      where: {
+        userId_standId: {
+          userId: user.id,
+          standId: stand.id,
+        },
+      },
+    });
+
+    if (existing && (action === "toggle" || action === "remove")) {
+      await prisma.bookmark.delete({ where: { id: existing.id } });
+      return NextResponse.json({
+        bookmarked: false,
+        standCode: stand.code,
+      });
+    }
+
+    if (!existing && (action === "toggle" || action === "add")) {
+      await prisma.bookmark.create({
+        data: {
+          userId: user.id,
+          standId: stand.id,
+        },
+      });
+      return NextResponse.json(
+        {
+          bookmarked: true,
+          standCode: stand.code,
+        },
+        { status: 201 }
+      );
+    }
+
+    return NextResponse.json({
+      bookmarked: Boolean(existing),
+      standCode: stand.code,
+    });
+  } catch (err) {
+    console.error("POST /api/bookmarks error:", err);
+    return NextResponse.json(
+      { error: "Gagal menyimpan bookmark." },
+      { status: 500 }
+    );
+  }
+}

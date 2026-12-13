@@ -14,6 +14,7 @@ import {
   Compass,
   LogOut,
   ShieldCheck,
+  Bookmark,
 } from "lucide-react";
 
 interface NavUser {
@@ -55,7 +56,7 @@ export function Navbar() {
       ? "/admin"
       : user?.role === "MERCHANT"
       ? "/merchant"
-      : "/discover";
+      : "/saved";
 
   const linkClass = (href: string) =>
     `text-[11px] font-semibold uppercase tracking-[0.09em] transition-colors hover:text-[#E72B2B] ${
@@ -105,6 +106,9 @@ export function Navbar() {
 
           {/* Desktop Right Links */}
           <nav className="hidden md:flex items-center gap-5">
+            <Link href="/saved" className={linkClass("/saved")}>
+              Saved
+            </Link>
             <Link href="/about" className={linkClass("/about")}>
               About Us
             </Link>
@@ -116,14 +120,16 @@ export function Navbar() {
                 >
                   {user.role === "ADMIN" ? (
                     <ShieldCheck className="w-3.5 h-3.5" />
-                  ) : (
+                  ) : user.role === "MERCHANT" ? (
                     <Store className="w-3.5 h-3.5" />
+                  ) : (
+                    <Bookmark className="w-3.5 h-3.5" />
                   )}
                   {user.role === "ADMIN"
                     ? "Admin"
                     : user.role === "MERCHANT"
                     ? "Merchant"
-                    : "Explore"}
+                    : "Tersimpan"}
                 </Link>
                 <button
                   onClick={handleLogout}
@@ -179,6 +185,13 @@ export function Navbar() {
                 className="py-3 text-xs font-bold uppercase tracking-wider"
               >
                 Categories
+              </Link>
+              <Link
+                href="/saved"
+                onClick={() => setMobileOpen(false)}
+                className="py-3 text-xs font-bold uppercase tracking-wider"
+              >
+                Stand Tersimpan (Bookmark)
               </Link>
               <Link
                 href="/about"
@@ -249,6 +262,15 @@ export function Navbar() {
           UMKM
         </Link>
         <Link
+          href="/saved"
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
+            pathname.startsWith("/saved") ? "text-[#E72B2B]" : "text-[#171717]"
+          }`}
+        >
+          <Bookmark className="w-4 h-4" />
+          Saved
+        </Link>
+        <Link
           href={user ? dashboardHref : "/login"}
           className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
             pathname.startsWith("/merchant") ||
@@ -259,7 +281,7 @@ export function Navbar() {
           }`}
         >
           <User className="w-4 h-4" />
-          {user ? "Panel" : "Login"}
+          {user ? "Akun" : "Login"}
         </Link>
       </nav>
     </>

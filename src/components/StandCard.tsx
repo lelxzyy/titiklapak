@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { StandStatusBadge } from "./StatusBadge";
+import { BookmarkButton } from "./BookmarkButton";
 import { formatIDR } from "@/lib/stand-status";
 
 export interface StandCardData {
@@ -44,9 +45,12 @@ export function StandCard({
         {/* Top Badges */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
           <StandStatusBadge status={stand.computedStatus.status} compact />
-          <span className="rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#171717]">
-            {stand.code}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#171717]">
+              {stand.code}
+            </span>
+            <BookmarkButton standCode={stand.code} variant="icon" />
+          </div>
         </div>
 
         {typeof stand.distanceMeters === "number" && (
