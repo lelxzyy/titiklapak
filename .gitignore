@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local sqlite database
 /prisma/dev.db*
+
+# local dev mongodb replica set data
+/.mongo-local
