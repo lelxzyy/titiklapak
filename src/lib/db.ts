@@ -19,8 +19,12 @@ function normalizeMongoUrl(raw?: string): string | undefined {
   }
 }
 
-function resolveMongoUrl(): string | undefined {
-  return normalizeMongoUrl(process.env.DATABASE_URL || process.env.MONGODB_URI);
+function resolveMongoUrl(): string {
+  const raw = process.env.DATABASE_URL || process.env.MONGODB_URI;
+  if (raw) {
+    return normalizeMongoUrl(raw) ?? raw;
+  }
+  return "mongodb://127.0.0.1:27017/smartsunmor";
 }
 
 function createPrismaClient() {

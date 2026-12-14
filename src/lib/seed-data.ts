@@ -749,16 +749,17 @@ export async function seedDatabase(
 
   for (const s of standsData) {
     const { products, ...standFields } = s;
-    await prisma.stand.create({
-      data: {
-        ...standFields,
-        products: {
-          create: products.map((p) => ({
-            ...p,
-            stockUpdatedAt: minsAgo(Math.floor(Math.random() * 25) + 2),
-          })),
-        },
-      },
+    const createdStand = await prisma.stand.create({
+      data: standFields,
     });
+    if (products.length > 0) {
+      await prisma.product.createMany({
+        data: products.map((p) => ({
+          ...p,
+          standId: createdStand.id,
+          stockUpdatedAt: minsAgo(Math.floor(Math.random() * 25) + 2),
+        })),
+      });
+    }
   }
 }
