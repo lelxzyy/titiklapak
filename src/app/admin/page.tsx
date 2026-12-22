@@ -78,6 +78,15 @@ interface AdminOverview {
     polygonJson: string;
     _count: { stands: number };
   }>;
+  locations?: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    city: string;
+    centerLat: number;
+    centerLng: number;
+    _count: { stands: number; zones: number };
+  }>;
   boundary: {
     id: string;
     name: string;
@@ -104,6 +113,14 @@ export default function AdminDashboardPage() {
   // Boundary edit form
   const [boundaryName, setBoundaryName] = useState("");
   const [boundaryPoly, setBoundaryPoly] = useState("");
+
+  // New Location form
+  const [newLoc, setNewLoc] = useState({
+    name: "",
+    city: "Yogyakarta",
+    centerLat: -7.7956,
+    centerLng: 110.3695,
+  });
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -228,6 +245,28 @@ export default function AdminDashboardPage() {
     if (res.ok) {
       notify("Batas area Sunmor diperbarui!");
       await loadOverview();
+    }
+  }
+
+  async function createLocation(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/locations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newLoc),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setNewLoc({
+        name: "",
+        city: "Yogyakarta",
+        centerLat: -7.7956,
+        centerLng: 110.3695,
+      });
+      notify(`Kawasan "${json.location.name}" ditambahkan!`);
+      await loadOverview();
+    } else {
+      notify(json.error || "Gagal menambah lokasi.");
     }
   }
 
@@ -583,7 +622,86 @@ export default function AdminDashboardPage() {
 
         {/* TAB 4: ZONES & MAP BOUNDARY */}
         {tab === "map" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="space-y-6">
+            <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-4">
+              <h2 className="text-base font-black uppercase">
+                Kawasan / Lokasi Pasar ({data.locations?.length ?? 0})
+              </h2>
+              <form
+                onSubmit={createLocation}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center"
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama Kawasan (mis. CFD Sudirman)"
+                  value={newLoc.name}
+                  onChange={(e) =>
+                    setNewLoc({ ...newLoc, name: e.target.value })
+                  }
+                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Kota"
+                  value={newLoc.city}
+                  onChange={(e) =>
+                    setNewLoc({ ...newLoc, city: e.target.value })
+                  }
+                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                />
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  placeholder="Center Lat"
+                  value={newLoc.centerLat}
+                  onChange={(e) =>
+                    setNewLoc({ ...newLoc, centerLat: Number(e.target.value) })
+                  }
+                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-mono"
+                />
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  placeholder="Center Lng"
+                  value={newLoc.centerLng}
+                  onChange={(e) =>
+                    setNewLoc({ ...newLoc, centerLng: Number(e.target.value) })
+                  }
+                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-mono"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] text-xs font-extrabold uppercase cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah Lokasi
+                </button>
+              </form>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(data.locations ?? []).map((loc) => (
+                  <div
+                    key={loc.id}
+                    className="bg-[#F5EBDD] border-[1.5px] border-[#171717] p-3"
+                  >
+                    <p className="text-[10px] font-extrabold uppercase text-[#E72B2B]">
+                      {loc.city}
+                    </p>
+                    <p className="text-xs font-black uppercase mt-0.5">
+                      {loc.name}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#171717]/70 mt-1">
+                      {loc._count.zones} Zona · {loc._count.stands} Stand
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-4">
               <h2 className="text-base font-black uppercase">
                 Manajemen Zona Sunmor UGM ({data.zones.length})
@@ -631,6 +749,7 @@ export default function AdminDashboardPage() {
                 <Save className="w-4 h-4" /> Simpan Batas Area
               </button>
             </form>
+            </div>
           </div>
         )}
       </section>

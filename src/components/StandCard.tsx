@@ -11,6 +11,7 @@ export interface StandCardData {
   image: string;
   category: { name: string; slug: string };
   zone: { code: string; name: string };
+  location?: { slug: string; name: string } | null;
   minPrice?: number | null;
   availableCount?: number;
   computedStatus: {
@@ -80,7 +81,9 @@ export function StandCard({
         <div>
           <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.08em] text-[#171717]/70 mb-1">
             <span>{stand.category.name}</span>
-            <span>{stand.zone.code}</span>
+            <span className="truncate">
+              {stand.location ? `${stand.location.name} · ${stand.zone.code}` : stand.zone.code}
+            </span>
           </div>
           <h3 className="text-sm sm:text-base font-extrabold uppercase tracking-tight text-[#171717] leading-snug group-hover:text-[#E72B2B] transition-colors">
             {stand.name}

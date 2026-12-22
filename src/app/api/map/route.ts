@@ -2,16 +2,32 @@ import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     await ensureSeeded();
-    const [boundaries, zones, stands] = await Promise.all([
+    const { searchParams } = new URL(req.url);
+    const locationSlug = (searchParams.get("location") ?? "").trim().toLowerCase();
+
+    const [boundaries, locations, zones, stands] = await Promise.all([
       prisma.mapBoundary.findMany({ orderBy: { updatedAt: "desc" }, take: 1 }),
-      prisma.zone.findMany({ orderBy: { code: "asc" } }),
+      prisma.location.findMany({ orderBy: { createdAt: "asc" } }),
+      prisma.zone.findMany({
+        where:
+          locationSlug && locationSlug !== "all"
+            ? { location: { slug: locationSlug } }
+            : undefined,
+        include: { location: true },
+        orderBy: { code: "asc" },
+      }),
       prisma.stand.findMany({
+        where:
+          locationSlug && locationSlug !== "all"
+            ? { location: { slug: locationSlug } }
+            : undefined,
         include: {
           category: true,
           zone: true,
+          location: true,
           products: { orderBy: { price: "asc" } },
         },
         orderBy: { code: "asc" },
@@ -31,6 +47,7 @@ export async function GET() {
 
     return NextResponse.json({
       boundary: boundaries[0] ?? null,
+      locations,
       zones,
       stands: enrichedStands,
     });

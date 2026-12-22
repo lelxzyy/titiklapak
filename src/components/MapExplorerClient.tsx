@@ -18,7 +18,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import type { MapStand, MapZone } from "./SunmorMap";
+import type { MapLocation, MapStand, MapZone } from "./SunmorMap";
 import {
   detectZone,
   distanceMeters,
@@ -45,21 +45,28 @@ interface CategoryOption {
 
 export function MapExplorerClient({
   boundaryPolygon,
+  locations = [],
   zones,
   stands,
   categories,
   initialStandCode,
+  initialLocationSlug,
 }: {
   boundaryPolygon: LatLng[];
+  locations?: MapLocation[];
   zones: MapZone[];
   stands: MapStand[];
   categories: CategoryOption[];
   initialStandCode?: string | null;
+  initialLocationSlug?: string | null;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
   const [selectedZone, setSelectedZone] = useState("ALL");
+  const [selectedLocation, setSelectedLocation] = useState<string>(
+    initialLocationSlug || locations[0]?.slug || "all"
+  );
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
   const [sheetMinimized, setSheetMinimized] = useState(false);
 
@@ -73,11 +80,31 @@ export function MapExplorerClient({
     [initialStandCode, stands]
   );
 
+  const activeLocationObj = useMemo(
+    () => locations.find((l) => l.slug === selectedLocation) ?? null,
+    [locations, selectedLocation]
+  );
+
+  const activeBoundaryPolygon = useMemo(() => {
+    if (activeLocationObj?.boundaryJson) {
+      try {
+        return JSON.parse(activeLocationObj.boundaryJson) as LatLng[];
+      } catch {
+        return boundaryPolygon;
+      }
+    }
+    return boundaryPolygon;
+  }, [activeLocationObj, boundaryPolygon]);
+
   const [selectedStand, setSelectedStand] = useState<MapStand | null>(
     initialStand
   );
   const [centerOverride, setCenterOverride] = useState<LatLng | null>(
-    initialStand ? [initialStand.lat, initialStand.lng] : null
+    initialStand
+      ? [initialStand.lat, initialStand.lng]
+      : activeLocationObj
+      ? [activeLocationObj.centerLat, activeLocationObj.centerLng]
+      : null
   );
 
   // User GPS / manual position state
@@ -98,10 +125,23 @@ export function MapExplorerClient({
   const [routeSource, setRouteSource] = useState<string | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
 
+  // Filter zones & stands by location
+  const visibleZones = useMemo(() => {
+    if (selectedLocation === "all" || !activeLocationObj) return zones;
+    return zones.filter((z) => z.locationId === activeLocationObj.id);
+  }, [zones, selectedLocation, activeLocationObj]);
+
   // Filter stands
   const filteredStands = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return stands.filter((s) => {
+      if (
+        selectedLocation !== "all" &&
+        s.location &&
+        s.location.slug !== selectedLocation
+      ) {
+        return false;
+      }
       if (selectedCategory !== "all" && s.category.slug !== selectedCategory) {
         return false;
       }
@@ -121,6 +161,7 @@ export function MapExplorerClient({
           s.ownerName,
           s.category.name,
           s.zone.name,
+          s.location?.name ?? "",
           ...s.products.map((p) => p.name),
         ]
           .join(" ")
@@ -129,7 +170,14 @@ export function MapExplorerClient({
       }
       return true;
     });
-  }, [stands, searchQuery, selectedCategory, selectedStatus, selectedZone]);
+  }, [
+    stands,
+    searchQuery,
+    selectedCategory,
+    selectedStatus,
+    selectedZone,
+    selectedLocation,
+  ]);
 
   // Nearest stand & current zone based on userPosition
   const userLocationMeta = useMemo(() => {
@@ -216,11 +264,23 @@ export function MapExplorerClient({
     stopLiveWatch();
     setGpsError(null);
     setPickUserMode(false);
-    // Start near South Gate / Zona A entrance so user can navigate across Sunmor
-    const simPos: LatLng = [-7.7729, 110.3827];
+    const simPos: LatLng = activeLocationObj
+      ? [activeLocationObj.centerLat - 0.0012, activeLocationObj.centerLng - 0.0005]
+      : [-7.7729, 110.3827];
     setGpsMode("simulated");
     setUserPosition(simPos);
     setCenterOverride(simPos);
+  };
+
+  const handleSelectLocation = (slug: string) => {
+    setSelectedLocation(slug);
+    setSelectedZone("ALL");
+    setSelectedStand(null);
+    stopNavigation();
+    const loc = locations.find((l) => l.slug === slug);
+    if (loc) {
+      setCenterOverride([loc.centerLat, loc.centerLng]);
+    }
   };
 
   const handleMapClick = useCallback(
@@ -351,6 +411,37 @@ export function MapExplorerClient({
             </button>
           </div>
 
+          {/* Location Switcher */}
+          {locations.length > 0 && (
+            <div className="flex flex-nowrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <button
+                type="button"
+                onClick={() => handleSelectLocation("all")}
+                className={`shrink-0 rounded-full border-[1.5px] border-[#171717] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider cursor-pointer ${
+                  selectedLocation === "all"
+                    ? "bg-[#171717] text-[#F5EBDD]"
+                    : "bg-[#F5EBDD] text-[#171717]"
+                }`}
+              >
+                Semua Lokasi
+              </button>
+              {locations.map((loc) => (
+                <button
+                  key={loc.id}
+                  type="button"
+                  onClick={() => handleSelectLocation(loc.slug)}
+                  className={`shrink-0 rounded-full border-[1.5px] border-[#171717] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider cursor-pointer ${
+                    selectedLocation === loc.slug
+                      ? "bg-[#E72B2B] text-[#FFF9F0]"
+                      : "bg-[#F5EBDD] text-[#171717]"
+                  }`}
+                >
+                  {loc.name}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Search Stand Input */}
           <div className="relative">
             <Search className="w-4 h-4 text-[#171717]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -479,7 +570,7 @@ export function MapExplorerClient({
                 className="w-full rounded-lg border-[1.5px] border-[#171717] bg-[#FFF9F0] px-2.5 py-1.5 text-xs font-bold"
               >
                 <option value="ALL">Semua Zona</option>
-                {zones.map((z) => (
+                {visibleZones.map((z) => (
                   <option key={z.id} value={z.code}>
                     {z.code}
                   </option>
@@ -688,8 +779,8 @@ export function MapExplorerClient({
       {/* RIGHT MAP CANVAS */}
       <div className="flex-1 min-h-0 lg:col-span-8 xl:col-span-8 relative lg:h-[calc(100vh-7.5rem)]">
         <SunmorMap
-          boundaryPolygon={boundaryPolygon}
-          zones={zones}
+          boundaryPolygon={activeBoundaryPolygon}
+          zones={visibleZones}
           stands={filteredStands}
           selectedStandCode={selectedStand?.code}
           userPosition={userPosition}

@@ -9,10 +9,10 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [stands, products, users, categories, zones, boundary] =
+  const [stands, products, users, categories, zones, locations, boundary] =
     await Promise.all([
       prisma.stand.findMany({
-        include: { category: true, zone: true, merchant: true },
+        include: { category: true, zone: true, location: true, merchant: true },
         orderBy: { code: "asc" },
       }),
       prisma.product.findMany({
@@ -37,8 +37,15 @@ export async function GET() {
         orderBy: { name: "asc" },
       }),
       prisma.zone.findMany({
-        include: { _count: { select: { stands: true } } },
+        include: {
+          location: { select: { name: true, slug: true } },
+          _count: { select: { stands: true } },
+        },
         orderBy: { code: "asc" },
+      }),
+      prisma.location.findMany({
+        include: { _count: { select: { stands: true, zones: true } } },
+        orderBy: { createdAt: "asc" },
       }),
       prisma.mapBoundary.findFirst(),
     ]);
@@ -65,6 +72,7 @@ export async function GET() {
     users,
     categories,
     zones,
+    locations,
     boundary,
   });
 }

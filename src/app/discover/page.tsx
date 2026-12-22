@@ -8,22 +8,29 @@ export const dynamic = "force-dynamic";
 export default async function DiscoverPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; status?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    category?: string;
+    status?: string;
+    location?: string;
+  }>;
 }) {
-  const { q, category, status } = await searchParams;
+  const { q, category, status, location } = await searchParams;
   await ensureSeeded();
 
-  const [stands, categories, zones] = await Promise.all([
+  const [stands, categories, zones, locations] = await Promise.all([
     prisma.stand.findMany({
       include: {
         category: true,
         zone: true,
+        location: true,
         products: { orderBy: { price: "asc" } },
       },
       orderBy: [{ isFeatured: "desc" }, { code: "asc" }],
     }),
     prisma.category.findMany({ orderBy: { name: "asc" } }),
     prisma.zone.findMany({ orderBy: { code: "asc" } }),
+    prisma.location.findMany({ orderBy: { createdAt: "asc" } }),
   ]);
 
   const enriched = stands.map((s) => ({
@@ -58,9 +65,11 @@ export default async function DiscoverPage({
           stands={enriched}
           categories={categories}
           zones={zones}
+          locations={locations}
           initialQuery={q ?? ""}
           initialCategory={category?.toLowerCase() ?? "all"}
           initialStatus={status?.toUpperCase() ?? "ALL"}
+          initialLocation={location?.toLowerCase() ?? "ALL"}
         />
       </section>
     </Shell>

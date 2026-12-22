@@ -9,18 +9,20 @@ export const dynamic = "force-dynamic";
 export default async function MapPage({
   searchParams,
 }: {
-  searchParams: Promise<{ stand?: string }>;
+  searchParams: Promise<{ stand?: string; location?: string }>;
 }) {
-  const { stand } = await searchParams;
+  const { stand, location } = await searchParams;
   await ensureSeeded();
 
-  const [boundaries, zones, stands, categories] = await Promise.all([
+  const [boundaries, locations, zones, stands, categories] = await Promise.all([
     prisma.mapBoundary.findMany({ orderBy: { updatedAt: "desc" }, take: 1 }),
+    prisma.location.findMany({ orderBy: { createdAt: "asc" } }),
     prisma.zone.findMany({ orderBy: { code: "asc" } }),
     prisma.stand.findMany({
       include: {
         category: true,
         zone: true,
+        location: true,
         products: { orderBy: { price: "asc" } },
       },
       orderBy: { code: "asc" },
@@ -52,10 +54,12 @@ export default async function MapPage({
     <Shell hideFooter>
       <MapExplorerClient
         boundaryPolygon={boundaryPolygon}
+        locations={locations}
         zones={zones}
         stands={enrichedStands}
         categories={categories}
         initialStandCode={stand ?? null}
+        initialLocationSlug={location ?? null}
       />
     </Shell>
   );

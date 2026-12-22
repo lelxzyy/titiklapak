@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   await ensureSeeded();
-  const [categories, stands, zones, boundary] = await Promise.all([
+  const [categories, stands, zones, locations, boundary] = await Promise.all([
     prisma.category.findMany({
       include: { _count: { select: { stands: true } } },
       orderBy: { name: "asc" },
@@ -30,11 +30,16 @@ export default async function HomePage() {
       include: {
         category: true,
         zone: true,
+        location: true,
         products: { orderBy: { price: "asc" } },
       },
       orderBy: [{ isFeatured: "desc" }, { visitCount: "desc" }],
     }),
     prisma.zone.findMany({ orderBy: { code: "asc" } }),
+    prisma.location.findMany({
+      include: { _count: { select: { stands: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
     prisma.mapBoundary.findFirst(),
   ]);
 
@@ -71,9 +76,9 @@ export default async function HomePage() {
       <section className="relative bg-[#F5EBDD] pt-10 sm:pt-14 px-5 sm:px-10 overflow-hidden border-b-[1.5px] border-[#171717]">
         {/* Top Tagline Pill */}
         <div className="flex justify-center mb-5">
-          <span className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-4 py-1 text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.16em]">
-            <SparkleIcon className="w-3.5 h-3.5" />
-            SUNDAY MORNING UGM · YOGYAKARTA
+          <span className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-4 py-1 text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.12em] text-center">
+            <SparkleIcon className="w-3.5 h-3.5 shrink-0" />
+            SUNMOR UGM · ALKID · PASAR KRANGGAN &amp; LAINNYA
           </span>
         </div>
 
@@ -81,10 +86,10 @@ export default async function HomePage() {
         <div className="relative max-w-4xl mx-auto text-center">
           <div className="flex items-center justify-center gap-3 sm:gap-5">
             <BurstStrokesLeft className="hidden sm:block w-8 h-10 shrink-0" />
-            <h1 className="text-[36px] sm:text-[54px] lg:text-[64px] font-black uppercase leading-[0.96] tracking-[-0.03em] text-[#171717]">
-              DISCOVER YOUR FAVORITE SPOTS AT{" "}
+            <h1 className="text-[32px] sm:text-[54px] lg:text-[64px] font-black uppercase leading-[0.98] tracking-[-0.03em] text-[#171717]">
+              DISCOVER YOUR FAVORITE{" "}
               <span className="relative inline-block text-[#E72B2B]">
-                SUNMOR.
+                LAPAK.
                 <EditorialUnderline className="w-full h-3.5 absolute -bottom-1.5 left-0" />
               </span>
             </h1>
@@ -92,9 +97,9 @@ export default async function HomePage() {
           </div>
 
           <p className="mt-5 text-sm sm:text-base text-[#171717]/80 max-w-2xl mx-auto font-normal leading-relaxed">
-            Find local favorites, explore amazing UMKM, and navigate your way
-            through Sunday Morning UGM — lengkap dengan status buka real-time,
-            info stok produk, dan rute pejalan kaki GPS.
+            Temukan UMKM favorit, jajanan viral, dan stand lokal di berbagai
+            kawasan pasar rakyat Yogyakarta — lengkap dengan status buka
+            real-time, info stok produk, dan navigasi GPS.
           </p>
 
           {/* CTA Buttons */}
@@ -104,7 +109,7 @@ export default async function HomePage() {
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-8 py-3.5 text-xs font-extrabold uppercase tracking-[0.12em] hover:bg-[#E72B2B] hover:text-[#FFF9F0] transition-colors editorial-shadow-sm"
             >
               <MapPin className="w-4 h-4" />
-              EXPLORE SUNMOR
+              EXPLORE PETA LAPAK
             </Link>
             <Link
               href="/discover?category=food"
@@ -116,12 +121,12 @@ export default async function HomePage() {
           </div>
         </div>
 
-        {/* 3 Angled Editorial Product/UMKM Showcase (Reference Composition) */}
-        <div className="mt-10 sm:mt-12 grid grid-cols-3 gap-3 sm:gap-6 max-w-4xl mx-auto items-end -mb-4 sm:-mb-6">
+        {/* 3 Angled Editorial Product/UMKM Showcase (cleanly padded on mobile so never clipped) */}
+        <div className="mt-10 sm:mt-12 grid grid-cols-3 gap-2.5 sm:gap-6 max-w-4xl mx-auto items-end pb-7 sm:pb-0 sm:-mb-6 px-1 sm:px-0">
           {/* Left Angled Card - Orange Accent */}
           <Link
             href="/stands/SM-A001"
-            className="group relative bg-[#E99A45] border-[1.5px] border-[#171717] p-2 sm:p-3 -rotate-3 hover:rotate-0 transition-transform duration-300 editorial-shadow"
+            className="group relative bg-[#E99A45] border-[1.5px] border-[#171717] p-1.5 sm:p-3 sm:-rotate-3 hover:rotate-0 transition-transform duration-300 editorial-shadow-sm sm:editorial-shadow"
           >
             <div className="aspect-[3/4] overflow-hidden border-[1.5px] border-[#171717] bg-[#FFF9F0]">
               <img
@@ -130,7 +135,7 @@ export default async function HomePage() {
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
             </div>
-            <div className="mt-2 flex items-center justify-between text-[#171717]">
+            <div className="mt-1.5 sm:mt-2 flex items-center justify-between text-[#171717]">
               <span className="text-[9px] sm:text-xs font-black uppercase truncate">
                 SM-A001
               </span>
@@ -143,9 +148,9 @@ export default async function HomePage() {
           {/* Center Hero Card - Red Accent */}
           <Link
             href="/stands/SM-B012"
-            className="group relative z-10 bg-[#E72B2B] border-[1.5px] border-[#171717] p-2.5 sm:p-3.5 translate-y-1 hover:-translate-y-1 transition-transform duration-300 editorial-shadow"
+            className="group relative z-10 bg-[#E72B2B] border-[1.5px] border-[#171717] p-2 sm:p-3.5 sm:translate-y-1 hover:-translate-y-1 transition-transform duration-300 editorial-shadow-sm sm:editorial-shadow"
           >
-            <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-3 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-[#171717] whitespace-nowrap">
+            <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-2 sm:px-3 py-0.5 text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-[#171717] whitespace-nowrap">
               MOST POPULAR
             </span>
             <div className="aspect-[3/4] overflow-hidden border-[1.5px] border-[#171717] bg-[#FFF9F0]">
@@ -155,9 +160,9 @@ export default async function HomePage() {
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
             </div>
-            <div className="mt-2 flex items-center justify-between text-[#FFF9F0]">
-              <span className="text-[10px] sm:text-xs font-black uppercase truncate">
-                SM-B012 · Es Teh
+            <div className="mt-1.5 sm:mt-2 flex items-center justify-between text-[#FFF9F0]">
+              <span className="text-[9px] sm:text-xs font-black uppercase truncate">
+                SM-B012
               </span>
               <span className="hidden sm:inline text-[10px] font-bold uppercase">
                 Zona B
@@ -168,7 +173,7 @@ export default async function HomePage() {
           {/* Right Angled Card - Deep Black Accent */}
           <Link
             href="/stands/SM-C003"
-            className="group relative bg-[#171717] border-[1.5px] border-[#171717] p-2 sm:p-3 rotate-3 hover:rotate-0 transition-transform duration-300 editorial-shadow"
+            className="group relative bg-[#171717] border-[1.5px] border-[#171717] p-1.5 sm:p-3 sm:rotate-3 hover:rotate-0 transition-transform duration-300 editorial-shadow-sm sm:editorial-shadow"
           >
             <div className="aspect-[3/4] overflow-hidden border-[1.5px] border-[#171717] bg-[#FFF9F0]">
               <img
@@ -177,7 +182,7 @@ export default async function HomePage() {
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
             </div>
-            <div className="mt-2 flex items-center justify-between text-[#F5EBDD]">
+            <div className="mt-1.5 sm:mt-2 flex items-center justify-between text-[#F5EBDD]">
               <span className="text-[9px] sm:text-xs font-black uppercase truncate">
                 SM-C003
               </span>
@@ -275,15 +280,14 @@ export default async function HomePage() {
           </Link>
         </div>
 
-        {/* Desktop 3-column grid / Mobile horizontal swipe strip */}
-        <div className="flex md:grid md:grid-cols-3 gap-5 overflow-x-auto md:overflow-visible pb-3 md:pb-0 snap-x snap-mandatory no-scrollbar">
+        {/* Responsive grid so mobile cards never get clipped horizontally */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {featuredStands.map((stand, idx) => (
-            <div
+            <StandCard
               key={stand.code}
-              className="min-w-[80%] sm:min-w-[46%] md:min-w-0 snap-start"
-            >
-              <StandCard stand={stand} showExploreSticker={idx === 0} />
-            </div>
+              stand={stand}
+              showExploreSticker={idx === 0}
+            />
           ))}
         </div>
       </section>
@@ -311,8 +315,57 @@ export default async function HomePage() {
         <OpenNowGrid stands={openNowStands} />
       </section>
 
-      {/* 7. EXPLORE MAP BANNER */}
-      <section className="bg-[#F5EBDD] px-5 sm:px-10 py-12">
+      {/* 7. EXPLORE MULTI-LOCATION & MAP BANNER */}
+      <section className="bg-[#F5EBDD] px-5 sm:px-10 py-12 space-y-8">
+        {/* Multi-Location Picker Strip */}
+        <div>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+            <div>
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
+                MULTI-LOKASI PASAR RAKYAT
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#171717] mt-0.5">
+                JELAJAHI BERBAGAI KAWASAN.
+              </h2>
+            </div>
+            <Link
+              href="/discover"
+              className="text-xs font-extrabold uppercase tracking-wider text-[#E72B2B] hover:underline"
+            >
+              Lihat Semua Lapak →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {locations.map((loc) => (
+              <Link
+                key={loc.id}
+                href={`/map?location=${loc.slug}`}
+                className="group bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4 flex flex-col justify-between gap-2 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#171717] transition-all"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#E72B2B]">
+                      {loc.city}
+                    </span>
+                    <span className="rounded-full border border-[#171717] bg-[#F5EBDD] px-2.5 py-0.5 text-[10px] font-black">
+                      {loc._count.stands} Stand
+                    </span>
+                  </div>
+                  <h3 className="text-base font-black uppercase tracking-tight mt-1 group-hover:text-[#E72B2B] transition-colors">
+                    {loc.name}
+                  </h3>
+                  <p className="text-xs text-[#171717]/75 mt-1 line-clamp-2">
+                    {loc.description}
+                  </p>
+                </div>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider pt-2 border-t border-[#171717]/15">
+                  Buka Peta Kawasan →
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+
         <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-5 space-y-4">
             <span className="inline-block rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em]">
