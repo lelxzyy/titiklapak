@@ -99,10 +99,10 @@ export function Navbar() {
             className="flex flex-col items-center leading-none group select-none"
           >
             <span className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#171717] group-hover:text-[#E72B2B] transition-colors">
-              SMART
+              TITIK
             </span>
             <span className="text-[20px] sm:text-[22px] font-black uppercase tracking-[-0.04em] text-[#171717] -mt-0.5">
-              SUNMOR
+              LAPAK
             </span>
           </Link>
 
@@ -200,7 +200,7 @@ export function Navbar() {
                 onClick={() => setMobileOpen(false)}
                 className="py-3 text-xs font-bold uppercase tracking-wider"
               >
-                About Smart Sunmor
+                About Titik Lapak
               </Link>
               {user ? (
                 <>

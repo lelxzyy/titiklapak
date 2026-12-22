@@ -42,7 +42,7 @@ export default async function DiscoverPage({
       <section className="px-5 sm:px-10 py-10 sm:py-12">
         <div className="mb-8">
           <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
-            SMART SUNMOR DIRECTORY
+            TITIK LAPAK DIRECTORY
           </span>
           <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-[#171717] mt-1">
             DISCOVER UMKM SUNMOR.

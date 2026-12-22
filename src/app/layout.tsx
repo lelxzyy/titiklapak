@@ -10,7 +10,7 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "SMART SUNMOR – Digital Marketplace & Interactive Map UMKM Sunmor UGM",
+  title: "TITIK LAPAK – Digital Marketplace & Interactive Map UMKM Sunmor UGM",
   description:
     "Explore, discover, and navigate your favorite UMKM stands at Sunday Morning (Sunmor) UGM, Yogyakarta.",
 };

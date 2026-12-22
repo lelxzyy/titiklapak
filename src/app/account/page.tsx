@@ -64,7 +64,7 @@ export default function AccountPage() {
             </div>
             <h1 className="text-2xl font-black uppercase">Belum Login</h1>
             <p className="text-xs text-[#171717]/75 max-w-sm mx-auto">
-              Masuk ke akun Smart Sunmor untuk mengelola bookmark stand favorit,
+              Masuk ke akun Titik Lapak untuk mengelola bookmark stand favorit,
               profil pedagang, atau dashboard admin.
             </p>
             <div className="flex flex-wrap justify-center gap-3 pt-2">

@@ -8,7 +8,7 @@ export default function AboutPage() {
       <section className="px-5 sm:px-10 py-12 space-y-10">
         <div className="max-w-3xl space-y-4">
           <span className="inline-block rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] px-3.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em]">
-            ABOUT SMART SUNMOR UGM
+            ABOUT TITIK LAPAK
           </span>
           <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-[1.02]">
             EXPLORE. DISCOVER. ENJOY SUNMOR.
@@ -16,7 +16,7 @@ export default function AboutPage() {
           <p className="text-sm sm:text-base text-[#171717]/85 leading-relaxed">
             Sunday Morning (Sunmor) UGM adalah ikon pasar rakyat mingguan di
             Yogyakarta yang mempertemukan ratusan pedagang UMKM dengan mahasiswa
-            dan masyarakat umum. Smart Sunmor hadir untuk mendigitalisasi
+            dan masyarakat umum. Titik Lapak hadir untuk mendigitalisasi
             pengalaman eksplorasi kawasan Jl. Lembah UGM, Jl. Olahraga, hingga
             Jl. Notonagoro.
           </p>

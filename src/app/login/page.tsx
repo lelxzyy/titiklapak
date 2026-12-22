@@ -69,7 +69,7 @@ export default function LoginPage() {
         <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-6 sm:p-8 space-y-6">
           <div className="text-center space-y-2">
             <span className="inline-block rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] px-3.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em]">
-              SMART SUNMOR ACCOUNT
+              TITIK LAPAK ACCOUNT
             </span>
             <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight">
               MERCHANT &amp; ADMIN LOGIN

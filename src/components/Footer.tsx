@@ -10,10 +10,10 @@ export function Footer() {
         <div className="md:col-span-5 space-y-4">
           <div className="inline-flex flex-col leading-none bg-[#F5EBDD] text-[#171717] px-4 py-2.5 border-[1.5px] border-[#171717] editorial-shadow-sm">
             <span className="text-[11px] font-extrabold uppercase tracking-[0.22em]">
-              SMART
+              TITIK
             </span>
             <span className="text-2xl font-black uppercase tracking-[-0.04em] -mt-0.5">
-              SUNMOR
+              LAPAK
             </span>
           </div>
           <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#FFF9F0]">
@@ -50,7 +50,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/about" className="hover:underline font-medium">
-                  About Smart Sunmor
+                  About Titik Lapak
                 </Link>
               </li>
             </ul>
@@ -103,10 +103,10 @@ export function Footer() {
           <div className="flex items-center gap-2.5 pt-2">
             <a
               href="#top"
-              aria-label="Instagram Smart Sunmor"
+              aria-label="Instagram Titik Lapak"
               className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] text-[#171717] px-3 py-1 text-xs font-bold hover:bg-[#FFF9F0]"
             >
-              <Globe className="w-3.5 h-3.5" /> @smartsunmor
+              <Globe className="w-3.5 h-3.5" /> @titiklapak
             </a>
             <a
               href="#top"
@@ -120,7 +120,7 @@ export function Footer() {
       </div>
 
       <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#F5EBDD]/85 font-medium">
-        <p>© 2026 SMART SUNMOR UGM · Yogyakarta Digital UMKM Marketplace</p>
+        <p>© 2026 TITIK LAPAK · Yogyakarta Digital UMKM Marketplace</p>
         <p className="uppercase tracking-widest font-bold text-[10px]">
           FIND YOUR FAVORITE SPOT AT SUNMOR.
         </p>

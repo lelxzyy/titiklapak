@@ -148,7 +148,7 @@ export async function POST(req: Request) {
         openTime,
         closeTime,
         manualStatus: "OPEN",
-        statusNote: "Baru terdaftar di Smart Sunmor.",
+        statusNote: "Baru terdaftar di Titik Lapak.",
         statusUpdatedAt: new Date(),
         isFeatured: user.role === "ADMIN" ? Boolean(body.isFeatured) : false,
         isVerified: user.role === "ADMIN" ? true : user.isVerified,

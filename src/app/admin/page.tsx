@@ -254,7 +254,7 @@ export default function AdminDashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-[1.5px] border-[#171717] pb-6">
           <div>
             <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
-              <ShieldCheck className="w-3.5 h-3.5" /> SMART SUNMOR ADMIN CONSOLE
+              <ShieldCheck className="w-3.5 h-3.5" /> TITIK LAPAK ADMIN CONSOLE
             </span>
             <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight mt-0.5">
               ECOSYSTEM MONITORING
