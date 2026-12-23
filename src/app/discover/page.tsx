@@ -8,22 +8,29 @@ export const dynamic = "force-dynamic";
 export default async function DiscoverPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; status?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    category?: string;
+    status?: string;
+    location?: string;
+  }>;
 }) {
-  const { q, category, status } = await searchParams;
+  const { q, category, status, location } = await searchParams;
   await ensureSeeded();
 
-  const [stands, categories, zones] = await Promise.all([
+  const [stands, categories, zones, locations] = await Promise.all([
     prisma.stand.findMany({
       include: {
         category: true,
         zone: true,
+        location: true,
         products: { orderBy: { price: "asc" } },
       },
       orderBy: [{ isFeatured: "desc" }, { code: "asc" }],
     }),
     prisma.category.findMany({ orderBy: { name: "asc" } }),
     prisma.zone.findMany({ orderBy: { code: "asc" } }),
+    prisma.location.findMany({ orderBy: { createdAt: "asc" } }),
   ]);
 
   const enriched = stands.map((s) => ({
@@ -42,7 +49,7 @@ export default async function DiscoverPage({
       <section className="px-5 sm:px-10 py-10 sm:py-12">
         <div className="mb-8">
           <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
-            SMART SUNMOR DIRECTORY
+            TITIK LAPAK DIRECTORY
           </span>
           <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-[#171717] mt-1">
             DISCOVER UMKM SUNMOR.
@@ -58,9 +65,11 @@ export default async function DiscoverPage({
           stands={enriched}
           categories={categories}
           zones={zones}
+          locations={locations}
           initialQuery={q ?? ""}
           initialCategory={category?.toLowerCase() ?? "all"}
           initialStatus={status?.toUpperCase() ?? "ALL"}
+          initialLocation={location?.toLowerCase() ?? "ALL"}
         />
       </section>
     </Shell>

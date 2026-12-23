@@ -5,6 +5,18 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { LatLng } from "@/lib/sunmor-graph";
 
+export interface MapLocation {
+  id: string;
+  slug: string;
+  name: string;
+  city: string;
+  description: string;
+  centerLat: number;
+  centerLng: number;
+  defaultZoom: number;
+  boundaryJson: string;
+}
+
 export interface MapZone {
   id: string;
   code: string;
@@ -14,6 +26,7 @@ export interface MapZone {
   polygonJson: string;
   centerLat: number;
   centerLng: number;
+  locationId?: string | null;
 }
 
 export interface MapStand {
@@ -32,6 +45,7 @@ export interface MapStand {
   statusNote?: string | null;
   category: { id: string; name: string; slug: string };
   zone: { id: string; code: string; name: string };
+  location?: { id: string; slug: string; name: string } | null;
   minPrice?: number | null;
   availableCount?: number;
   computedStatus: {
@@ -315,7 +329,7 @@ export default function SunmorMap({
   return (
     <div
       ref={containerRef}
-      className="w-full h-full min-h-[280px] z-0"
+      className="w-full h-full min-h-[260px] isolate relative z-0"
       aria-label="Interactive Sunmor UGM Map"
     />
   );

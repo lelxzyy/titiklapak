@@ -14,21 +14,26 @@ export function DiscoverClient({
   stands,
   categories,
   zones,
+  locations = [],
   initialQuery = "",
   initialCategory = "all",
   initialStatus = "ALL",
+  initialLocation = "ALL",
 }: {
   stands: DiscoverStand[];
   categories: Array<{ id: string; name: string; slug: string }>;
   zones: Array<{ id: string; code: string; name: string }>;
+  locations?: Array<{ id: string; slug: string; name: string }>;
   initialQuery?: string;
   initialCategory?: string;
   initialStatus?: string;
+  initialLocation?: string;
 }) {
   const [q, setQ] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
   const [zone, setZone] = useState("ALL");
   const [status, setStatus] = useState(initialStatus);
+  const [locationSlug, setLocationSlug] = useState(initialLocation);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -36,6 +41,13 @@ export function DiscoverClient({
       if (category !== "all" && s.category.slug !== category) return false;
       if (zone !== "ALL" && s.zone.code !== zone) return false;
       if (status !== "ALL" && s.computedStatus.status !== status) return false;
+      if (
+        locationSlug !== "ALL" &&
+        s.location &&
+        s.location.slug !== locationSlug
+      ) {
+        return false;
+      }
       if (query) {
         const hay = [
           s.code,
@@ -44,6 +56,7 @@ export function DiscoverClient({
           s.description,
           s.category.name,
           s.zone.name,
+          s.location?.name ?? "",
           ...s.products.map((p) => p.name),
         ]
           .join(" ")
@@ -52,13 +65,14 @@ export function DiscoverClient({
       }
       return true;
     });
-  }, [stands, q, category, zone, status]);
+  }, [stands, q, category, zone, status, locationSlug]);
 
   const resetFilters = () => {
     setQ("");
     setCategory("all");
     setZone("ALL");
     setStatus("ALL");
+    setLocationSlug("ALL");
   };
 
   return (
@@ -66,15 +80,29 @@ export function DiscoverClient({
       {/* Search & Filter Panel */}
       <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 sm:p-6 editorial-shadow-sm space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-6 relative">
+          <div className="md:col-span-4 relative">
             <Search className="w-4 h-4 text-[#171717]/60 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Cari makanan, minuman, nama stand, atau kode stand..."
+              placeholder="Cari makanan, nama stand, atau kode..."
               className="w-full h-11 pl-10 pr-4 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#E72B2B]"
             />
+          </div>
+          <div className="md:col-span-3">
+            <select
+              value={locationSlug}
+              onChange={(e) => setLocationSlug(e.target.value)}
+              className="w-full h-11 px-4 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold uppercase"
+            >
+              <option value="ALL">Semua Lokasi Pasar</option>
+              {locations.map((loc) => (
+                <option key={loc.id} value={loc.slug}>
+                  {loc.name}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="md:col-span-3">
             <select
@@ -82,7 +110,7 @@ export function DiscoverClient({
               onChange={(e) => setZone(e.target.value)}
               className="w-full h-11 px-4 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold uppercase"
             >
-              <option value="ALL">Semua Zona Sunmor</option>
+              <option value="ALL">Semua Zona</option>
               {zones.map((z) => (
                 <option key={z.id} value={z.code}>
                   {z.code} – {z.name.split("–")[1]?.trim() || z.name}
@@ -90,7 +118,7 @@ export function DiscoverClient({
               ))}
             </select>
           </div>
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
@@ -135,7 +163,11 @@ export function DiscoverClient({
             ))}
           </div>
 
-          {(q || category !== "all" || zone !== "ALL" || status !== "ALL") && (
+          {(q ||
+            category !== "all" ||
+            zone !== "ALL" ||
+            status !== "ALL" ||
+            locationSlug !== "ALL") && (
             <button
               type="button"
               onClick={resetFilters}

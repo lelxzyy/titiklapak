@@ -10,6 +10,7 @@ export async function GET(req: Request) {
     const q = (searchParams.get("q") ?? "").trim().toLowerCase();
     const category = (searchParams.get("category") ?? "").trim().toLowerCase();
     const zone = (searchParams.get("zone") ?? "").trim().toUpperCase();
+    const locationSlug = (searchParams.get("location") ?? "").trim().toLowerCase();
     const status = (searchParams.get("status") ?? "").trim().toUpperCase();
     const featured = searchParams.get("featured");
     const openNow = searchParams.get("openNow");
@@ -34,10 +35,14 @@ export async function GET(req: Request) {
           ? { category: { slug: category } }
           : {}),
         ...(zone && zone !== "ALL" ? { zone: { code: zone } } : {}),
+        ...(locationSlug && locationSlug !== "all"
+          ? { location: { slug: locationSlug } }
+          : {}),
       },
       include: {
         category: true,
         zone: true,
+        location: true,
         products: {
           orderBy: { price: "asc" },
         },
@@ -111,6 +116,11 @@ export async function POST(req: Request) {
     const image = String(body.image ?? "/images/bakso-bakar.jpg").trim();
     const categoryId = String(body.categoryId ?? "").trim();
     const zoneId = String(body.zoneId ?? "").trim();
+    let locationId = body.locationId ? String(body.locationId).trim() : null;
+    if (!locationId && zoneId) {
+      const z = await prisma.zone.findUnique({ where: { id: zoneId } });
+      locationId = z?.locationId ?? null;
+    }
     const lat = Number(body.lat ?? -7.7705);
     const lng = Number(body.lng ?? 110.3837);
     const openDays = String(body.openDays ?? "Sunday").trim();
@@ -141,6 +151,7 @@ export async function POST(req: Request) {
         image,
         categoryId,
         zoneId,
+        ...(locationId ? { locationId } : {}),
         merchantId: user.role === "MERCHANT" ? user.id : body.merchantId || user.id,
         lat,
         lng,
@@ -148,7 +159,7 @@ export async function POST(req: Request) {
         openTime,
         closeTime,
         manualStatus: "OPEN",
-        statusNote: "Baru terdaftar di Smart Sunmor.",
+        statusNote: "Baru terdaftar di Titik Lapak.",
         statusUpdatedAt: new Date(),
         isFeatured: user.role === "ADMIN" ? Boolean(body.isFeatured) : false,
         isVerified: user.role === "ADMIN" ? true : user.isVerified,

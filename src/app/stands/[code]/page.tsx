@@ -36,6 +36,7 @@ export default async function StandDetailPage({
     include: {
       category: true,
       zone: true,
+      location: true,
       products: { orderBy: { price: "asc" } },
     },
   });
@@ -125,9 +126,10 @@ export default async function StandDetailPage({
 
               <div className="rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] flex items-center justify-between overflow-hidden">
                 <span className="px-4 py-2 text-xs font-bold flex items-center gap-2">
-                  <MapPin className="w-3.5 h-3.5 text-[#E72B2B]" /> Zona Lokasi
+                  <MapPin className="w-3.5 h-3.5 text-[#E72B2B]" /> Kawasan &amp; Zona
                 </span>
                 <span className="px-4 py-2 bg-[#FFF9F0] border-l-[1.5px] border-[#171717] text-xs font-extrabold text-right">
+                  {stand.location ? `${stand.location.name} · ` : ""}
                   {stand.zone.name}
                 </span>
               </div>
@@ -155,7 +157,9 @@ export default async function StandDetailPage({
           {/* Primary CTA: FIND THIS STAND + BOOKMARK */}
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <Link
-              href={`/map?stand=${stand.code}`}
+              href={`/map?stand=${stand.code}${
+                stand.location ? `&location=${stand.location.slug}` : ""
+              }`}
               className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-7 py-3.5 text-xs font-extrabold uppercase tracking-[0.12em] hover:bg-[#E72B2B] hover:text-[#FFF9F0] transition-colors editorial-shadow-sm"
             >
               <Navigation className="w-4 h-4" />

@@ -23,15 +23,32 @@ model User {
   bookmarks    Bookmark[]
 }
 
+model Location {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  slug         String   @unique
+  name         String
+  city         String
+  description  String
+  centerLat    Float
+  centerLng    Float
+  defaultZoom  Int      @default(16)
+  boundaryJson String   // JSON array of [lat, lng]
+  zones        Zone[]
+  stands       Stand[]
+  createdAt    DateTime @default(now())
+}
+
 model Zone {
-  id          String  @id @default(auto()) @map("_id") @db.ObjectId
-  code        String  @unique // e.g., ZONA-A
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  code        String    @unique // e.g., ZONA-A
   name        String
   description String
   color       String
-  polygonJson String  // JSON array of [lat, lng]
+  polygonJson String    // JSON array of [lat, lng]
   centerLat   Float
   centerLng   Float
+  locationId  String?   @db.ObjectId
+  location    Location? @relation(fields: [locationId], references: [id], onDelete: NoAction)
   stands      Stand[]
 }
 
@@ -60,9 +77,11 @@ model Stand {
   image           String
   categoryId      String    @db.ObjectId
   category        Category  @relation(fields: [categoryId], references: [id], onDelete: NoAction)
-  zoneId          String    @db.ObjectId
-  zone            Zone      @relation(fields: [zoneId], references: [id], onDelete: NoAction)
-  merchantId      String?   @db.ObjectId
+  zoneId          String     @db.ObjectId
+  zone            Zone       @relation(fields: [zoneId], references: [id], onDelete: NoAction)
+  locationId      String?    @db.ObjectId
+  location        Location?  @relation(fields: [locationId], references: [id], onDelete: NoAction)
+  merchantId      String?    @db.ObjectId
   merchant        User?     @relation(fields: [merchantId], references: [id], onDelete: SetNull)
   lat             Float
   lng             Float

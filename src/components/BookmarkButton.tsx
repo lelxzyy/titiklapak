@@ -9,6 +9,12 @@ let cachedCodes: Set<string> | null = null;
 let inflightFetch: Promise<Set<string>> | null = null;
 const listeners = new Set<(codes: Set<string>) => void>();
 
+export function clearBookmarkCache() {
+  cachedCodes = null;
+  inflightFetch = null;
+  listeners.forEach((fn) => fn(new Set()));
+}
+
 function fetchBookmarkedCodes(): Promise<Set<string>> {
   if (cachedCodes) return Promise.resolve(cachedCodes);
   if (inflightFetch) return inflightFetch;

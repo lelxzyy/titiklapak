@@ -12,10 +12,12 @@ export async function seedDatabase(
   options: { reset?: boolean } = {}
 ) {
   if (options.reset) {
+    await prisma.bookmark.deleteMany();
     await prisma.product.deleteMany();
     await prisma.stand.deleteMany();
     await prisma.category.deleteMany();
     await prisma.zone.deleteMany();
+    await prisma.location.deleteMany();
     await prisma.mapBoundary.deleteMany();
     await prisma.user.deleteMany();
   }
@@ -76,11 +78,18 @@ export async function seedDatabase(
     },
   });
 
-  // 2. Seed Sunmor UGM Outer Map Boundary
-  await prisma.mapBoundary.create({
+  // 2. Seed Multi-Location Hubs
+  const locSunmor = await prisma.location.create({
     data: {
-      name: "Kawasan Resmi Sunmor UGM Yogyakarta",
-      polygonJson: JSON.stringify([
+      slug: "sunmor-ugm",
+      name: "Sunmor UGM Yogyakarta",
+      city: "Sleman, DIY",
+      description:
+        "Pasar rakyat Minggu pagi ikonik sepanjang Jl. Lembah UGM, Jl. Olahraga, dan Jl. Notonagoro.",
+      centerLat: -7.7705,
+      centerLng: 110.3837,
+      defaultZoom: 16,
+      boundaryJson: JSON.stringify([
         [-7.7738, 110.3818],
         [-7.7738, 110.3834],
         [-7.7715, 110.3845],
@@ -93,7 +102,53 @@ export async function seedDatabase(
     },
   });
 
-  // 3. Seed 4 Zones along Sunmor UGM
+  const locAlkid = await prisma.location.create({
+    data: {
+      slug: "alkid-jogja",
+      name: "Alun-Alun Kidul (Alkid)",
+      city: "Kota Yogyakarta",
+      description:
+        "Kawasan kuliner malam & wisata keluarga populer di selatan Keraton Yogyakarta.",
+      centerLat: -7.8122,
+      centerLng: 110.3632,
+      defaultZoom: 17,
+      boundaryJson: JSON.stringify([
+        [-7.8134, 110.3619],
+        [-7.8134, 110.3645],
+        [-7.811, 110.3645],
+        [-7.811, 110.3619],
+      ]),
+    },
+  });
+
+  const locKranggan = await prisma.location.create({
+    data: {
+      slug: "pasar-kranggan",
+      name: "Pasar Kranggan & Tugu",
+      city: "Kota Yogyakarta",
+      description:
+        "Pusat jajanan pagi legendaris, kopi joss, dan kuliner UMKM di barat Tugu Pal Putih.",
+      centerLat: -7.7829,
+      centerLng: 110.3649,
+      defaultZoom: 17,
+      boundaryJson: JSON.stringify([
+        [-7.7839, 110.3638],
+        [-7.7839, 110.3661],
+        [-7.7819, 110.3661],
+        [-7.7819, 110.3638],
+      ]),
+    },
+  });
+
+  // Legacy MapBoundary record for Sunmor UGM compatibility
+  await prisma.mapBoundary.create({
+    data: {
+      name: "Kawasan Resmi Sunmor UGM Yogyakarta",
+      polygonJson: locSunmor.boundaryJson,
+    },
+  });
+
+  // 3. Seed Zones across Locations
   const zonaA = await prisma.zone.create({
     data: {
       code: "ZONA-A",
@@ -103,6 +158,7 @@ export async function seedDatabase(
       color: "#E99A45",
       centerLat: -7.7724,
       centerLng: 110.3828,
+      locationId: locSunmor.id,
       polygonJson: JSON.stringify([
         [-7.7736, 110.3819],
         [-7.7736, 110.3834],
@@ -121,6 +177,7 @@ export async function seedDatabase(
       color: "#E72B2B",
       centerLat: -7.7705,
       centerLng: 110.3836,
+      locationId: locSunmor.id,
       polygonJson: JSON.stringify([
         [-7.7714, 110.3823],
         [-7.7714, 110.3844],
@@ -139,6 +196,7 @@ export async function seedDatabase(
       color: "#171717",
       centerLat: -7.7692,
       centerLng: 110.3839,
+      locationId: locSunmor.id,
       polygonJson: JSON.stringify([
         [-7.7698, 110.3828],
         [-7.7698, 110.3849],
@@ -157,11 +215,48 @@ export async function seedDatabase(
       color: "#72966B",
       centerLat: -7.7681,
       centerLng: 110.3847,
+      locationId: locSunmor.id,
       polygonJson: JSON.stringify([
         [-7.7686, 110.3834],
         [-7.7686, 110.3855],
         [-7.7677, 110.3857],
         [-7.7677, 110.3837],
+      ]),
+    },
+  });
+
+  const zonaAlkidS = await prisma.zone.create({
+    data: {
+      code: "ALKID-S",
+      name: "Alkid Selatan – Kuliner & Angkringan",
+      description: "Deretan angkringan, wedang ronde, dan bakso bakar di sisi selatan Alun-Alun Kidul.",
+      color: "#E99A45",
+      centerLat: -7.8129,
+      centerLng: 110.3632,
+      locationId: locAlkid.id,
+      polygonJson: JSON.stringify([
+        [-7.8133, 110.3621],
+        [-7.8133, 110.3643],
+        [-7.8123, 110.3643],
+        [-7.8123, 110.3621],
+      ]),
+    },
+  });
+
+  const zonaKrg = await prisma.zone.create({
+    data: {
+      code: "KRG-A",
+      name: "Koridor Kranggan – Jajanan Pagi",
+      description: "Pelataran depan Pasar Kranggan dekat Tugu Jogja.",
+      color: "#E72B2B",
+      centerLat: -7.7829,
+      centerLng: 110.3649,
+      locationId: locKranggan.id,
+      polygonJson: JSON.stringify([
+        [-7.7836, 110.3641],
+        [-7.7836, 110.3658],
+        [-7.7822, 110.3658],
+        [-7.7822, 110.3641],
       ]),
     },
   });
@@ -747,18 +842,420 @@ export async function seedDatabase(
     },
   ];
 
+  const extraLocationStands = [
+    {
+      code: "AK-001",
+      name: "Angkringan Mas Adit Alkid",
+      ownerName: "Mas Adit",
+      description:
+        "Angkringan khas Alun-Alun Kidul dengan nasi kucing teri, sate usus bakar, dan jahe geprek hangat.",
+      image: "/images/bakso-bakar.jpg",
+      categoryId: catFood.id,
+      zoneId: zonaAlkidS.id,
+      locationId: locAlkid.id,
+      merchantId: merchant2.id,
+      lat: -7.8128,
+      lng: 110.3629,
+      openDays: "Every Day",
+      openTime: "16:30",
+      closeTime: "23:30",
+      manualStatus: "OPEN",
+      statusNote: "Lesehan depan pohon beringin kembar sisi selatan!",
+      statusUpdatedAt: minsAgo(8),
+      isFeatured: false,
+      isVerified: true,
+      visitCount: 188,
+      products: [
+        {
+          name: "Paket Nasi Kucing + 3 Sate",
+          price: 12000,
+          description: "Nasi teri/oseng tempe + sate telur puyuh, usus, dan bakso.",
+          image: "/images/bakso-bakar.jpg",
+          stockQty: 45,
+          stockStatus: "AVAILABLE",
+        },
+        {
+          name: "Wedang Jahe Susu Geprek",
+          price: 7000,
+          description: "Jahe merah bakar geprek dengan susu kental manis.",
+          image: "/images/es-teh-jumbo.jpg",
+          stockQty: 30,
+          stockStatus: "AVAILABLE",
+        },
+      ],
+    },
+    {
+      code: "AK-002",
+      name: "Wedang Ronde Mbah Gito",
+      ownerName: "Mbah Gito",
+      description:
+        "Wedang ronde hangat isi kacang tanah sangrai, kolang-kaling, dan roti tawar khas malam Jogja.",
+      image: "/images/es-teh-jumbo.jpg",
+      categoryId: catDrinks.id,
+      zoneId: zonaAlkidS.id,
+      locationId: locAlkid.id,
+      merchantId: merchant1.id,
+      lat: -7.8130,
+      lng: 110.3636,
+      openDays: "Every Day",
+      openTime: "17:00",
+      closeTime: "23:00",
+      manualStatus: "OPEN",
+      statusNote: "Kuah jahe hangat baru diangkat!",
+      statusUpdatedAt: minsAgo(14),
+      isFeatured: false,
+      isVerified: true,
+      visitCount: 142,
+      products: [
+        {
+          name: "Wedang Ronde Komplit",
+          price: 10000,
+          description: "Isi 5 bola ronde kenyal dengan kuah jahe gula aren.",
+          image: "/images/es-teh-jumbo.jpg",
+          stockQty: 28,
+          stockStatus: "AVAILABLE",
+        },
+      ],
+    },
+    {
+      code: "KR-001",
+      name: "Kopi Joss & Lupis Kranggan",
+      ownerName: "Bu Sari",
+      description:
+        "Kopi tubruk arang panas dan jajanan pasar lupis ketan gula jawa di pelataran Pasar Kranggan.",
+      image: "/images/snacks-jajanan.jpg",
+      categoryId: catSnacks.id,
+      zoneId: zonaKrg.id,
+      locationId: locKranggan.id,
+      merchantId: merchant1.id,
+      lat: -7.7828,
+      lng: 110.3647,
+      openDays: "Every Day",
+      openTime: "06:00",
+      closeTime: "12:00",
+      manualStatus: "OPEN",
+      statusNote: "Lupis & cenil pagi masih lengkap!",
+      statusUpdatedAt: minsAgo(11),
+      isFeatured: false,
+      isVerified: true,
+      visitCount: 165,
+      products: [
+        {
+          name: "Lupis & Cenil Gula Jawa",
+          price: 10000,
+          description: "Ketan lembut dengan kelapa parut dan juruh gula merah.",
+          image: "/images/snacks-jajanan.jpg",
+          stockQty: 22,
+          stockStatus: "AVAILABLE",
+        },
+        {
+          name: "Kopi Joss Arang Jogja",
+          price: 8000,
+          description: "Kopi hitam dengan celupan arang membara khas Tugu.",
+          image: "/images/es-teh-jumbo.jpg",
+          stockQty: 35,
+          stockStatus: "AVAILABLE",
+        },
+      ],
+    },
+    {
+      code: "KR-002",
+      name: "Totebag & Craft Tugu",
+      ownerName: "Mbak Rara",
+      description:
+        "Souvenir totebag kanvas lukis Tugu Jogja dan gantungan kunci rajut handmade.",
+      image: "/images/handmade-craft.jpg",
+      categoryId: catHandmade.id,
+      zoneId: zonaKrg.id,
+      locationId: locKranggan.id,
+      merchantId: merchant3.id,
+      lat: -7.7831,
+      lng: 110.3652,
+      openDays: "Sat - Sun",
+      openTime: "07:00",
+      closeTime: "13:00",
+      manualStatus: "OPEN",
+      statusNote: "Buka di pintu timur Pasar Kranggan.",
+      statusUpdatedAt: minsAgo(19),
+      isFeatured: false,
+      isVerified: true,
+      visitCount: 98,
+      products: [
+        {
+          name: "Totebag Edisi Tugu Jogja",
+          price: 48000,
+          description: "Kanvas tebal dengan ilustrasi Tugu Pal Putih.",
+          image: "/images/handmade-craft.jpg",
+          stockQty: 14,
+          stockStatus: "AVAILABLE",
+        },
+      ],
+    },
+  ];
+
   for (const s of standsData) {
     const { products, ...standFields } = s;
-    await prisma.stand.create({
+    const createdStand = await prisma.stand.create({
       data: {
         ...standFields,
-        products: {
-          create: products.map((p) => ({
-            ...p,
-            stockUpdatedAt: minsAgo(Math.floor(Math.random() * 25) + 2),
-          })),
-        },
+        locationId: locSunmor.id,
       },
+    });
+    if (products.length > 0) {
+      await prisma.product.createMany({
+        data: products.map((p) => ({
+          ...p,
+          standId: createdStand.id,
+          stockUpdatedAt: minsAgo(Math.floor(Math.random() * 25) + 2),
+        })),
+      });
+    }
+  }
+
+  for (const s of extraLocationStands) {
+    const { products, ...standFields } = s;
+    const createdStand = await prisma.stand.create({
+      data: standFields,
+    });
+    if (products.length > 0) {
+      await prisma.product.createMany({
+        data: products.map((p) => ({
+          ...p,
+          standId: createdStand.id,
+          stockUpdatedAt: minsAgo(Math.floor(Math.random() * 20) + 2),
+        })),
+      });
+    }
+  }
+}
+
+export async function ensureLocationsBackfilled(prisma: PrismaClient) {
+  const locCount = await prisma.location.count();
+  if (locCount > 0) return;
+
+  const locSunmor = await prisma.location.create({
+    data: {
+      slug: "sunmor-ugm",
+      name: "Sunmor UGM Yogyakarta",
+      city: "Sleman, DIY",
+      description:
+        "Pasar rakyat Minggu pagi ikonik sepanjang Jl. Lembah UGM, Jl. Olahraga, dan Jl. Notonagoro.",
+      centerLat: -7.7705,
+      centerLng: 110.3837,
+      defaultZoom: 16,
+      boundaryJson: JSON.stringify([
+        [-7.7738, 110.3818],
+        [-7.7738, 110.3834],
+        [-7.7715, 110.3845],
+        [-7.7695, 110.3852],
+        [-7.7676, 110.3858],
+        [-7.7676, 110.3836],
+        [-7.7697, 110.3828],
+        [-7.7718, 110.382],
+      ]),
+    },
+  });
+
+  await prisma.zone.updateMany({
+    where: { locationId: null },
+    data: { locationId: locSunmor.id },
+  });
+  await prisma.stand.updateMany({
+    where: { locationId: null },
+    data: { locationId: locSunmor.id },
+  });
+
+  const locAlkid = await prisma.location.create({
+    data: {
+      slug: "alkid-jogja",
+      name: "Alun-Alun Kidul (Alkid)",
+      city: "Kota Yogyakarta",
+      description:
+        "Kawasan kuliner malam & wisata keluarga populer di selatan Keraton Yogyakarta.",
+      centerLat: -7.8122,
+      centerLng: 110.3632,
+      defaultZoom: 17,
+      boundaryJson: JSON.stringify([
+        [-7.8134, 110.3619],
+        [-7.8134, 110.3645],
+        [-7.811, 110.3645],
+        [-7.811, 110.3619],
+      ]),
+    },
+  });
+
+  const locKranggan = await prisma.location.create({
+    data: {
+      slug: "pasar-kranggan",
+      name: "Pasar Kranggan & Tugu",
+      city: "Kota Yogyakarta",
+      description:
+        "Pusat jajanan pagi legendaris, kopi joss, dan kuliner UMKM di barat Tugu Pal Putih.",
+      centerLat: -7.7829,
+      centerLng: 110.3649,
+      defaultZoom: 17,
+      boundaryJson: JSON.stringify([
+        [-7.7839, 110.3638],
+        [-7.7839, 110.3661],
+        [-7.7819, 110.3661],
+        [-7.7819, 110.3638],
+      ]),
+    },
+  });
+
+  const zonaAlkidS = await prisma.zone.create({
+    data: {
+      code: "ALKID-S",
+      name: "Alkid Selatan – Kuliner & Angkringan",
+      description:
+        "Deretan angkringan, wedang ronde, dan bakso bakar di sisi selatan Alun-Alun Kidul.",
+      color: "#E99A45",
+      centerLat: -7.8129,
+      centerLng: 110.3632,
+      locationId: locAlkid.id,
+      polygonJson: JSON.stringify([
+        [-7.8133, 110.3621],
+        [-7.8133, 110.3643],
+        [-7.8123, 110.3643],
+        [-7.8123, 110.3621],
+      ]),
+    },
+  });
+
+  const zonaKrg = await prisma.zone.create({
+    data: {
+      code: "KRG-A",
+      name: "Koridor Kranggan – Jajanan Pagi",
+      description: "Pelataran depan Pasar Kranggan dekat Tugu Jogja.",
+      color: "#E72B2B",
+      centerLat: -7.7829,
+      centerLng: 110.3649,
+      locationId: locKranggan.id,
+      polygonJson: JSON.stringify([
+        [-7.7836, 110.3641],
+        [-7.7836, 110.3658],
+        [-7.7822, 110.3658],
+        [-7.7822, 110.3641],
+      ]),
+    },
+  });
+
+  const [catFood, catDrinks, catSnacks] = await Promise.all([
+    prisma.category.findFirst({ where: { slug: "food" } }),
+    prisma.category.findFirst({ where: { slug: "drinks" } }),
+    prisma.category.findFirst({ where: { slug: "snacks" } }),
+  ]);
+
+  if (catFood && catDrinks && catSnacks) {
+    const s1 = await prisma.stand.create({
+      data: {
+        code: "AK-001",
+        name: "Angkringan Mas Adit Alkid",
+        ownerName: "Mas Adit",
+        description:
+          "Angkringan khas Alun-Alun Kidul dengan nasi kucing teri, sate usus bakar, dan jahe geprek hangat.",
+        image: "/images/bakso-bakar.jpg",
+        categoryId: catFood.id,
+        zoneId: zonaAlkidS.id,
+        locationId: locAlkid.id,
+        lat: -7.8128,
+        lng: 110.3629,
+        openDays: "Every Day",
+        openTime: "16:30",
+        closeTime: "23:30",
+        manualStatus: "OPEN",
+        statusNote: "Lesehan depan pohon beringin kembar sisi selatan!",
+        isFeatured: false,
+        isVerified: true,
+        visitCount: 188,
+      },
+    });
+    await prisma.product.createMany({
+      data: [
+        {
+          standId: s1.id,
+          name: "Paket Nasi Kucing + 3 Sate",
+          price: 12000,
+          description: "Nasi teri + sate telur puyuh, usus, dan bakso.",
+          image: "/images/bakso-bakar.jpg",
+          stockQty: 45,
+          stockStatus: "AVAILABLE",
+        },
+      ],
+    });
+
+    const s2 = await prisma.stand.create({
+      data: {
+        code: "AK-002",
+        name: "Wedang Ronde Mbah Gito",
+        ownerName: "Mbah Gito",
+        description:
+          "Wedang ronde hangat isi kacang tanah sangrai dan kuah jahe merah khas malam Jogja.",
+        image: "/images/es-teh-jumbo.jpg",
+        categoryId: catDrinks.id,
+        zoneId: zonaAlkidS.id,
+        locationId: locAlkid.id,
+        lat: -7.813,
+        lng: 110.3636,
+        openDays: "Every Day",
+        openTime: "17:00",
+        closeTime: "23:00",
+        manualStatus: "OPEN",
+        statusNote: "Kuah jahe hangat baru diangkat!",
+        isFeatured: false,
+        isVerified: true,
+        visitCount: 142,
+      },
+    });
+    await prisma.product.createMany({
+      data: [
+        {
+          standId: s2.id,
+          name: "Wedang Ronde Komplit",
+          price: 10000,
+          description: "Isi 5 bola ronde kenyal dengan kuah jahe gula aren.",
+          image: "/images/es-teh-jumbo.jpg",
+          stockQty: 28,
+          stockStatus: "AVAILABLE",
+        },
+      ],
+    });
+
+    const s3 = await prisma.stand.create({
+      data: {
+        code: "KR-001",
+        name: "Kopi Joss & Lupis Kranggan",
+        ownerName: "Bu Sari",
+        description:
+          "Kopi tubruk arang panas dan jajanan pasar lupis ketan gula jawa di pelataran Pasar Kranggan.",
+        image: "/images/snacks-jajanan.jpg",
+        categoryId: catSnacks.id,
+        zoneId: zonaKrg.id,
+        locationId: locKranggan.id,
+        lat: -7.7828,
+        lng: 110.3647,
+        openDays: "Every Day",
+        openTime: "06:00",
+        closeTime: "12:00",
+        manualStatus: "OPEN",
+        statusNote: "Lupis & cenil pagi masih lengkap!",
+        isFeatured: false,
+        isVerified: true,
+        visitCount: 165,
+      },
+    });
+    await prisma.product.createMany({
+      data: [
+        {
+          standId: s3.id,
+          name: "Lupis & Cenil Gula Jawa",
+          price: 10000,
+          description: "Ketan lembut dengan kelapa parut dan juruh gula merah.",
+          image: "/images/snacks-jajanan.jpg",
+          stockQty: 22,
+          stockStatus: "AVAILABLE",
+        },
+      ],
     });
   }
 }

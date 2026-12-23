@@ -5,6 +5,10 @@ import {
   type LatLng,
 } from "@/lib/sunmor-graph";
 
+function isInsideSunmorCore([lat, lng]: LatLng): boolean {
+  return lat >= -7.775 && lat <= -7.766 && lng >= 110.38 && lng <= 110.387;
+}
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const fromLat = Number(searchParams.get("fromLat"));
@@ -25,42 +29,49 @@ export async function GET(req: Request) {
   const to: LatLng = [toLat, toLng];
   const straightMeters = distanceMeters(from, to);
 
-  // Use our dedicated Sunmor pedestrian walkway graph first for local campus paths,
-  // or query OSRM foot router when user starts outside the campus core.
-  const walkway = findWalkwayRoute(from, to);
-
-  if (straightMeters > 900) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 2500);
-      const url = `https://router.project-osrm.org/route/v1/foot/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`;
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeout);
-
-      if (res.ok) {
-        const data = await res.json();
-        const route = data?.routes?.[0];
-        if (route?.geometry?.coordinates?.length >= 2) {
-          const coords: LatLng[] = route.geometry.coordinates.map(
-            ([lng, lat]: [number, number]) => [lat, lng]
-          );
-          return NextResponse.json({
-            coordinates: coords,
-            distanceMeters: Math.round(route.distance),
-            durationSeconds: Math.max(20, Math.round(route.distance / 1.25)),
-            source: "osrm-foot",
-          });
-        }
-      }
-    } catch {
-      // Fall back gracefully to walkway graph
-    }
+  // Use dedicated Sunmor UGM pedestrian walkway graph when navigating within Sunmor UGM
+  if (isInsideSunmorCore(from) && isInsideSunmorCore(to) && straightMeters <= 900) {
+    const walkway = findWalkwayRoute(from, to);
+    return NextResponse.json({
+      coordinates: walkway.coordinates,
+      distanceMeters: walkway.distanceMeters,
+      durationSeconds: walkway.durationSeconds,
+      source: "sunmor-walkway-graph",
+    });
   }
 
+  // For other locations (Alkid, Pasar Kranggan, etc.) or longer trips, query OSRM foot router
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2500);
+    const url = `https://router.project-osrm.org/route/v1/foot/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`;
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeout);
+
+    if (res.ok) {
+      const data = await res.json();
+      const route = data?.routes?.[0];
+      if (route?.geometry?.coordinates?.length >= 2) {
+        const coords: LatLng[] = route.geometry.coordinates.map(
+          ([lng, lat]: [number, number]) => [lat, lng]
+        );
+        return NextResponse.json({
+          coordinates: coords,
+          distanceMeters: Math.round(route.distance),
+          durationSeconds: Math.max(20, Math.round(route.distance / 1.25)),
+          source: "osrm-foot",
+        });
+      }
+    }
+  } catch {
+    // Fall back gracefully if OSRM is unreachable
+  }
+
+  const fallbackDist = Math.round(straightMeters);
   return NextResponse.json({
-    coordinates: walkway.coordinates,
-    distanceMeters: walkway.distanceMeters,
-    durationSeconds: walkway.durationSeconds,
-    source: "sunmor-walkway-graph",
+    coordinates: [from, to],
+    distanceMeters: fallbackDist,
+    durationSeconds: Math.max(15, Math.round(fallbackDist / 1.25)),
+    source: "direct-foot-fallback",
   });
 }

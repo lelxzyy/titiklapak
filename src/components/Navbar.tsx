@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { clearBookmarkCache } from "./BookmarkButton";
 import {
   MapPin,
   Menu,
@@ -35,7 +36,7 @@ export function Navbar() {
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => {
-        if (active && d?.user) setUser(d.user);
+        if (active) setUser(d?.user ?? null);
       })
       .catch(() => {});
     return () => {
@@ -45,6 +46,7 @@ export function Navbar() {
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    clearBookmarkCache();
     setUser(null);
     setMobileOpen(false);
     router.push("/");
@@ -56,7 +58,7 @@ export function Navbar() {
       ? "/admin"
       : user?.role === "MERCHANT"
       ? "/merchant"
-      : "/saved";
+      : "/account";
 
   const linkClass = (href: string) =>
     `text-[11px] font-semibold uppercase tracking-[0.09em] transition-colors hover:text-[#E72B2B] ${
@@ -65,7 +67,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[#F5EBDD] border-b-[1.5px] border-[#171717]">
+      <header className="sticky top-0 z-50 bg-[#F5EBDD] border-b-[1.5px] border-[#171717]">
         <div className="px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
           {/* Desktop Left Links */}
           <nav className="hidden md:flex items-center gap-6">
@@ -97,10 +99,10 @@ export function Navbar() {
             className="flex flex-col items-center leading-none group select-none"
           >
             <span className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#171717] group-hover:text-[#E72B2B] transition-colors">
-              SMART
+              TITIK
             </span>
             <span className="text-[20px] sm:text-[22px] font-black uppercase tracking-[-0.04em] text-[#171717] -mt-0.5">
-              SUNMOR
+              LAPAK
             </span>
           </Link>
 
@@ -129,7 +131,7 @@ export function Navbar() {
                     ? "Admin"
                     : user.role === "MERCHANT"
                     ? "Merchant"
-                    : "Tersimpan"}
+                    : "Akun"}
                 </Link>
                 <button
                   onClick={handleLogout}
@@ -198,7 +200,7 @@ export function Navbar() {
                 onClick={() => setMobileOpen(false)}
                 className="py-3 text-xs font-bold uppercase tracking-wider"
               >
-                About Smart Sunmor
+                About Titik Lapak
               </Link>
               {user ? (
                 <>
@@ -231,7 +233,7 @@ export function Navbar() {
       </header>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#F5EBDD] border-t-[1.5px] border-[#171717] px-2 py-1.5 flex items-center justify-around">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#F5EBDD] border-t-[1.5px] border-[#171717] px-2 py-1.5 flex items-center justify-around">
         <Link
           href="/"
           className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
@@ -271,10 +273,11 @@ export function Navbar() {
           Saved
         </Link>
         <Link
-          href={user ? dashboardHref : "/login"}
+          href={user ? "/account" : "/login"}
           className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
             pathname.startsWith("/merchant") ||
             pathname.startsWith("/admin") ||
+            pathname.startsWith("/account") ||
             pathname.startsWith("/login")
               ? "text-[#E72B2B]"
               : "text-[#171717]"

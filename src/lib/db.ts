@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { seedDatabase } from "./seed-data";
+import { ensureLocationsBackfilled, seedDatabase } from "./seed-data";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -19,8 +19,12 @@ function normalizeMongoUrl(raw?: string): string | undefined {
   }
 }
 
-function resolveMongoUrl(): string | undefined {
-  return normalizeMongoUrl(process.env.DATABASE_URL || process.env.MONGODB_URI);
+function resolveMongoUrl(): string {
+  const raw = process.env.DATABASE_URL || process.env.MONGODB_URI;
+  if (raw) {
+    return normalizeMongoUrl(raw) ?? raw;
+  }
+  return "mongodb://127.0.0.1:27017/smartsunmor";
 }
 
 function createPrismaClient() {
@@ -47,6 +51,8 @@ export async function ensureSeeded() {
       const userCount = await prisma.user.count();
       if (userCount === 0) {
         await seedDatabase(prisma, { reset: false });
+      } else {
+        await ensureLocationsBackfilled(prisma);
       }
     } catch (err) {
       globalForPrisma.seedPromise = undefined;
