@@ -79,8 +79,12 @@ export function Navbar() {
     try {
       const cached = window.sessionStorage.getItem("titiklapak-user");
       if (cached) {
-        setUser(JSON.parse(cached) as NavUser);
-        setAuthReady(true);
+        const cachedUser = JSON.parse(cached) as NavUser;
+        queueMicrotask(() => {
+          if (!active) return;
+          setUser(cachedUser);
+          setAuthReady(true);
+        });
       }
     } catch {}
     fetch("/api/auth/me")
@@ -99,9 +103,11 @@ export function Navbar() {
     return () => { active = false; };
   }, [pathname]);
 
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
     setMobileOpen(false);
-  }, [pathname]);
+  }
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });

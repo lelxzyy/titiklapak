@@ -101,11 +101,6 @@ export function ChatbotWidget() {
   }[lang];
 
   useEffect(() => {
-    setMessages([{ role: "assistant", text: copy.greeting }]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang]);
-
-  useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, typing, open]);
 
@@ -198,7 +193,7 @@ export function ChatbotWidget() {
 
           {/* Messages */}
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3" style={{ minHeight: 0 }}>
-            {messages.map((msg, i) =>
+            {[{ role: "assistant" as const, text: copy.greeting }, ...messages].map((msg, i) =>
               msg.role === "assistant" ? (
                 <div key={i} className="flex items-start gap-2.5 max-w-[92%]">
                   <span className="grid place-items-center w-8 h-8 rounded-full border-[1.5px] border-ink bg-[#f7e3b3] overflow-hidden shrink-0 mt-0.5">
