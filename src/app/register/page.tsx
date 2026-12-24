@@ -44,22 +44,22 @@ export default function RegisterPage() {
   return (
     <Shell>
       <section className="px-5 sm:px-10 py-12 max-w-xl mx-auto">
-        <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-6 sm:p-8 space-y-6">
+        <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow p-6 sm:p-8 space-y-6">
           <div className="text-center space-y-2">
-            <span className="inline-block rounded-full border-[1.5px] border-[#171717] bg-[#E99A45] text-[#171717] px-3.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em]">
+            <span className="inline-block rounded-full border-[1.5px] border-[#17352B] bg-[#F2A81D] text-[#17352B] px-3.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em]">
               GABUNG TITIK LAPAK
             </span>
             <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight">
               MERCHANT REGISTRATION
             </h1>
-            <p className="text-xs text-[#171717]/75">
+            <p className="text-xs text-[#17352B]/75">
               Daftarkan akun pedagang UMKM Sunmor UGM agar stand Anda tampil di
               peta interaktif dan mudah ditemukan pengunjung.
             </p>
           </div>
 
           {error && (
-            <div className="bg-[#C85C50] text-[#FFF9F0] border-[1.5px] border-[#171717] px-4 py-2.5 text-xs font-bold">
+            <div className="bg-[#C7432B] text-[#FFFDF7] border-[1.5px] border-[#17352B] px-4 py-2.5 text-xs font-bold">
               {error}
             </div>
           )}
@@ -73,10 +73,10 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setRole("MERCHANT")}
-                  className={`py-2.5 rounded-xl border-[1.5px] border-[#171717] text-xs font-extrabold uppercase cursor-pointer ${
+                  className={`py-2.5 rounded-xl border-[1.5px] border-[#17352B] text-xs font-extrabold uppercase cursor-pointer ${
                     role === "MERCHANT"
-                      ? "bg-[#E72B2B] text-[#FFF9F0]"
-                      : "bg-[#F5EBDD]"
+                      ? "bg-[#C7432B] text-[#FFFDF7]"
+                      : "bg-[#FBF3DF]"
                   }`}
                 >
                   Pedagang UMKM
@@ -84,10 +84,10 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setRole("VISITOR")}
-                  className={`py-2.5 rounded-xl border-[1.5px] border-[#171717] text-xs font-extrabold uppercase cursor-pointer ${
+                  className={`py-2.5 rounded-xl border-[1.5px] border-[#17352B] text-xs font-extrabold uppercase cursor-pointer ${
                     role === "VISITOR"
-                      ? "bg-[#171717] text-[#F5EBDD]"
-                      : "bg-[#F5EBDD]"
+                      ? "bg-[#17352B] text-[#FBF3DF]"
+                      : "bg-[#FBF3DF]"
                   }`}
                 >
                   Pengunjung
@@ -105,7 +105,7 @@ export default function RegisterPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Contoh: Pak Budi Santoso"
-                className="w-full h-11 px-4 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] text-sm font-medium"
+                className="w-full h-11 px-4 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-sm font-medium"
               />
             </div>
 
@@ -120,7 +120,7 @@ export default function RegisterPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="budi@umkm.id"
-                  className="w-full h-11 px-4 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] text-sm font-medium"
+                  className="w-full h-11 px-4 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-sm font-medium"
                 />
               </div>
               <div>
@@ -132,7 +132,7 @@ export default function RegisterPage() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="08123456789"
-                  className="w-full h-11 px-4 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] text-sm font-medium"
+                  className="w-full h-11 px-4 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-sm font-medium"
                 />
               </div>
             </div>
@@ -149,13 +149,13 @@ export default function RegisterPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full h-11 pl-4 pr-11 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] text-sm font-medium"
+                  className="w-full h-11 pl-4 pr-11 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-sm font-medium"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#171717]/75 hover:text-[#E72B2B] cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#17352B]/75 hover:text-[#C7432B] cursor-pointer"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" />
@@ -169,7 +169,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-12 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] text-xs font-extrabold uppercase tracking-[0.12em] flex items-center justify-center gap-2 hover:bg-[#E72B2B] hover:text-[#FFF9F0] transition-colors cursor-pointer"
+              className="w-full h-12 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] text-xs font-extrabold uppercase tracking-[0.12em] flex items-center justify-center gap-2 hover:bg-[#C7432B] hover:text-[#FFFDF7] transition-colors cursor-pointer"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -180,11 +180,11 @@ export default function RegisterPage() {
             </button>
           </form>
 
-          <p className="text-center text-xs font-medium text-[#171717]/75">
+          <p className="text-center text-xs font-medium text-[#17352B]/75">
             Sudah punya akun?{" "}
             <Link
               href="/login"
-              className="font-extrabold text-[#E72B2B] hover:underline"
+              className="font-extrabold text-[#C7432B] hover:underline"
             >
               Login di sini →
             </Link>

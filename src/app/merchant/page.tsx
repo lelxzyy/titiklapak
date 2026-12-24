@@ -50,15 +50,15 @@ interface DashboardStand extends MapStand {
 }
 
 const STATUS_OPTIONS = [
-  { value: "OPEN", label: "OPEN NOW", activeClass: "bg-[#72966B] text-[#FFF9F0]" },
-  { value: "CLOSED", label: "CLOSED", activeClass: "bg-[#C85C50] text-[#FFF9F0]" },
-  { value: "NOT_OPEN_YET", label: "NOT OPEN YET", activeClass: "bg-[#E99A45] text-[#171717]" },
+  { value: "OPEN", label: "OPEN NOW", activeClass: "bg-[#17624A] text-[#FFFDF7]" },
+  { value: "CLOSED", label: "CLOSED", activeClass: "bg-[#C7432B] text-[#FFFDF7]" },
+  { value: "NOT_OPEN_YET", label: "NOT OPEN YET", activeClass: "bg-[#F2A81D] text-[#17352B]" },
   {
     value: "TEMPORARILY_UNAVAILABLE",
     label: "TEMP. UNAVAILABLE",
-    activeClass: "bg-[#C85C50] text-[#FFF9F0]",
+    activeClass: "bg-[#C7432B] text-[#FFFDF7]",
   },
-  { value: "RELOCATED", label: "RELOCATED", activeClass: "bg-[#E99A45] text-[#171717]" },
+  { value: "RELOCATED", label: "RELOCATED", activeClass: "bg-[#F2A81D] text-[#17352B]" },
 ];
 
 export default function MerchantDashboardPage() {
@@ -301,15 +301,15 @@ export default function MerchantDashboardPage() {
     <Shell>
       <section className="px-5 sm:px-10 py-8 sm:py-10 space-y-8">
         {toast && (
-          <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] editorial-shadow-sm px-4 py-2.5 text-xs font-bold">
+          <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] editorial-shadow-sm px-4 py-2.5 text-xs font-bold">
             {toast}
           </div>
         )}
 
         {/* Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-[1.5px] border-[#171717] pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-[1.5px] border-[#17352B] pb-6">
           <div>
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#C7432B]">
               MERCHANT CONTROL PANEL
             </span>
             <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight">
@@ -327,7 +327,7 @@ export default function MerchantDashboardPage() {
                   const found = stands.find((s) => s.code === code);
                   if (found) syncProfileForm(found);
                 }}
-                className="h-10 px-4 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] text-xs font-extrabold uppercase"
+                className="h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-extrabold uppercase"
               >
                 {stands.map((s) => (
                   <option key={s.code} value={s.code}>
@@ -339,7 +339,7 @@ export default function MerchantDashboardPage() {
             <button
               type="button"
               onClick={() => setShowNewStand((v) => !v)}
-              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] text-xs font-extrabold uppercase tracking-wider hover:bg-[#E72B2B] cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Stand Baru
             </button>
@@ -350,7 +350,7 @@ export default function MerchantDashboardPage() {
         {showNewStand && (
           <form
             onSubmit={createStand}
-            className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 editorial-shadow-sm space-y-4"
+            className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 editorial-shadow-sm space-y-4"
           >
             <h2 className="text-base font-black uppercase">
               Daftarkan Stand UMKM Baru
@@ -364,7 +364,7 @@ export default function MerchantDashboardPage() {
                 onChange={(e) =>
                   setNewStand({ ...newStand, code: e.target.value })
                 }
-                className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold uppercase"
+                className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold uppercase"
               />
               <input
                 type="text"
@@ -374,14 +374,14 @@ export default function MerchantDashboardPage() {
                 onChange={(e) =>
                   setNewStand({ ...newStand, name: e.target.value })
                 }
-                className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-medium"
+                className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
               />
               <select
                 value={newStand.categoryId}
                 onChange={(e) =>
                   setNewStand({ ...newStand, categoryId: e.target.value })
                 }
-                className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -394,7 +394,7 @@ export default function MerchantDashboardPage() {
                 onChange={(e) =>
                   setNewStand({ ...newStand, zoneId: e.target.value })
                 }
-                className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
               >
                 {zones.map((z) => (
                   <option key={z.id} value={z.id}>
@@ -406,14 +406,14 @@ export default function MerchantDashboardPage() {
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] px-5 py-2 text-xs font-extrabold uppercase cursor-pointer"
+                className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-5 py-2 text-xs font-extrabold uppercase cursor-pointer"
               >
                 Simpan Stand Baru
               </button>
               <button
                 type="button"
                 onClick={() => setShowNewStand(false)}
-                className="rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] px-4 py-2 text-xs font-bold uppercase cursor-pointer"
+                className="rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-4 py-2 text-xs font-bold uppercase cursor-pointer"
               >
                 Batal
               </button>
@@ -422,15 +422,15 @@ export default function MerchantDashboardPage() {
         )}
 
         {!activeStand ? (
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-10 text-center space-y-3">
-            <Store className="w-8 h-8 mx-auto text-[#E72B2B]" />
+          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-10 text-center space-y-3">
+            <Store className="w-8 h-8 mx-auto text-[#C7432B]" />
             <p className="text-lg font-black uppercase">
               Anda belum memiliki stand terdaftar
             </p>
             <button
               type="button"
               onClick={() => setShowNewStand(true)}
-              className="rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] px-6 py-2.5 text-xs font-extrabold uppercase cursor-pointer"
+              className="rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] px-6 py-2.5 text-xs font-extrabold uppercase cursor-pointer"
             >
               + Buat Stand Pertama
             </button>
@@ -439,24 +439,24 @@ export default function MerchantDashboardPage() {
           <>
             {/* Quick KPI Row */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
-                <span className="text-[10px] font-bold uppercase text-[#171717]/65">
+              <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+                <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
                   Kode Stand
                 </span>
-                <p className="text-xl font-black text-[#E72B2B] mt-0.5">
+                <p className="text-xl font-black text-[#C7432B] mt-0.5">
                   {activeStand.code}
                 </p>
               </div>
-              <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
-                <span className="text-[10px] font-bold uppercase text-[#171717]/65 flex items-center gap-1">
+              <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+                <span className="text-[10px] font-bold uppercase text-[#17352B]/65 flex items-center gap-1">
                   <Eye className="w-3 h-3" /> Kunjungan Halaman
                 </span>
                 <p className="text-xl font-black mt-0.5">
                   {activeStand.visitCount}
                 </p>
               </div>
-              <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
-                <span className="text-[10px] font-bold uppercase text-[#171717]/65 flex items-center gap-1">
+              <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+                <span className="text-[10px] font-bold uppercase text-[#17352B]/65 flex items-center gap-1">
                   <Package className="w-3 h-3" /> Produk Aktif
                 </span>
                 <p className="text-xl font-black mt-0.5">
@@ -468,8 +468,8 @@ export default function MerchantDashboardPage() {
                   / {activeStand.products.length}
                 </p>
               </div>
-              <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4 flex flex-col justify-between">
-                <span className="text-[10px] font-bold uppercase text-[#171717]/65">
+              <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 flex flex-col justify-between">
+                <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
                   Status Saat Ini
                 </span>
                 <div className="mt-1 flex items-center justify-between gap-2">
@@ -485,13 +485,13 @@ export default function MerchantDashboardPage() {
             </div>
 
             {/* 1-TAP OPERATIONAL STATUS SWITCHER */}
-            <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow-sm p-5 sm:p-6 space-y-4">
+            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow-sm p-5 sm:p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="text-lg font-black uppercase">
                     Kontrol Status Operasional Stand
                   </h2>
-                  <p className="text-xs text-[#171717]/70">
+                  <p className="text-xs text-[#17352B]/70">
                     Update terakhir: {activeStand.computedStatus.updatedAgo}.
                     Status manual selalu menjadi acuan utama di peta pengunjung.
                   </p>
@@ -507,10 +507,10 @@ export default function MerchantDashboardPage() {
                       key={opt.value}
                       type="button"
                       onClick={() => updateStandStatus(opt.value)}
-                      className={`rounded-full border-[1.5px] border-[#171717] px-4 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-transform ${
+                      className={`rounded-full border-[1.5px] border-[#17352B] px-4 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-transform ${
                         isActive
                           ? `${opt.activeClass} scale-105 editorial-shadow-sm`
-                          : "bg-[#F5EBDD] text-[#171717] hover:bg-[#FFF9F0]"
+                          : "bg-[#FBF3DF] text-[#17352B] hover:bg-[#FFFDF7]"
                       }`}
                     >
                       {opt.label}
@@ -527,14 +527,14 @@ export default function MerchantDashboardPage() {
                     setProfileForm({ ...profileForm, statusNote: e.target.value })
                   }
                   placeholder="Catatan singkat untuk pengunjung (mis. Baru buka, stok penuh! / Pindah 10m ke utara)"
-                  className="flex-1 h-10 px-4 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-medium"
+                  className="flex-1 h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
                 />
                 <button
                   type="button"
                   onClick={() =>
                     updateStandStatus(activeStand.computedStatus.status)
                   }
-                  className="h-10 px-5 rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] text-xs font-extrabold uppercase cursor-pointer"
+                  className="h-10 px-5 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
                 >
                   Update Catatan
                 </button>
@@ -542,13 +542,13 @@ export default function MerchantDashboardPage() {
             </div>
 
             {/* PRODUCTS & STOCK MANAGEMENT */}
-            <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 sm:p-6 space-y-5">
+            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 sm:p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-black uppercase">
                     Manajemen Produk &amp; Stok ({activeStand.products.length})
                   </h2>
-                  <p className="text-xs text-[#171717]/70">
+                  <p className="text-xs text-[#17352B]/70">
                     Sesuaikan harga dan stok dengan cepat selama berjualan di
                     Sunmor.
                   </p>
@@ -556,7 +556,7 @@ export default function MerchantDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowNewProduct((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] px-4 py-2 text-xs font-extrabold uppercase cursor-pointer self-start"
+                  className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-4 py-2 text-xs font-extrabold uppercase cursor-pointer self-start"
                 >
                   <Plus className="w-3.5 h-3.5" /> Tambah Produk
                 </button>
@@ -565,7 +565,7 @@ export default function MerchantDashboardPage() {
               {showNewProduct && (
                 <form
                   onSubmit={addProduct}
-                  className="bg-[#F5EBDD] border-[1.5px] border-[#171717] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+                  className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
                 >
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
@@ -578,7 +578,7 @@ export default function MerchantDashboardPage() {
                       onChange={(e) =>
                         setNewProd({ ...newProd, name: e.target.value })
                       }
-                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#FFF9F0] text-xs font-medium"
+                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-medium"
                     />
                   </div>
                   <div>
@@ -593,7 +593,7 @@ export default function MerchantDashboardPage() {
                       onChange={(e) =>
                         setNewProd({ ...newProd, price: Number(e.target.value) })
                       }
-                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#FFF9F0] text-xs font-bold"
+                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
                     />
                   </div>
                   <div>
@@ -611,7 +611,7 @@ export default function MerchantDashboardPage() {
                           stockQty: Number(e.target.value),
                         })
                       }
-                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#FFF9F0] text-xs font-bold"
+                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
                     />
                   </div>
                   <div>
@@ -624,12 +624,12 @@ export default function MerchantDashboardPage() {
                       onChange={(e) =>
                         setNewProd({ ...newProd, description: e.target.value })
                       }
-                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#FFF9F0] text-xs font-medium"
+                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-medium"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="h-9 rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] text-xs font-extrabold uppercase cursor-pointer"
+                    className="h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
                   >
                     Simpan Produk
                   </button>
@@ -640,17 +640,17 @@ export default function MerchantDashboardPage() {
                 {activeStand.products.map((prod) => (
                   <div
                     key={prod.id}
-                    className="bg-[#F5EBDD] border-[1.5px] border-[#171717] p-4 flex flex-col justify-between gap-3"
+                    className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-4 flex flex-col justify-between gap-3"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <h3 className="text-sm font-black uppercase">
                           {prod.name}
                         </h3>
-                        <p className="text-xs font-bold text-[#E72B2B]">
+                        <p className="text-xs font-bold text-[#C7432B]">
                           {formatIDR(prod.price)}
                         </p>
-                        <p className="text-[11px] text-[#171717]/75 mt-0.5">
+                        <p className="text-[11px] text-[#17352B]/75 mt-0.5">
                           {prod.description}
                         </p>
                       </div>
@@ -660,7 +660,7 @@ export default function MerchantDashboardPage() {
                       />
                     </div>
 
-                    <div className="pt-2 border-t border-[#171717]/20 flex flex-wrap items-center justify-between gap-2">
+                    <div className="pt-2 border-t border-[#17352B]/20 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -669,7 +669,7 @@ export default function MerchantDashboardPage() {
                               stockQty: Math.max(0, prod.stockQty - 1),
                             })
                           }
-                          className="w-7 h-7 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] text-xs font-black cursor-pointer"
+                          className="w-7 h-7 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
                         >
                           -1
                         </button>
@@ -680,7 +680,7 @@ export default function MerchantDashboardPage() {
                               stockQty: prod.stockQty + 1,
                             })
                           }
-                          className="w-7 h-7 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] text-xs font-black cursor-pointer"
+                          className="w-7 h-7 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
                         >
                           +1
                         </button>
@@ -691,7 +691,7 @@ export default function MerchantDashboardPage() {
                               stockQty: prod.stockQty + 5,
                             })
                           }
-                          className="px-2 h-7 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] text-[10px] font-black cursor-pointer"
+                          className="px-2 h-7 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[10px] font-black cursor-pointer"
                         >
                           +5
                         </button>
@@ -703,19 +703,19 @@ export default function MerchantDashboardPage() {
                               stockStatus: "SOLD_OUT",
                             })
                           }
-                          className="px-2.5 h-7 rounded-full border-[1.5px] border-[#171717] bg-[#C85C50] text-[#FFF9F0] text-[10px] font-extrabold uppercase cursor-pointer"
+                          className="px-2.5 h-7 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[10px] font-extrabold uppercase cursor-pointer"
                         >
                           Habis
                         </button>
                       </div>
 
-                      <div className="flex items-center gap-2 text-[10px] font-semibold text-[#171717]/65">
+                      <div className="flex items-center gap-2 text-[10px] font-semibold text-[#17352B]/65">
                         <span>{formatRelativeTime(prod.stockUpdatedAt)}</span>
                         <button
                           type="button"
                           onClick={() => deleteProduct(prod.id)}
                           title="Hapus Produk"
-                          className="p-1.5 rounded-full border border-[#171717] bg-[#FFF9F0] hover:bg-[#C85C50] hover:text-[#FFF9F0] cursor-pointer"
+                          className="p-1.5 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -729,7 +729,7 @@ export default function MerchantDashboardPage() {
             {/* STAND PROFILE, HOURS & MAP PIN PICKER */}
             <form
               onSubmit={saveProfile}
-              className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6"
+              className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6"
             >
               <div className="lg:col-span-6 space-y-4">
                 <h2 className="text-lg font-black uppercase">
@@ -747,7 +747,7 @@ export default function MerchantDashboardPage() {
                       onChange={(e) =>
                         setProfileForm({ ...profileForm, name: e.target.value })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     />
                   </div>
                   <div>
@@ -763,7 +763,7 @@ export default function MerchantDashboardPage() {
                           ownerName: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     />
                   </div>
                 </div>
@@ -781,7 +781,7 @@ export default function MerchantDashboardPage() {
                         description: e.target.value,
                       })
                     }
-                    className="w-full p-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-medium"
+                    className="w-full p-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
                   />
                 </div>
 
@@ -799,7 +799,7 @@ export default function MerchantDashboardPage() {
                           openDays: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     />
                   </div>
                   <div>
@@ -815,7 +815,7 @@ export default function MerchantDashboardPage() {
                           openTime: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     />
                   </div>
                   <div>
@@ -831,7 +831,7 @@ export default function MerchantDashboardPage() {
                           closeTime: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     />
                   </div>
                 </div>
@@ -849,7 +849,7 @@ export default function MerchantDashboardPage() {
                           categoryId: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     >
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -870,7 +870,7 @@ export default function MerchantDashboardPage() {
                           zoneId: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     >
                       {zones.map((z) => (
                         <option key={z.id} value={z.id}>
@@ -883,7 +883,7 @@ export default function MerchantDashboardPage() {
 
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E72B2B] cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] cursor-pointer"
                 >
                   <Save className="w-4 h-4" /> Simpan Perubahan Stand
                 </button>
@@ -892,14 +892,14 @@ export default function MerchantDashboardPage() {
               <div className="lg:col-span-6 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-black uppercase flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-[#E72B2B]" /> Titik Lokasi Stand
+                    <MapPin className="w-4 h-4 text-[#C7432B]" /> Titik Lokasi Stand
                   </h3>
-                  <span className="text-[11px] font-bold text-[#171717]/70">
+                  <span className="text-[11px] font-bold text-[#17352B]/70">
                     Klik peta untuk pindahkan pin ({profileForm.lat.toFixed(5)},{" "}
                     {profileForm.lng.toFixed(5)})
                   </span>
                 </div>
-                <div className="h-[300px] border-[1.5px] border-[#171717] overflow-hidden">
+                <div className="h-[300px] border-[1.5px] border-[#17352B] overflow-hidden">
                   <SunmorMap
                     boundaryPolygon={boundaryPoly}
                     zones={zones}

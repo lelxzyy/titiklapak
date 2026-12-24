@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-");
     const image = String(body.image ?? "/images/bakso-bakar.jpg").trim();
-    const accentColor = String(body.accentColor ?? "#E99A45").trim();
+    const accentColor = String(body.accentColor ?? "#F2A81D").trim();
 
     if (!name || !slug) {
       return NextResponse.json(

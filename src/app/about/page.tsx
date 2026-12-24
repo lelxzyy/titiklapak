@@ -1,92 +1,148 @@
 import Link from "next/link";
+import { T, type DictKey } from "@/lib/i18n";
 import { Shell } from "@/components/Shell";
-import { MapPin, Clock, Navigation, Store } from "lucide-react";
+import {
+  MapPin, Clock, Navigation, Store, ClipboardCheck, MessagesSquare, BadgeCheck,
+} from "lucide-react";
+
+function Eyebrow({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-xs font-extrabold tracking-[0.14em] uppercase text-brick">
+      <span className="w-6 h-[3px] rounded-full bg-sun inline-block" />
+      {children}
+    </span>
+  );
+}
+
+const STEPS: Array<{ icon: typeof MapPin; color: string; titleKey: DictKey; bodyKey: DictKey }> = [
+  {
+    icon: MapPin,
+    color: "bg-brick text-white",
+    titleKey: "step1Title",
+    bodyKey: "step1Body",
+  },
+  {
+    icon: Clock,
+    color: "bg-sun text-ink",
+    titleKey: "step2Title",
+    bodyKey: "step2Body",
+  },
+  {
+    icon: Navigation,
+    color: "bg-leaf text-white",
+    titleKey: "step3Title",
+    bodyKey: "step3Body",
+  },
+];
 
 export default function AboutPage() {
   return (
     <Shell>
-      <section className="px-5 sm:px-10 py-12 space-y-10">
-        <div className="max-w-3xl space-y-4">
-          <span className="inline-block rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] px-3.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em]">
-            ABOUT TITIK LAPAK
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-[1.02]">
-            EXPLORE. DISCOVER. ENJOY SUNMOR.
+      <section className="py-10 sm:py-14 space-y-12">
+        <div className="max-w-3xl">
+          <Eyebrow><T k="aboutEyebrow" /></Eyebrow>
+          <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tight leading-[1.05] mt-3">
+            <T k="aboutTitle1" />
+            <span className="text-brick"><T k="aboutTitleAccent" /></span>
           </h1>
-          <p className="text-sm sm:text-base text-[#171717]/85 leading-relaxed">
-            Sunday Morning (Sunmor) UGM adalah ikon pasar rakyat mingguan di
-            Yogyakarta yang mempertemukan ratusan pedagang UMKM dengan mahasiswa
-            dan masyarakat umum. Titik Lapak hadir untuk mendigitalisasi
-            pengalaman eksplorasi kawasan Jl. Lembah UGM, Jl. Olahraga, hingga
-            Jl. Notonagoro.
+          <p className="text-ink-2 text-base sm:text-lg leading-relaxed mt-5">
+<T k="aboutDesc1" />
+          </p>
+          <p className="text-ink-2 leading-relaxed mt-3">
+<T k="aboutDesc2" />
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-6 editorial-shadow-sm space-y-3">
-            <div className="w-10 h-10 rounded-full border-[1.5px] border-[#171717] bg-[#E99A45] flex items-center justify-center">
-              <MapPin className="w-5 h-5" />
-            </div>
-            <h2 className="text-base font-black uppercase">
-              1. Temukan Kode Stand
-            </h2>
-            <p className="text-xs text-[#171717]/80 leading-relaxed">
-              Setiap pedagang memiliki kode stand unik (seperti{" "}
-              <strong>SM-B012</strong>) dan penanda zona A–D sehingga tidak lagi
-              tersesat di tengah keramaian stand makanan, minuman, dan fashion.
-            </p>
+        {/* Bukti: diisi dari survei & turun lapangan, bukan karangan */}
+        <div>
+          <Eyebrow><T k="evidenceEyebrow" /></Eyebrow>
+          <h2 className="font-display font-black text-3xl tracking-tight mt-2 mb-6">
+            <T k="evidenceTitle" />
+          </h2>
+          <div className="grid md:grid-cols-3 gap-5">
+            <article className="bg-paper-2 border-2 border-line rounded-3xl p-6">
+              <ClipboardCheck className="w-7 h-7 text-brick mb-3" />
+              <p className="font-display font-black text-3xl"><T k="respondents" /></p>
+              <h3 className="font-extrabold mt-1"><T k="surveyTitle" /></h3>
+              <p className="text-ink-2 text-sm mt-1">
+<T k="surveyBodyAbout" />
+              </p>
+              <span className="inline-block mt-3 rounded-full bg-[#fff0c2] text-[#7a5600] px-2.5 py-0.5 text-[11px] font-extrabold">
+                <T k="fillAfterSurvey" />
+              </span>
+            </article>
+            <article className="bg-paper-2 border-2 border-line rounded-3xl p-6">
+              <MessagesSquare className="w-7 h-7 text-leaf mb-3" />
+              <p className="font-display font-black text-3xl">“…”</p>
+              <h3 className="font-extrabold mt-1"><T k="visitorVoice" /></h3>
+              <p className="text-ink-2 text-sm mt-1">
+<T k="visitorQuoteAbout" />
+              </p>
+              <span className="inline-block mt-3 rounded-full bg-[#fff0c2] text-[#7a5600] px-2.5 py-0.5 text-[11px] font-extrabold">
+                <T k="fillAfterInterview" />
+              </span>
+            </article>
+            <article className="bg-paper-2 border-2 border-line rounded-3xl p-6">
+              <Store className="w-7 h-7 text-zone-d mb-3" />
+              <p className="font-display font-black text-3xl">“…”</p>
+              <h3 className="font-extrabold mt-1"><T k="merchantVoice" /></h3>
+              <p className="text-ink-2 text-sm mt-1">
+<T k="merchantQuoteAbout" />
+              </p>
+              <span className="inline-block mt-3 rounded-full bg-[#fff0c2] text-[#7a5600] px-2.5 py-0.5 text-[11px] font-extrabold">
+                <T k="fillAfterInterview" />
+              </span>
+            </article>
           </div>
-
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-6 editorial-shadow-sm space-y-3">
-            <div className="w-10 h-10 rounded-full border-[1.5px] border-[#171717] bg-[#72966B] text-[#FFF9F0] flex items-center justify-center">
-              <Clock className="w-5 h-5" />
-            </div>
-            <h2 className="text-base font-black uppercase">
-              2. Cek Status &amp; Stok Live
-            </h2>
-            <p className="text-xs text-[#171717]/80 leading-relaxed">
-              Pedagang memperbarui status buka/tutup, perpindahan lokasi, serta
-              ketersediaan stok produk secara langsung lengkap dengan timestamp
-              pembaruan.
-            </p>
-          </div>
-
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-6 editorial-shadow-sm space-y-3">
-            <div className="w-10 h-10 rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] flex items-center justify-center">
-              <Navigation className="w-5 h-5" />
-            </div>
-            <h2 className="text-base font-black uppercase">
-              3. Navigasi Pejalan Kaki GPS
-            </h2>
-            <p className="text-xs text-[#171717]/80 leading-relaxed">
-              Ketahui posisi Anda (<em>&ldquo;YOU ARE HERE!&rdquo;</em>),
-              batas kawasan resmi Sunmor UGM, stand terdekat, dan ikuti jalur
-              pejalan kaki menuju stand tujuan.
+          <div className="flex items-start gap-3 mt-5 bg-card border-2 border-ink rounded-2xl p-5">
+            <BadgeCheck className="w-6 h-6 text-leaf shrink-0 mt-0.5" />
+            <p className="text-sm text-ink-2 leading-relaxed">
+<T k="dataMethod" />
             </p>
           </div>
         </div>
 
-        <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="space-y-1">
-            <h3 className="text-xl font-black uppercase">
-              Siap Menjelajahi Sunmor UGM?
-            </h3>
-            <p className="text-xs text-[#171717]/75">
-              Buka peta interaktif atau daftarkan stand UMKM Anda sekarang.
+        {/* Cara kerja */}
+        <div>
+          <Eyebrow><T k="howEyebrow" /></Eyebrow>
+          <h2 className="font-display font-black text-3xl tracking-tight mt-2 mb-6">
+            <T k="howTitle" />
+          </h2>
+          <div className="grid md:grid-cols-3 gap-5">
+            {STEPS.map((s) => (
+              <article key={s.titleKey} className="bg-card border-2 border-ink rounded-3xl p-6 shadow-[0_4px_0_rgba(23,53,43,0.85)]">
+                <div className={`w-11 h-11 rounded-full border-2 border-ink flex items-center justify-center ${s.color}`}>
+                  <s.icon className="w-5 h-5" />
+                </div>
+                <h3 className="font-extrabold text-lg mt-4"><T k={s.titleKey} /></h3>
+                <p className="text-sm text-ink-2 leading-relaxed mt-1.5"><T k={s.bodyKey} /></p>
+              </article>
+            ))}
+          </div>
+        </div>
+
+        {/* CTA */}
+        <div className="bg-leaf text-white rounded-3xl p-7 sm:p-9 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div>
+            <h2 className="font-display font-black text-3xl tracking-tight">
+              <T k="ctaTitle" />
+            </h2>
+            <p className="text-white/85 mt-2">
+<T k="ctaDesc" />
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3 shrink-0">
             <Link
-              href="/map"
-              className="inline-flex items-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E72B2B]"
+              href="/discover"
+              className="inline-flex items-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-6 py-3 font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform"
             >
-              <MapPin className="w-4 h-4" /> Buka Peta
+              <MapPin className="w-4 h-4" /> <T k="findBooth" />
             </Link>
             <Link
               href="/register"
-              className="inline-flex items-center gap-2 rounded-full bg-[#F5EBDD] text-[#171717] border-[1.5px] border-[#171717] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E99A45]"
+              className="inline-flex items-center gap-2 rounded-full bg-transparent text-white border-2 border-white px-6 py-3 font-extrabold hover:bg-white/10 transition-colors"
             >
-              <Store className="w-4 h-4" /> Daftar UMKM
+              <Store className="w-4 h-4" /> <T k="registerBooth" />
             </Link>
           </div>
         </div>

@@ -113,12 +113,16 @@ export default function SunmorMap({
     const map = L.map(containerRef.current, {
       center: centerOverride ?? [-7.7705, 110.3837],
       zoom,
-      zoomControl: interactive,
+      zoomControl: false,
       dragging: interactive,
       scrollWheelZoom: interactive,
       doubleClickZoom: interactive,
       attributionControl: true,
     });
+
+    if (interactive) {
+      L.control.zoom({ position: "bottomright" }).addTo(map);
+    }
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors",
@@ -136,7 +140,12 @@ export default function SunmorMap({
     mapRef.current = map;
     layersRef.current = layers;
 
+    // Ukuran kontainer berubah saat panel dibuka/ditutup atau HP diputar
+    const resizeObserver = new ResizeObserver(() => map.invalidateSize());
+    resizeObserver.observe(containerRef.current);
+
     return () => {
+      resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
       layersRef.current = null;
@@ -169,7 +178,14 @@ export default function SunmorMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !centerOverride) return;
-    map.setView(centerOverride, Math.max(map.getZoom(), 17), {
+    // Di HP ada search melayang di atas dan bottom sheet di bawah,
+    // jadi titik fokus digeser sedikit ke utara agar marker tujuan
+    // tampil di area peta yang benar-benar terlihat.
+    const isMobile = window.innerWidth < 1024;
+    const target: LatLng = isMobile
+      ? [centerOverride[0] - 0.00045, centerOverride[1]]
+      : centerOverride;
+    map.setView(target, Math.max(map.getZoom(), 17), {
       animate: true,
     });
   }, [centerOverride]);
@@ -184,10 +200,10 @@ export default function SunmorMap({
 
     if (boundaryPolygon.length >= 3) {
       L.polygon(boundaryPolygon, {
-        color: "#E72B2B",
+        color: "#C7432B",
         weight: 3,
         dashArray: "8 6",
-        fillColor: "#F5EBDD",
+        fillColor: "#FBF3DF",
         fillOpacity: 0.14,
       }).addTo(layers.boundary);
     }
@@ -197,9 +213,9 @@ export default function SunmorMap({
         const poly = JSON.parse(zone.polygonJson) as LatLng[];
         if (poly.length >= 3) {
           const polygon = L.polygon(poly, {
-            color: zone.color || "#171717",
+            color: zone.color || "#17352B",
             weight: 2,
-            fillColor: zone.color || "#E99A45",
+            fillColor: zone.color || "#F2A81D",
             fillOpacity: 0.14,
           }).addTo(layers.zones);
 
@@ -207,7 +223,7 @@ export default function SunmorMap({
             direction: "center",
             permanent: false,
             className:
-              "bg-[#171717] text-[#F5EBDD] font-bold text-[10px] px-2 py-0.5 rounded-full border border-[#171717]",
+              "bg-[#17352B] text-[#FBF3DF] font-bold text-[10px] px-2 py-0.5 rounded-full border border-[#17352B]",
           });
         }
       } catch {
@@ -226,13 +242,13 @@ export default function SunmorMap({
     for (const stand of stands) {
       const isSelected = stand.code === selectedStandCode;
       const statusColor = stand.computedStatus.colorHex;
-      const bg = isSelected ? "#E72B2B" : "#FFF9F0";
-      const text = isSelected ? "#FFF9F0" : "#171717";
+      const bg = isSelected ? "#C7432B" : "#FFFDF7";
+      const text = isSelected ? "#FFFDF7" : "#17352B";
       const scale = isSelected ? "transform: scale(1.16);" : "";
 
       const html = `
-        <div style="display:inline-flex;align-items:center;gap:4px;background:${bg};color:${text};border:2px solid #171717;border-radius:9999px;padding:3px 8px;font-family:Poppins,sans-serif;font-size:10px;font-weight:800;letter-spacing:0.03em;box-shadow:2px 2px 0 #171717;white-space:nowrap;${scale}">
-          <span style="width:7px;height:7px;border-radius:9999px;background:${statusColor};border:1px solid #171717;display:inline-block;"></span>
+        <div style="display:inline-flex;align-items:center;gap:4px;background:${bg};color:${text};border:2px solid #17352B;border-radius:9999px;padding:3px 8px;font-family:Poppins,sans-serif;font-size:10px;font-weight:800;letter-spacing:0.03em;box-shadow:2px 2px 0 #17352B;white-space:nowrap;${scale}">
+          <span style="width:7px;height:7px;border-radius:9999px;background:${statusColor};border:1px solid #17352B;display:inline-block;"></span>
           <span>${stand.code}</span>
         </div>
       `;
@@ -268,8 +284,8 @@ export default function SunmorMap({
 
     const html = `
       <div style="position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;">
-        <div class="user-gps-pulse" style="position:absolute;inset:0;border-radius:9999px;background:#E72B2B;opacity:0.4;"></div>
-        <div style="position:relative;width:16px;height:16px;border-radius:9999px;background:#E72B2B;border:2.5px solid #FFF9F0;box-shadow:0 0 0 2px #171717;"></div>
+        <div class="user-gps-pulse" style="position:absolute;inset:0;border-radius:9999px;background:#C7432B;opacity:0.4;"></div>
+        <div style="position:relative;width:16px;height:16px;border-radius:9999px;background:#C7432B;border:2.5px solid #FFFDF7;box-shadow:0 0 0 2px #17352B;"></div>
       </div>
     `;
 
@@ -281,7 +297,7 @@ export default function SunmorMap({
     });
 
     L.marker(userPosition, { icon: userIcon, zIndexOffset: 1000 })
-      .bindTooltip("YOU ARE HERE!", {
+      .bindTooltip("Kamu di sini", {
         permanent: false,
         direction: "top",
       })
@@ -302,7 +318,7 @@ export default function SunmorMap({
 
     // Outer black outline for crisp editorial contrast
     L.polyline(routeCoords, {
-      color: "#171717",
+      color: "#17352B",
       weight: 8,
       opacity: 0.9,
       lineJoin: "round",
@@ -311,7 +327,7 @@ export default function SunmorMap({
 
     // Inner vibrant red pedestrian path
     const routeLine = L.polyline(routeCoords, {
-      color: "#E72B2B",
+      color: "#C7432B",
       weight: 4.5,
       opacity: 1,
       dashArray: "10 8",
@@ -322,7 +338,12 @@ export default function SunmorMap({
     const routeKey = selectedStandCode ?? "__route__";
     if (hasFitRouteForRef.current !== routeKey) {
       hasFitRouteForRef.current = routeKey;
-      map.fitBounds(routeLine.getBounds(), { padding: [55, 55], maxZoom: 17 });
+      const isMobile = window.innerWidth < 1024;
+      map.fitBounds(routeLine.getBounds(), {
+        paddingTopLeft: isMobile ? [28, 96] : [55, 55],
+        paddingBottomRight: isMobile ? [28, 210] : [55, 55],
+        maxZoom: 17,
+      });
     }
   }, [routeCoords, selectedStandCode]);
 
@@ -330,7 +351,7 @@ export default function SunmorMap({
     <div
       ref={containerRef}
       className="w-full h-full min-h-[260px] isolate relative z-0"
-      aria-label="Interactive Sunmor UGM Map"
+      aria-label="Peta interaktif Sunmor UGM"
     />
   );
 }

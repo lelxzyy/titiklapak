@@ -107,7 +107,7 @@ export default function AdminDashboardPage() {
   const [newCat, setNewCat] = useState({
     name: "",
     image: "/images/bakso-bakar.jpg",
-    accentColor: "#E99A45",
+    accentColor: "#F2A81D",
   });
 
   // Boundary edit form
@@ -205,7 +205,7 @@ export default function AdminDashboardPage() {
       setNewCat({
         name: "",
         image: "/images/bakso-bakar.jpg",
-        accentColor: "#E99A45",
+        accentColor: "#F2A81D",
       });
       notify("Kategori baru ditambahkan.");
       await loadOverview();
@@ -284,15 +284,15 @@ export default function AdminDashboardPage() {
     <Shell>
       <section className="px-5 sm:px-10 py-8 sm:py-10 space-y-8">
         {toast && (
-          <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] editorial-shadow-sm px-4 py-2.5 text-xs font-bold">
+          <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] editorial-shadow-sm px-4 py-2.5 text-xs font-bold">
             {toast}
           </div>
         )}
 
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-[1.5px] border-[#171717] pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-[1.5px] border-[#17352B] pb-6">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#C7432B]">
               <ShieldCheck className="w-3.5 h-3.5" /> TITIK LAPAK ADMIN CONSOLE
             </span>
             <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight mt-0.5">
@@ -301,7 +301,7 @@ export default function AdminDashboardPage() {
           </div>
           <Link
             href="/map"
-            className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E72B2B] self-start"
+            className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] self-start"
           >
             <MapIcon className="w-4 h-4" /> Buka Peta Live
           </Link>
@@ -309,41 +309,41 @@ export default function AdminDashboardPage() {
 
         {/* KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
-            <span className="text-[10px] font-bold uppercase text-[#171717]/65">
+          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+            <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
               Total Stand UMKM
             </span>
             <p className="text-2xl font-black mt-0.5">{data.stats.totalStands}</p>
-            <span className="text-[11px] font-bold text-[#72966B]">
+            <span className="text-[11px] font-bold text-[#17624A]">
               {data.stats.openStands} Buka Sekarang
             </span>
           </div>
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
-            <span className="text-[10px] font-bold uppercase text-[#171717]/65">
+          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+            <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
               Total Produk
             </span>
             <p className="text-2xl font-black mt-0.5">{data.stats.totalProducts}</p>
-            <span className="text-[11px] font-bold text-[#C85C50]">
+            <span className="text-[11px] font-bold text-[#C7432B]">
               {data.stats.soldOutProducts} Sold Out
             </span>
           </div>
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
-            <span className="text-[10px] font-bold uppercase text-[#171717]/65">
+          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+            <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
               Pedagang Terdaftar
             </span>
             <p className="text-2xl font-black mt-0.5">{data.stats.totalMerchants}</p>
-            <span className="text-[11px] font-bold text-[#171717]/70">
+            <span className="text-[11px] font-bold text-[#17352B]/70">
               {data.stats.unverifiedStands} Stand Perlu Verifikasi
             </span>
           </div>
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-4">
-            <span className="text-[10px] font-bold uppercase text-[#171717]/65">
+          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+            <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
               Total Kunjungan Stand
             </span>
-            <p className="text-2xl font-black text-[#E72B2B] mt-0.5">
+            <p className="text-2xl font-black text-[#C7432B] mt-0.5">
               {data.stats.totalVisits}
             </p>
-            <span className="text-[11px] font-bold text-[#171717]/70">
+            <span className="text-[11px] font-bold text-[#17352B]/70">
               Minggu Ini
             </span>
           </div>
@@ -364,10 +364,10 @@ export default function AdminDashboardPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id as AdminTab)}
-                className={`inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#171717] px-5 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#17352B] px-5 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
                   active
-                    ? "bg-[#E72B2B] text-[#FFF9F0]"
-                    : "bg-[#FFF9F0] text-[#171717] hover:bg-[#E99A45]"
+                    ? "bg-[#C7432B] text-[#FFFDF7]"
+                    : "bg-[#FFFDF7] text-[#17352B] hover:bg-[#F2A81D]"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -379,10 +379,10 @@ export default function AdminDashboardPage() {
 
         {/* TAB 1: STANDS & MONITORING */}
         {tab === "stands" && (
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] overflow-x-auto">
+          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b-[1.5px] border-[#171717] bg-[#F5EBDD] text-[10px] font-black uppercase tracking-wider">
+                <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
                   <th className="p-3">Kode</th>
                   <th className="p-3">Nama Stand</th>
                   <th className="p-3">Zona</th>
@@ -392,17 +392,17 @@ export default function AdminDashboardPage() {
                   <th className="p-3 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#171717]/15">
+              <tbody className="divide-y divide-[#17352B]/15">
                 {data.stands.map((stand) => (
-                  <tr key={stand.id} className="hover:bg-[#F5EBDD]/50">
-                    <td className="p-3 font-black text-[#E72B2B]">
+                  <tr key={stand.id} className="hover:bg-[#FBF3DF]/50">
+                    <td className="p-3 font-black text-[#C7432B]">
                       <Link href={`/stands/${stand.code}`} className="hover:underline">
                         {stand.code}
                       </Link>
                     </td>
                     <td className="p-3">
                       <p className="font-extrabold uppercase">{stand.name}</p>
-                      <p className="text-[11px] text-[#171717]/65">
+                      <p className="text-[11px] text-[#17352B]/65">
                         {stand.ownerName} · {stand.category.name}
                       </p>
                     </td>
@@ -420,7 +420,7 @@ export default function AdminDashboardPage() {
                               manualStatus: e.target.value,
                             })
                           }
-                          className="rounded border border-[#171717] bg-[#F5EBDD] px-1.5 py-0.5 text-[10px] font-bold"
+                          className="rounded border border-[#17352B] bg-[#FBF3DF] px-1.5 py-0.5 text-[10px] font-bold"
                         >
                           <option value="OPEN">OPEN</option>
                           <option value="CLOSED">CLOSED</option>
@@ -438,10 +438,10 @@ export default function AdminDashboardPage() {
                             isFeatured: !stand.isFeatured,
                           })
                         }
-                        className={`inline-flex items-center gap-1 rounded-full border border-[#171717] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                        className={`inline-flex items-center gap-1 rounded-full border border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
                           stand.isFeatured
-                            ? "bg-[#E99A45] text-[#171717]"
-                            : "bg-[#F5EBDD] text-[#171717]/60"
+                            ? "bg-[#F2A81D] text-[#17352B]"
+                            : "bg-[#FBF3DF] text-[#17352B]/60"
                         }`}
                       >
                         <Star className="w-3 h-3" />
@@ -456,10 +456,10 @@ export default function AdminDashboardPage() {
                             isVerified: !stand.isVerified,
                           })
                         }
-                        className={`inline-flex items-center gap-1 rounded-full border border-[#171717] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                        className={`inline-flex items-center gap-1 rounded-full border border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
                           stand.isVerified
-                            ? "bg-[#72966B] text-[#FFF9F0]"
-                            : "bg-[#C85C50] text-[#FFF9F0]"
+                            ? "bg-[#17624A] text-[#FFFDF7]"
+                            : "bg-[#C7432B] text-[#FFFDF7]"
                         }`}
                       >
                         <CheckCircle className="w-3 h-3" />
@@ -470,7 +470,7 @@ export default function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={() => deleteStand(stand.code)}
-                        className="p-1.5 rounded-full border border-[#171717] bg-[#FFF9F0] hover:bg-[#C85C50] hover:text-[#FFF9F0] cursor-pointer"
+                        className="p-1.5 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -484,10 +484,10 @@ export default function AdminDashboardPage() {
 
         {/* TAB 2: USERS & VERIFICATION */}
         {tab === "users" && (
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] overflow-x-auto">
+          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b-[1.5px] border-[#171717] bg-[#F5EBDD] text-[10px] font-black uppercase tracking-wider">
+                <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
                   <th className="p-3">Nama</th>
                   <th className="p-3">Email</th>
                   <th className="p-3">Role</th>
@@ -495,11 +495,11 @@ export default function AdminDashboardPage() {
                   <th className="p-3">Verifikasi Pedagang</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#171717]/15">
+              <tbody className="divide-y divide-[#17352B]/15">
                 {data.users.map((u) => (
                   <tr key={u.id}>
                     <td className="p-3 font-extrabold">{u.name}</td>
-                    <td className="p-3 font-medium text-[#171717]/75">
+                    <td className="p-3 font-medium text-[#17352B]/75">
                       {u.email}
                     </td>
                     <td className="p-3">
@@ -508,7 +508,7 @@ export default function AdminDashboardPage() {
                         onChange={(e) =>
                           updateUser(u.id, { role: e.target.value })
                         }
-                        className="rounded-lg border border-[#171717] bg-[#F5EBDD] px-2.5 py-1 text-[11px] font-bold uppercase"
+                        className="rounded-lg border border-[#17352B] bg-[#FBF3DF] px-2.5 py-1 text-[11px] font-bold uppercase"
                       >
                         <option value="VISITOR">VISITOR</option>
                         <option value="MERCHANT">MERCHANT</option>
@@ -522,10 +522,10 @@ export default function AdminDashboardPage() {
                         onClick={() =>
                           updateUser(u.id, { isVerified: !u.isVerified })
                         }
-                        className={`rounded-full border border-[#171717] px-3 py-1 text-[10px] font-extrabold uppercase cursor-pointer ${
+                        className={`rounded-full border border-[#17352B] px-3 py-1 text-[10px] font-extrabold uppercase cursor-pointer ${
                           u.isVerified
-                            ? "bg-[#72966B] text-[#FFF9F0]"
-                            : "bg-[#E99A45] text-[#171717]"
+                            ? "bg-[#17624A] text-[#FFFDF7]"
+                            : "bg-[#F2A81D] text-[#17352B]"
                         }`}
                       >
                         {u.isVerified ? "Verified" : "Verify Now"}
@@ -541,7 +541,7 @@ export default function AdminDashboardPage() {
         {/* TAB 3: CATEGORIES & PRODUCT STOCK */}
         {tab === "categories" && (
           <div className="space-y-6">
-            <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-4">
+            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
               <h2 className="text-base font-black uppercase">
                 Manajemen Kategori ({data.categories.length})
               </h2>
@@ -557,11 +557,11 @@ export default function AdminDashboardPage() {
                   onChange={(e) =>
                     setNewCat({ ...newCat, name: e.target.value })
                   }
-                  className="h-10 px-4 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                  className="h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 h-10 px-5 rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] text-xs font-extrabold uppercase cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-10 px-5 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Tambah Kategori
                 </button>
@@ -571,11 +571,11 @@ export default function AdminDashboardPage() {
                 {data.categories.map((c) => (
                   <div
                     key={c.id}
-                    className="bg-[#F5EBDD] border-[1.5px] border-[#171717] p-3 flex items-center justify-between gap-2"
+                    className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-2"
                   >
                     <div>
                       <p className="text-xs font-black uppercase">{c.name}</p>
-                      <p className="text-[10px] font-semibold text-[#171717]/65">
+                      <p className="text-[10px] font-semibold text-[#17352B]/65">
                         {c._count.stands} Stand
                       </p>
                     </div>
@@ -583,7 +583,7 @@ export default function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={() => deleteCategory(c.id)}
-                        className="p-1 rounded-full border border-[#171717] bg-[#FFF9F0] hover:bg-[#C85C50] hover:text-[#FFF9F0] cursor-pointer"
+                        className="p-1 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -593,7 +593,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-3">
+            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-3">
               <h2 className="text-base font-black uppercase">
                 Monitoring Stok Produk ({data.products.length})
               </h2>
@@ -601,10 +601,10 @@ export default function AdminDashboardPage() {
                 {data.products.slice(0, 18).map((p) => (
                   <div
                     key={p.id}
-                    className="bg-[#F5EBDD] border-[1.5px] border-[#171717] p-3 flex items-center justify-between gap-2"
+                    className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black text-[#E72B2B]">
+                      <p className="text-[10px] font-black text-[#C7432B]">
                         {p.stand.code} · {p.stand.name}
                       </p>
                       <p className="text-xs font-extrabold truncate">{p.name}</p>
@@ -623,7 +623,7 @@ export default function AdminDashboardPage() {
         {/* TAB 4: ZONES & MAP BOUNDARY */}
         {tab === "map" && (
           <div className="space-y-6">
-            <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-4">
+            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
               <h2 className="text-base font-black uppercase">
                 Kawasan / Lokasi Pasar ({data.locations?.length ?? 0})
               </h2>
@@ -639,7 +639,7 @@ export default function AdminDashboardPage() {
                   onChange={(e) =>
                     setNewLoc({ ...newLoc, name: e.target.value })
                   }
-                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                 />
                 <input
                   type="text"
@@ -649,7 +649,7 @@ export default function AdminDashboardPage() {
                   onChange={(e) =>
                     setNewLoc({ ...newLoc, city: e.target.value })
                   }
-                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                 />
                 <input
                   type="number"
@@ -660,7 +660,7 @@ export default function AdminDashboardPage() {
                   onChange={(e) =>
                     setNewLoc({ ...newLoc, centerLat: Number(e.target.value) })
                   }
-                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-mono"
+                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-mono"
                 />
                 <input
                   type="number"
@@ -671,11 +671,11 @@ export default function AdminDashboardPage() {
                   onChange={(e) =>
                     setNewLoc({ ...newLoc, centerLng: Number(e.target.value) })
                   }
-                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-mono"
+                  className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-mono"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] text-xs font-extrabold uppercase cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-xs font-extrabold uppercase cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Tambah Lokasi
                 </button>
@@ -685,15 +685,15 @@ export default function AdminDashboardPage() {
                 {(data.locations ?? []).map((loc) => (
                   <div
                     key={loc.id}
-                    className="bg-[#F5EBDD] border-[1.5px] border-[#171717] p-3"
+                    className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3"
                   >
-                    <p className="text-[10px] font-extrabold uppercase text-[#E72B2B]">
+                    <p className="text-[10px] font-extrabold uppercase text-[#C7432B]">
                       {loc.city}
                     </p>
                     <p className="text-xs font-black uppercase mt-0.5">
                       {loc.name}
                     </p>
-                    <p className="text-[11px] font-semibold text-[#171717]/70 mt-1">
+                    <p className="text-[11px] font-semibold text-[#17352B]/70 mt-1">
                       {loc._count.zones} Zona · {loc._count.stands} Stand
                     </p>
                   </div>
@@ -702,7 +702,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-4">
+            <div className="lg:col-span-7 bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
               <h2 className="text-base font-black uppercase">
                 Manajemen Zona Sunmor UGM ({data.zones.length})
               </h2>
@@ -715,7 +715,7 @@ export default function AdminDashboardPage() {
 
             <form
               onSubmit={saveBoundary}
-              className="lg:col-span-5 bg-[#FFF9F0] border-[1.5px] border-[#171717] p-5 space-y-4"
+              className="lg:col-span-5 bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4"
             >
               <h2 className="text-base font-black uppercase">
                 Batas Kawasan Resmi Sunmor
@@ -728,7 +728,7 @@ export default function AdminDashboardPage() {
                   type="text"
                   value={boundaryName}
                   onChange={(e) => setBoundaryName(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-bold"
+                  className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                 />
               </div>
               <div>
@@ -739,12 +739,12 @@ export default function AdminDashboardPage() {
                   rows={7}
                   value={boundaryPoly}
                   onChange={(e) => setBoundaryPoly(e.target.value)}
-                  className="w-full p-3 rounded-lg border-[1.5px] border-[#171717] bg-[#F5EBDD] text-[11px] font-mono"
+                  className="w-full p-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[11px] font-mono"
                 />
               </div>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-5 py-2.5 text-xs font-extrabold uppercase cursor-pointer hover:bg-[#E72B2B]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-5 py-2.5 text-xs font-extrabold uppercase cursor-pointer hover:bg-[#C7432B]"
               >
                 <Save className="w-4 h-4" /> Simpan Batas Area
               </button>
@@ -768,7 +768,7 @@ function ZoneEditorRow({
   const [color, setColor] = useState(zone.color);
 
   return (
-    <div className="bg-[#F5EBDD] border-[1.5px] border-[#171717] p-3.5 space-y-2">
+    <div className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3.5 space-y-2">
       <div className="flex items-center justify-between text-xs font-black">
         <span>{zone.code}</span>
         <span>{zone._count.stands} Stand</span>
@@ -778,18 +778,18 @@ function ZoneEditorRow({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="flex-1 h-9 px-3 rounded-lg border border-[#171717] bg-[#FFF9F0] text-xs font-bold"
+          className="flex-1 h-9 px-3 rounded-lg border border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
         />
         <input
           type="color"
           value={color}
           onChange={(e) => setColor(e.target.value)}
-          className="h-9 w-12 rounded-lg border border-[#171717] bg-[#FFF9F0] p-1 cursor-pointer"
+          className="h-9 w-12 rounded-lg border border-[#17352B] bg-[#FFFDF7] p-1 cursor-pointer"
         />
         <button
           type="button"
           onClick={() => onSave(zone.id, name, color)}
-          className="h-9 px-4 rounded-full border border-[#171717] bg-[#171717] text-[#F5EBDD] text-[11px] font-extrabold uppercase cursor-pointer"
+          className="h-9 px-4 rounded-full border border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-[11px] font-extrabold uppercase cursor-pointer"
         >
           Simpan
         </button>

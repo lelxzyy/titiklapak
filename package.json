@@ -1,5 +1,5 @@
 {
-  "name": "uiivibecode",
+  "name": "titiklapak-v2",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -7,7 +7,8 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "db:local": "node scripts/mongo-local.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
@@ -27,6 +28,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "mongodb-memory-server": "^12.1.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"

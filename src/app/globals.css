@@ -1,79 +1,95 @@
 @import "tailwindcss";
 
+/*
+  TitikLapak v2 — tema "Papan Wayfinding Pasar Pagi"
+  Identitas diambil dari dunia Sunmor: karcis lapak, kode stand,
+  warna zona A-D, kertas krem, hijau daun, kuning matahari terbit.
+*/
 @theme inline {
   --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
-  --color-sunmor-red: #E72B2B;
-  --color-sunmor-cream: #F5EBDD;
-  --color-sunmor-paper: #FFF9F0;
-  --color-sunmor-black: #171717;
-  --color-sunmor-orange: #E99A45;
-  --color-sunmor-green: #72966B;
-  --color-sunmor-muted-red: #C85C50;
+  --font-display: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #fbf3df;
+  --color-paper-2: #fffaf0;
+  --color-card: #fffdf7;
+  --color-ink: #17352b;
+  --color-ink-2: #31584c;
+  --color-leaf: #17624a;
+  --color-leaf-dark: #0e4634;
+  --color-sun: #f2a81d;
+  --color-brick: #c7432b;
+  --color-line: #e3d3ae;
+  --color-zone-a: #c7432b;
+  --color-zone-b: #17624a;
+  --color-zone-c: #7a4fa3;
+  --color-zone-d: #d97c06;
 }
 
-html {
-  scroll-behavior: smooth;
-}
+html { scroll-behavior: smooth; }
 
 body {
-  background-color: #E72B2B;
-  color: #171717;
+  background:
+    radial-gradient(900px 420px at 85% -80px, rgba(242, 168, 29, 0.28), transparent 60%),
+    linear-gradient(#fbf3df, #f7ecd2);
+  color: #17352b;
   font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Custom editorial utilities */
-.editorial-border {
-  border: 1.5px solid #171717;
+/* Garis perforasi karcis lapak */
+.ticket-perf { border-top: 3px dashed #e3d3ae; position: relative; }
+.ticket-perf::before,
+.ticket-perf::after {
+  content: ""; position: absolute; top: -11px; width: 20px; height: 20px;
+  border-radius: 50%; background: #fbf3df; border: 2px solid #17352b;
+}
+.ticket-perf::before { left: -22px; }
+.ticket-perf::after { right: -22px; }
+
+/* Pola titik halus di kepala karcis */
+.ticket-head {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.22) 1.6px, transparent 1.7px);
+  background-size: 14px 14px;
 }
 
-.editorial-shadow {
-  box-shadow: 4px 4px 0px #171717;
+/* Grid peta skema */
+.wayfinding-grid {
+  background:
+    linear-gradient(rgba(23, 98, 74, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 98, 74, 0.06) 1px, transparent 1px),
+    #fdf8ea;
+  background-size: 26px 26px;
 }
 
-.editorial-shadow-sm {
-  box-shadow: 2.5px 2.5px 0px #171717;
-}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* Hide horizontal scrollbar for mobile card strip while preserving swipe */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-/* Leaflet overrides so markers & tiles blend cleanly with Smart Sunmor */
 .leaflet-container {
   font-family: var(--font-poppins), ui-sans-serif, sans-serif !important;
-  background: #F5EBDD;
+  background: #fdf8ea;
 }
-
-.smart-stand-marker {
-  background: transparent !important;
-  border: none !important;
-}
-
-.smart-user-marker {
+.smart-stand-marker, .smart-user-marker {
   background: transparent !important;
   border: none !important;
 }
 
 @keyframes pulseRing {
-  0% {
-    transform: scale(0.85);
-    opacity: 0.9;
-  }
-  70% {
-    transform: scale(1.85);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1.85);
-    opacity: 0;
-  }
+  0% { transform: scale(0.85); opacity: 0.9; }
+  70% { transform: scale(1.85); opacity: 0; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+.user-gps-pulse { animation: pulseRing 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .user-gps-pulse { animation: none; }
 }
 
-.user-gps-pulse {
-  animation: pulseRing 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+/* Alias utilitas lama (halaman merchant/admin/peta) dengan warna v2 */
+.editorial-border { border: 2px solid #17352b; }
+.editorial-shadow { box-shadow: 4px 4px 0 #17352b; }
+.editorial-shadow-sm { box-shadow: 2.5px 2.5px 0 #17352b; }
+
+/* Kontrol Leaflet di HP: jangan tertutup bottom sheet & bottom navigation */
+@media (max-width: 1023px) {
+  .leaflet-control-zoom { margin-right: 0.75rem !important; margin-bottom: 10.5rem !important; }
+  .leaflet-control-attribution { margin-bottom: 4.25rem; font-size: 9px; }
 }

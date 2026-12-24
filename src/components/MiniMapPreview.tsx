@@ -7,8 +7,8 @@ import type { LatLng } from "@/lib/sunmor-graph";
 const SunmorMap = dynamic(() => import("./SunmorMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full min-h-[300px] bg-[#F5EBDD] flex items-center justify-center text-xs font-bold uppercase tracking-widest text-[#171717]/60">
-      Loading Sunmor UGM Map...
+    <div className="w-full h-full min-h-[300px] wayfinding-grid flex items-center justify-center text-sm font-bold text-ink-2">
+      Memuat peta Sunmor UGM…
     </div>
   ),
 });
@@ -23,7 +23,7 @@ export function MiniMapPreview({
   stands: MapStand[];
 }) {
   return (
-    <div className="w-full h-[300px] sm:h-[340px] border-[1.5px] border-[#171717] overflow-hidden relative bg-[#F5EBDD]">
+    <div className="w-full h-[300px] sm:h-[340px] border-2 border-line rounded-2xl overflow-hidden relative bg-paper-2">
       <SunmorMap
         boundaryPolygon={boundaryPolygon}
         zones={zones}

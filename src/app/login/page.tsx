@@ -5,15 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { clearBookmarkCache } from "@/components/BookmarkButton";
-import {
-  LogIn,
-  Store,
-  ShieldCheck,
-  Loader2,
-  User,
-  Eye,
-  EyeOff,
-} from "lucide-react";
+import { LogIn, Loader2, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -65,23 +57,22 @@ export default function LoginPage() {
 
   return (
     <Shell>
-      <section className="px-5 sm:px-10 py-12 max-w-xl mx-auto">
-        <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-6 sm:p-8 space-y-6">
+      <section className="py-12 max-w-xl mx-auto">
+        <div className="bg-card border-2 border-ink rounded-3xl shadow-[0_4px_0_rgba(23,53,43,0.85)] p-6 sm:p-8 space-y-6">
           <div className="text-center space-y-2">
-            <span className="inline-block rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] px-3.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em]">
-              TITIK LAPAK ACCOUNT
+            <span className="inline-block rounded-full bg-[#dff2e4] text-[#11603f] px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em]">
+              Akun TitikLapak
             </span>
-            <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight">
-              MERCHANT &amp; ADMIN LOGIN
+            <h1 className="font-display text-3xl sm:text-4xl font-black tracking-tight">
+              Masuk ke TitikLapak
             </h1>
-            <p className="text-xs text-[#171717]/75">
-              Masuk untuk memperbarui status buka/tutup stand, stok produk, dan
-              koordinat lokasi di peta Sunmor UGM.
+            <p className="text-sm text-ink-2">
+              Untuk pedagang: perbarui status buka/tutup booth, menu, stok, dan lokasi di peta Sunmor UGM.
             </p>
           </div>
 
           {error && (
-            <div className="bg-[#C85C50] text-[#FFF9F0] border-[1.5px] border-[#171717] px-4 py-2.5 text-xs font-bold">
+            <div className="bg-[#f6ddd6] text-[#93331f] border-2 border-brick rounded-2xl px-4 py-2.5 text-sm font-bold">
               {error}
             </div>
           )}
@@ -96,8 +87,8 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="merchant@smartsunmor.id"
-                className="w-full h-11 px-4 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#E72B2B]"
+                placeholder="email@contoh.id"
+                className="w-full h-11 px-4 rounded-2xl border-2 border-line bg-paper-2 text-sm font-medium focus:outline-none focus:border-leaf"
               />
             </div>
 
@@ -112,13 +103,13 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full h-11 pl-4 pr-11 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#E72B2B]"
+                  className="w-full h-11 pl-4 pr-11 rounded-2xl border-2 border-line bg-paper-2 text-sm font-medium focus:outline-none focus:border-leaf"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#171717]/75 hover:text-[#E72B2B] cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-ink-2 hover:text-brick cursor-pointer"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" />
@@ -132,69 +123,24 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-12 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] text-xs font-extrabold uppercase tracking-[0.12em] flex items-center justify-center gap-2 hover:bg-[#E72B2B] hover:text-[#FFF9F0] transition-colors cursor-pointer"
+              className="w-full h-12 rounded-full bg-leaf text-white border-2 border-ink font-extrabold shadow-[0_3px_0_#17352b] flex items-center justify-center gap-2 hover:-translate-y-px transition-colors cursor-pointer"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <LogIn className="w-4 h-4" />
               )}
-              MASUK SEKARANG
+              Masuk
             </button>
           </form>
 
-          {/* Quick Demo Accounts */}
-          <div className="pt-4 border-t-[1.5px] border-[#171717]/20 space-y-2.5">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#171717]/70 text-center">
-              Quick Demo Access (1-Click)
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail("visitor@smartsunmor.id");
-                  setPassword("visitor123");
-                  submitLogin("visitor@smartsunmor.id", "visitor123");
-                }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#171717] bg-[#72966B] text-[#FFF9F0] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:opacity-90 cursor-pointer"
-              >
-                <User className="w-3.5 h-3.5" />
-                Demo Visitor
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail("merchant@smartsunmor.id");
-                  setPassword("merchant123");
-                  submitLogin("merchant@smartsunmor.id", "merchant123");
-                }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#171717] bg-[#E99A45] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:opacity-90 cursor-pointer"
-              >
-                <Store className="w-3.5 h-3.5" />
-                Demo Merchant
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail("admin@smartsunmor.id");
-                  setPassword("admin123");
-                  submitLogin("admin@smartsunmor.id", "admin123");
-                }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#171717] bg-[#F5EBDD] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#171717] hover:text-[#F5EBDD] transition-colors cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Demo Admin
-              </button>
-            </div>
-          </div>
-
-          <p className="text-center text-xs font-medium text-[#171717]/75">
+          <p className="text-center text-sm font-medium text-ink-2">
             Belum punya akun pedagang UMKM?{" "}
             <Link
               href="/register"
-              className="font-extrabold text-[#E72B2B] hover:underline"
+              className="font-extrabold text-brick hover:underline"
             >
-              Daftar di sini →
+              Daftarkan booth di sini →
             </Link>
           </p>
         </div>

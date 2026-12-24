@@ -54,67 +54,67 @@ export default async function SavedStandsPage() {
   return (
     <Shell>
       <section className="px-5 sm:px-10 py-10 sm:py-12 space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-[1.5px] border-[#171717] pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-[1.5px] border-[#17352B] pb-6">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#C7432B]">
               <Bookmark className="w-3.5 h-3.5 fill-current" /> BOOKMARK PENGUNJUNG
             </span>
-            <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-[#171717] mt-1">
+            <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-[#17352B] mt-1">
               STAND TERSIMPAN.
             </h1>
-            <p className="text-sm text-[#171717]/80 mt-1">
+            <p className="text-sm text-[#17352B]/80 mt-1">
               Simpan pedagang UMKM favoritmu agar mudah dicek status bukanya
               dan dinavigasikan saat berkunjung ke Sunmor UGM.
             </p>
           </div>
           <Link
             href="/discover"
-            className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#171717] hover:text-[#F5EBDD] transition-colors self-start"
+            className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#17352B] hover:text-[#FBF3DF] transition-colors self-start"
           >
             <Compass className="w-4 h-4" /> Jelajahi UMKM
           </Link>
         </div>
 
         {!user ? (
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-8 sm:p-12 text-center space-y-4 max-w-xl mx-auto">
-            <div className="w-12 h-12 rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] flex items-center justify-center mx-auto">
+          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow p-8 sm:p-12 text-center space-y-4 max-w-xl mx-auto">
+            <div className="w-12 h-12 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] flex items-center justify-center mx-auto">
               <Bookmark className="w-5 h-5" />
             </div>
             <h2 className="text-xl font-black uppercase">
               Login untuk Melihat Stand Tersimpan
             </h2>
-            <p className="text-xs text-[#171717]/75 leading-relaxed">
+            <p className="text-xs text-[#17352B]/75 leading-relaxed">
               Masuk dengan akun pengunjung atau daftar gratis untuk menyimpan
               daftar stand UMKM favorit Anda di MongoDB.
             </p>
             <div className="flex flex-wrap justify-center gap-3 pt-2">
               <Link
                 href="/login?next=/saved"
-                className="inline-flex items-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-7 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E72B2B]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-7 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B]"
               >
                 <LogIn className="w-4 h-4" /> Login Sekarang
               </Link>
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 rounded-full bg-[#F5EBDD] text-[#171717] border-[1.5px] border-[#171717] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E99A45]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#FBF3DF] text-[#17352B] border-[1.5px] border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#F2A81D]"
               >
                 Daftar Gratis
               </Link>
             </div>
           </div>
         ) : savedStands.length === 0 ? (
-          <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] p-10 text-center space-y-4">
+          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-10 text-center space-y-4">
             <p className="text-lg font-black uppercase">
               Belum Ada Stand yang Disimpan
             </p>
-            <p className="text-xs text-[#171717]/75 max-w-md mx-auto">
+            <p className="text-xs text-[#17352B]/75 max-w-md mx-auto">
               Tekan ikon bookmark pada kartu stand atau tombol{" "}
               <strong>SIMPAN</strong> di halaman detail stand untuk menambahkannya
               ke daftar favoritmu.
             </p>
             <Link
               href="/discover"
-              className="inline-flex items-center gap-2 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#E72B2B]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B]"
             >
               Cari UMKM Sekarang
             </Link>

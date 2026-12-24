@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
 import "./globals.css";
+import { LanguageProvider } from "@/lib/i18n";
+import { Navbar } from "@/components/Navbar";
+import { ChatbotWidget } from "@/components/ChatbotWidget";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -10,20 +13,22 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "TITIK LAPAK – Digital Marketplace & Interactive Map UMKM Sunmor UGM",
+  title: "TitikLapak — Peta Booth UMKM Sunmor UGM",
   description:
-    "Explore, discover, and navigate your favorite UMKM stands at Sunday Morning (Sunmor) UGM, Yogyakarta.",
+    "Temukan booth UMKM Sunmor UGM tanpa muter-muter: katalog menu dan harga, kode stand, pembagian zona, status buka sesuai jadwal, dan estimasi rute jalan kaki.",
 };
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="id" className={poppins.variable}>
-      <body className="font-sans bg-[#E72B2B] text-[#171717] antialiased selection:bg-[#171717] selection:text-[#F5EBDD]">
-        {children}
+      <body className="font-sans text-ink antialiased selection:bg-sun selection:text-ink">
+        <LanguageProvider>
+          <Navbar />
+          {children}
+          <ChatbotWidget />
+        </LanguageProvider>
       </body>
     </html>
   );

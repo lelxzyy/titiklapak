@@ -118,10 +118,10 @@ export function BookmarkButton({
         onClick={handleToggle}
         disabled={busy}
         aria-label={saved ? "Hapus dari Tersimpan" : "Simpan Stand"}
-        className={`inline-flex items-center justify-center gap-2 rounded-full border-[1.5px] border-[#171717] px-5 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em] transition-colors cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-2 rounded-full border-[1.5px] border-[#17352B] px-5 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em] transition-colors cursor-pointer ${
           saved
-            ? "bg-[#E72B2B] text-[#FFF9F0]"
-            : "bg-[#FFF9F0] text-[#171717] hover:bg-[#E99A45]"
+            ? "bg-[#C7432B] text-[#FFFDF7]"
+            : "bg-[#FFFDF7] text-[#17352B] hover:bg-[#F2A81D]"
         } ${className}`}
       >
         <Bookmark className={`w-4 h-4 ${saved ? "fill-current" : ""}`} />
@@ -137,10 +137,10 @@ export function BookmarkButton({
       disabled={busy}
       title={saved ? "Hapus Bookmark" : "Simpan Stand"}
       aria-label={saved ? "Hapus Bookmark" : "Simpan Stand"}
-      className={`h-8 w-8 rounded-full border-[1.5px] border-[#171717] flex items-center justify-center transition-colors cursor-pointer ${
+      className={`h-8 w-8 rounded-full border-[1.5px] border-[#17352B] flex items-center justify-center transition-colors cursor-pointer ${
         saved
-          ? "bg-[#E72B2B] text-[#FFF9F0]"
-          : "bg-[#FFF9F0] text-[#171717] hover:bg-[#E99A45]"
+          ? "bg-[#C7432B] text-[#FFFDF7]"
+          : "bg-[#FFFDF7] text-[#17352B] hover:bg-[#F2A81D]"
       } ${className}`}
     >
       <Bookmark className={`w-3.5 h-3.5 ${saved ? "fill-current" : ""}`} />

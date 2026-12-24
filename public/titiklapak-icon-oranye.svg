@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Ikon TitikLapak</title>
+  <desc id="desc">Lapak UMKM di dalam penanda lokasi, tanpa pin kecil tambahan.</desc>
+  <defs>
+    <linearGradient id="pinFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc08a"/>
+      <stop offset="0.58" stop-color="#ff9a5c"/>
+      <stop offset="1" stop-color="#ff6b35"/>
+    </linearGradient>
+    <clipPath id="pinClip">
+      <path d="M512 64C690 64 824 198 824 376C824 590 650 760 512 960C374 760 200 590 200 376C200 198 334 64 512 64Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Bentuk pin besar dipertahankan sebagai identitas lokasi. Pin kecil di atasnya dihilangkan. -->
+  <path d="M512 64C690 64 824 198 824 376C824 590 650 760 512 960C374 760 200 590 200 376C200 198 334 64 512 64Z"
+        fill="url(#pinFill)" stroke="#17233b" stroke-width="26" stroke-linejoin="round"/>
+
+  <g clip-path="url(#pinClip)">
+    <rect x="190" y="742" width="644" height="230" fill="#ff6b35"/>
+  </g>
+
+  <!-- Badan lapak -->
+  <rect x="350" y="505" width="324" height="175" fill="#fffdf7" stroke="#17233b" stroke-width="24"/>
+  <path d="M343 490v212M681 490v212" stroke="#17233b" stroke-width="26" stroke-linecap="round"/>
+
+  <!-- Kanopi lapak -->
+  <g stroke="#17233b" stroke-width="22" stroke-linejoin="round">
+    <path d="M330 235h61l-40 170h-81Z" fill="#ff6b35"/>
+    <path d="M391 235h60l-20 170h-80Z" fill="#fffdf7"/>
+    <path d="M451 235h61l0 170h-81Z" fill="#ff6b35"/>
+    <path d="M512 235h61l20 170h-81Z" fill="#fffdf7"/>
+    <path d="M573 235h60l41 170h-81Z" fill="#ff6b35"/>
+    <path d="M633 235h61l60 170h-80Z" fill="#fffdf7"/>
+  </g>
+  <g stroke="#17233b" stroke-width="16">
+    <path d="M270 405a40.5 52 0 0 0 81 0Z" fill="#ff6b35"/>
+    <path d="M351 405a40.5 52 0 0 0 80 0Z" fill="#fffdf7"/>
+    <path d="M431 405a40.5 52 0 0 0 81 0Z" fill="#ff6b35"/>
+    <path d="M512 405a40.5 52 0 0 0 81 0Z" fill="#fffdf7"/>
+    <path d="M593 405a40.5 52 0 0 0 81 0Z" fill="#ff6b35"/>
+    <path d="M674 405a40 52 0 0 0 80 0Z" fill="#fffdf7"/>
+  </g>
+
+  <!-- Meja lapak -->
+  <path d="M320 675h384l-40 72H360Z" fill="#ff8a50" stroke="#17233b" stroke-width="24" stroke-linejoin="round"/>
+  <path d="M360 747h304" stroke="#17233b" stroke-width="24" stroke-linecap="round"/>
+</svg>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search, Navigation, Loader2 } from "lucide-react";
 import { StandCard, type StandCardData } from "./StandCard";
 import { distanceMeters, type LatLng } from "@/lib/sunmor-graph";
+import { useLanguage } from "@/lib/i18n";
 
 export function QuickSearchBar({
   categories,
@@ -12,52 +13,57 @@ export function QuickSearchBar({
   categories: Array<{ id: string; name: string; slug: string }>;
 }) {
   const router = useRouter();
+  const { t, lang, categoryName } = useLanguage();
   const [query, setQuery] = useState("");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = query.trim();
-    router.push(
-      trimmed ? `/discover?q=${encodeURIComponent(trimmed)}` : "/discover"
-    );
+    router.push(trimmed ? `/discover?q=${encodeURIComponent(trimmed)}` : "/discover");
   }
 
   return (
     <div className="space-y-4">
-      <form
-        onSubmit={handleSubmit}
-        className="flex flex-col sm:flex-row items-stretch gap-3 max-w-3xl mx-auto"
-      >
+      <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch gap-3 max-w-3xl">
         <div className="relative flex-1">
-          <Search className="w-5 h-5 text-[#171717]/60 absolute left-4 top-1/2 -translate-y-1/2" />
+          <Search className="w-5 h-5 text-ink-2 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
-            type="text"
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="What are you craving today? (e.g. Es Teh, Bakso, SM-B012, Thrift)"
-            className="w-full h-13 pl-12 pr-4 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] text-sm font-medium text-[#171717] placeholder:text-[#171717]/50 focus:outline-none focus:ring-2 focus:ring-[#E72B2B]"
+            placeholder={t("searchPlaceholderHome")}
+            aria-label={t("searchAria")}
+            className="w-full h-13 pl-12 pr-4 rounded-full border-2 border-line bg-white text-[15px] font-medium placeholder:text-ink-2/60 focus:outline-none focus:border-sun"
           />
         </div>
         <button
           type="submit"
-          className="h-13 px-7 rounded-full bg-[#171717] text-[#F5EBDD] border-[1.5px] border-[#171717] text-xs font-extrabold uppercase tracking-[0.1em] hover:bg-[#E72B2B] hover:text-[#FFF9F0] transition-colors cursor-pointer shrink-0"
+          className="h-13 px-7 rounded-full bg-sun text-ink border-2 border-ink font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform cursor-pointer shrink-0"
         >
-          SEARCH SUNMOR
+          {t("searchInSunmor")}
         </button>
       </form>
 
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[#171717]/65 mr-1">
-          Popular:
-        </span>
-        {categories.map((cat) => (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-bold text-white/80 mr-1">{t("popular")}</span>
+        {(lang === "en" ? ["food", "drinks", "clothes", "coffee"] : ["makanan", "minuman", "pakaian", "kopi"]).map((w) => (
+          <button
+            key={w}
+            type="button"
+            onClick={() => router.push(`/discover?q=${encodeURIComponent(w)}`)}
+            className="rounded-full border-2 border-[#ffe9b8]/50 text-[#ffe9b8] px-3.5 py-1 text-sm font-bold hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            {w}
+          </button>
+        ))}
+        {categories.slice(0, 3).map((cat) => (
           <button
             key={cat.id}
             type="button"
             onClick={() => router.push(`/discover?category=${cat.slug}`)}
-            className="rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider hover:bg-[#E99A45] transition-colors cursor-pointer"
+            className="rounded-full border-2 border-[#ffe9b8]/50 text-[#ffe9b8] px-3.5 py-1 text-sm font-bold hover:bg-white/10 transition-colors cursor-pointer"
           >
-            {cat.name}
+            {categoryName(cat.slug, cat.name)}
           </button>
         ))}
       </div>
@@ -71,6 +77,7 @@ export interface OpenStandItem extends StandCardData {
 }
 
 export function OpenNowGrid({ stands }: { stands: OpenStandItem[] }) {
+  const { t } = useLanguage();
   const [userLoc, setUserLoc] = useState<LatLng | null>(null);
   const [locLoading, setLocLoading] = useState(false);
   const [locLabel, setLocLabel] = useState<string | null>(null);
@@ -78,22 +85,20 @@ export function OpenNowGrid({ stands }: { stands: OpenStandItem[] }) {
   function detectGps() {
     setLocLoading(true);
     if (!navigator.geolocation) {
-      // Fallback to Sunmor South Gate if browser lacks geolocation
       setUserLoc([-7.7729, 110.3827]);
-      setLocLabel("Simulasi Gerbang Selatan Sunmor");
+      setLocLabel(t("simSouthGate"));
       setLocLoading(false);
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setUserLoc([pos.coords.latitude, pos.coords.longitude]);
-        setLocLabel("GPS Aktif");
+        setLocLabel(t("gpsActive"));
         setLocLoading(false);
       },
       () => {
-        // Fallback to Sunmor central gate if denied
         setUserLoc([-7.7713, 110.3834]);
-        setLocLabel("Simulasi Zona A/B Sunmor");
+        setLocLabel(t("simDenied"));
         setLocLoading(false);
       },
       { enableHighAccuracy: true, timeout: 4000 }
@@ -103,37 +108,40 @@ export function OpenNowGrid({ stands }: { stands: OpenStandItem[] }) {
   const enriched = useMemo(() => {
     const mapped = stands.map((s) => ({
       ...s,
-      distanceMeters: userLoc
-        ? distanceMeters(userLoc, [s.lat, s.lng])
-        : null,
+      distanceMeters: userLoc ? distanceMeters(userLoc, [s.lat, s.lng]) : null,
     }));
     if (userLoc) {
-      mapped.sort(
-        (a, b) => (a.distanceMeters ?? 99999) - (b.distanceMeters ?? 99999)
-      );
+      mapped.sort((a, b) => (a.distanceMeters ?? 99999) - (b.distanceMeters ?? 99999));
     }
     return mapped.slice(0, 6);
   }, [stands, userLoc]);
 
+  if (stands.length === 0) {
+    return (
+      <div className="bg-paper-2 border-2 border-dashed border-line rounded-3xl p-8 text-center">
+        <p className="font-display font-black text-xl">{t("noOpenBooth")}</p>
+        <p className="text-ink-2 mt-1">
+{t("noOpenBoothDesc")}
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <p className="text-sm text-[#171717]/80 max-w-lg">
-          Pedagang yang terkonfirmasi <strong>OPEN</strong> saat ini dan siap
-          melayani di kawasan Sunmor UGM.
+        <p className="text-ink-2 max-w-lg">
+          {t("statusFromSchedule")}
+          {locLabel ? ` ${t("distanceFrom", { label: locLabel })}` : ""}
         </p>
         <button
           type="button"
           onClick={detectGps}
           disabled={locLoading}
-          className="inline-flex items-center justify-center gap-2 rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] px-4 py-2 text-xs font-bold uppercase tracking-wider hover:bg-[#72966B] hover:text-[#FFF9F0] transition-colors cursor-pointer self-start sm:self-auto"
+          className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-paper-2 px-4 py-2 text-sm font-extrabold shadow-[0_2px_0_#17352b] hover:-translate-y-px transition-transform cursor-pointer self-start sm:self-auto"
         >
-          {locLoading ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <Navigation className="w-3.5 h-3.5" />
-          )}
-          {locLabel ? `Jarak Aktif (${locLabel})` : "Cek Jarak via GPS"}
+          {locLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Navigation className="w-4 h-4" />}
+          {locLabel ? t("sortNearest") : t("checkDistance")}
         </button>
       </div>
 

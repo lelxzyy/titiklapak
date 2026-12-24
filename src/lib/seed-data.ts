@@ -152,10 +152,10 @@ export async function seedDatabase(
   const zonaA = await prisma.zone.create({
     data: {
       code: "ZONA-A",
-      name: "Zona A – Culinary South (Lembah UGM)",
+      name: "Zona A – Kuliner Selatan (Lembah UGM)",
       description:
         "Gerbang selatan Jl. Lembah UGM. Pusat kuliner berat, bakso bakar, dimsum, dan jajanan pagi.",
-      color: "#E99A45",
+      color: "#C7432B",
       centerLat: -7.7724,
       centerLng: 110.3828,
       locationId: locSunmor.id,
@@ -171,10 +171,10 @@ export async function seedDatabase(
   const zonaB = await prisma.zone.create({
     data: {
       code: "ZONA-B",
-      name: "Zona B – Central Drinks & Street Food",
+      name: "Zona B – Minuman & Jajanan Tengah",
       description:
         "Persimpangan tengah dekat Wisdom Park & Jl. Olahraga. Ramai stand minuman segar, es teh jumbo, dan kopi.",
-      color: "#E72B2B",
+      color: "#17624A",
       centerLat: -7.7705,
       centerLng: 110.3836,
       locationId: locSunmor.id,
@@ -190,10 +190,10 @@ export async function seedDatabase(
   const zonaC = await prisma.zone.create({
     data: {
       code: "ZONA-C",
-      name: "Zona C – Fashion & Thrift Avenue",
+      name: "Zona C – Fashion & Thrift",
       description:
         "Koridor tengah utara Jl. Olahraga. Surga thrifting mahasiswa, kemeja vintage, topi, dan aksesoris.",
-      color: "#171717",
+      color: "#7A4FA3",
       centerLat: -7.7692,
       centerLng: 110.3839,
       locationId: locSunmor.id,
@@ -209,10 +209,10 @@ export async function seedDatabase(
   const zonaD = await prisma.zone.create({
     data: {
       code: "ZONA-D",
-      name: "Zona D – Snacks & Handmade North",
+      name: "Zona D – Camilan & Kerajinan Utara",
       description:
         "Area utara Jl. Notonagoro. Jajanan manis, pisang krispi, totebag lukis, dan kerajinan tangan lokal.",
-      color: "#72966B",
+      color: "#D97C06",
       centerLat: -7.7681,
       centerLng: 110.3847,
       locationId: locSunmor.id,
@@ -230,7 +230,7 @@ export async function seedDatabase(
       code: "ALKID-S",
       name: "Alkid Selatan – Kuliner & Angkringan",
       description: "Deretan angkringan, wedang ronde, dan bakso bakar di sisi selatan Alun-Alun Kidul.",
-      color: "#E99A45",
+      color: "#F2A81D",
       centerLat: -7.8129,
       centerLng: 110.3632,
       locationId: locAlkid.id,
@@ -248,7 +248,7 @@ export async function seedDatabase(
       code: "KRG-A",
       name: "Koridor Kranggan – Jajanan Pagi",
       description: "Pelataran depan Pasar Kranggan dekat Tugu Jogja.",
-      color: "#E72B2B",
+      color: "#C7432B",
       centerLat: -7.7829,
       centerLng: 110.3649,
       locationId: locKranggan.id,
@@ -265,18 +265,18 @@ export async function seedDatabase(
   const catFood = await prisma.category.create({
     data: {
       slug: "food",
-      name: "Food",
+      name: "Makanan",
       image: "/images/bakso-bakar.jpg",
-      accentColor: "#E99A45",
+      accentColor: "#F2A81D",
     },
   });
 
   const catDrinks = await prisma.category.create({
     data: {
       slug: "drinks",
-      name: "Drinks",
+      name: "Minuman",
       image: "/images/es-teh-jumbo.jpg",
-      accentColor: "#E72B2B",
+      accentColor: "#C7432B",
     },
   });
 
@@ -285,34 +285,34 @@ export async function seedDatabase(
       slug: "fashion",
       name: "Fashion",
       image: "/images/thrift-fashion.jpg",
-      accentColor: "#171717",
+      accentColor: "#17352B",
     },
   });
 
   const catAccessories = await prisma.category.create({
     data: {
       slug: "accessories",
-      name: "Accessories",
+      name: "Aksesoris",
       image: "/images/handmade-craft.jpg",
-      accentColor: "#E99A45",
+      accentColor: "#F2A81D",
     },
   });
 
   const catSnacks = await prisma.category.create({
     data: {
       slug: "snacks",
-      name: "Snacks",
+      name: "Camilan",
       image: "/images/snacks-jajanan.jpg",
-      accentColor: "#E72B2B",
+      accentColor: "#C7432B",
     },
   });
 
   const catHandmade = await prisma.category.create({
     data: {
       slug: "handmade",
-      name: "Handmade",
+      name: "Kerajinan",
       image: "/images/handmade-craft.jpg",
-      accentColor: "#72966B",
+      accentColor: "#17624A",
     },
   });
 
@@ -1109,7 +1109,7 @@ export async function ensureLocationsBackfilled(prisma: PrismaClient) {
       name: "Alkid Selatan – Kuliner & Angkringan",
       description:
         "Deretan angkringan, wedang ronde, dan bakso bakar di sisi selatan Alun-Alun Kidul.",
-      color: "#E99A45",
+      color: "#F2A81D",
       centerLat: -7.8129,
       centerLng: 110.3632,
       locationId: locAlkid.id,
@@ -1127,7 +1127,7 @@ export async function ensureLocationsBackfilled(prisma: PrismaClient) {
       code: "KRG-A",
       name: "Koridor Kranggan – Jajanan Pagi",
       description: "Pelataran depan Pasar Kranggan dekat Tugu Jogja.",
-      color: "#E72B2B",
+      color: "#C7432B",
       centerLat: -7.7829,
       centerLng: 110.3649,
       locationId: locKranggan.id,

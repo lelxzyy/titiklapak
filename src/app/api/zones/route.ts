@@ -14,7 +14,7 @@ export async function POST(req: Request) {
         code: String(body.code ?? "").trim().toUpperCase(),
         name: String(body.name ?? "").trim(),
         description: String(body.description ?? "").trim(),
-        color: String(body.color ?? "#E72B2B").trim(),
+        color: String(body.color ?? "#C7432B").trim(),
         polygonJson:
           typeof body.polygonJson === "string"
             ? body.polygonJson

@@ -1,6 +1,7 @@
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
+import { T } from "@/lib/i18n";
 import { DiscoverClient } from "@/components/DiscoverClient";
 
 export const dynamic = "force-dynamic";
@@ -46,31 +47,29 @@ export default async function DiscoverPage({
 
   return (
     <Shell>
-      <section className="px-5 sm:px-10 py-10 sm:py-12">
-        <div className="mb-8">
-          <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E72B2B]">
-            TITIK LAPAK DIRECTORY
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-[#171717] mt-1">
-            DISCOVER UMKM SUNMOR.
-          </h1>
-          <p className="text-sm text-[#171717]/80 mt-2 max-w-2xl">
-            Jelajahi seluruh pedagang UMKM di kawasan Sunday Morning UGM lengkap
-            dengan kode stand, zona lokasi, status operasional real-time, dan
-            katalog produk.
-          </p>
+      <section className="py-10 sm:py-12">
+        <span className="inline-flex items-center gap-2 text-xs font-extrabold tracking-[0.14em] uppercase text-brick">
+          <span className="w-6 h-[3px] rounded-full bg-sun inline-block" />
+          <T k="catalogEyebrow" />
+        </span>
+        <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tight mt-3">
+          <T k="catalogTitle" />
+        </h1>
+        <p className="text-ink-2 mt-3 max-w-2xl leading-relaxed">
+<T k="catalogDesc" />
+        </p>
+        <div className="mt-8">
+          <DiscoverClient
+            stands={enriched}
+            categories={categories}
+            zones={zones}
+            locations={locations}
+            initialQuery={q ?? ""}
+            initialCategory={category?.toLowerCase() ?? "all"}
+            initialStatus={status?.toUpperCase() ?? "ALL"}
+            initialLocation={location?.toLowerCase() ?? "ALL"}
+          />
         </div>
-
-        <DiscoverClient
-          stands={enriched}
-          categories={categories}
-          zones={zones}
-          locations={locations}
-          initialQuery={q ?? ""}
-          initialCategory={category?.toLowerCase() ?? "all"}
-          initialStatus={status?.toUpperCase() ?? "ALL"}
-          initialLocation={location?.toLowerCase() ?? "ALL"}
-        />
       </section>
     </Shell>
   );

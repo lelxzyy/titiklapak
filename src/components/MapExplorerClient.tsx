@@ -27,12 +27,13 @@ import {
 import { StandStatusBadge } from "./StatusBadge";
 import { BookmarkButton } from "./BookmarkButton";
 import { formatIDR } from "@/lib/stand-status";
+import { useLanguage } from "@/lib/i18n";
 
 const SunmorMap = dynamic(() => import("./SunmorMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full flex items-center justify-center bg-[#F5EBDD] text-xs font-extrabold uppercase tracking-widest">
-      Loading Sunmor Digital Map...
+    <div className="w-full h-full flex items-center justify-center bg-[#FBF3DF] text-xs font-extrabold uppercase tracking-widest">
+      Memuat peta Sunmor... / Loading map...
     </div>
   ),
 });
@@ -60,6 +61,7 @@ export function MapExplorerClient({
   initialStandCode?: string | null;
   initialLocationSlug?: string | null;
 }) {
+  const { t, categoryName } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
@@ -349,6 +351,8 @@ export function MapExplorerClient({
       setUserPosition(origin);
     }
     setIsNavigating(true);
+    setShowFiltersMobile(false);
+    setSheetMinimized(false);
     fetchRoute(origin, selectedStand);
   };
 
@@ -375,65 +379,56 @@ export function MapExplorerClient({
   const handleSelectStand = useCallback((stand: MapStand) => {
     setSelectedStand(stand);
     setSheetMinimized(false);
+    setShowFiltersMobile(false);
     setCenterOverride([stand.lat, stand.lng]);
     setIsNavigating(false);
     setRouteCoords([]);
   }, []);
 
   const formatDuration = (sec: number | null) => {
-    if (!sec) return "1 mnt";
+    if (!sec) return t("oneMinute");
     const mins = Math.max(1, Math.round(sec / 60));
-    return `${mins} menit jalan kaki`;
+    return t("minutesWalk", { n: mins });
   };
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-7.5rem)] lg:h-auto lg:min-h-[calc(100vh-7.5rem)] lg:grid lg:grid-cols-12 bg-[#F5EBDD] overflow-hidden lg:overflow-visible">
+    <div className="relative -mx-4 sm:-mx-6 lg:mx-0 flex flex-col h-[calc(100dvh-4rem)] lg:h-auto lg:min-h-[calc(100vh-7.5rem)] lg:grid lg:grid-cols-12 bg-[#FBF3DF] overflow-hidden lg:overflow-visible">
       {/* LEFT SIDEBAR (Desktop) / TOP CONTROLS (Mobile) */}
-      <aside className="shrink-0 lg:col-span-4 xl:col-span-4 border-b-[1.5px] lg:border-b-0 lg:border-r-[1.5px] border-[#171717] bg-[#F5EBDD] flex flex-col max-h-[46vh] overflow-y-auto lg:max-h-[calc(100vh-7.5rem)]">
+      <aside className="absolute inset-x-0 top-0 z-30 pointer-events-none lg:pointer-events-auto lg:static lg:col-span-4 xl:col-span-4 lg:border-r-[1.5px] border-[#17352B] bg-transparent lg:bg-[#FBF3DF] flex flex-col max-h-[80dvh] overflow-y-auto lg:max-h-[calc(100vh-7.5rem)]">
         {/* Top Search & GPS Toolbar */}
-        <div className="p-3 lg:p-4 space-y-2 lg:space-y-3 border-b-[1.5px] border-[#171717] bg-[#FFF9F0]">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <span className="hidden sm:block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#E72B2B]">
-                SUNMOR UGM DIGITAL MAP
-              </span>
-              <h1 className="text-sm sm:text-lg font-black uppercase tracking-tight text-[#171717] leading-none">
-                EXPLORE &amp; NAVIGATE
-              </h1>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowFiltersMobile((v) => !v)}
-              className="lg:hidden inline-flex items-center gap-1 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] px-3 py-1 text-[11px] font-bold uppercase cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              {showFiltersMobile ? "Tutup Filter" : "Filter"}
-            </button>
+        <div className="pointer-events-auto m-2.5 lg:m-0 p-2.5 lg:p-4 space-y-2 lg:space-y-3 rounded-2xl lg:rounded-none border-[1.5px] lg:border-0 lg:border-b-[1.5px] border-[#17352B] bg-[#FFFDF7] shadow-[0_12px_32px_rgba(23,53,43,0.22)] lg:shadow-none">
+          <div className="hidden lg:block">
+            <span className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#C7432B]">
+              {t("mapEyebrow")}
+            </span>
+            <h1 className="text-lg font-black uppercase tracking-tight text-[#17352B] leading-none">
+              {t("mapTitle")}
+            </h1>
           </div>
 
           {/* Location Switcher */}
           {locations.length > 0 && (
-            <div className="flex flex-nowrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <div className={`${showFiltersMobile ? "flex" : "hidden"} lg:flex flex-wrap gap-1.5 pb-0.5`}>
               <button
                 type="button"
                 onClick={() => handleSelectLocation("all")}
-                className={`shrink-0 rounded-full border-[1.5px] border-[#171717] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider cursor-pointer ${
+                className={`shrink-0 max-w-full rounded-full border-[1.5px] border-[#17352B] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-left leading-tight cursor-pointer ${
                   selectedLocation === "all"
-                    ? "bg-[#171717] text-[#F5EBDD]"
-                    : "bg-[#F5EBDD] text-[#171717]"
+                    ? "bg-[#17352B] text-[#FBF3DF]"
+                    : "bg-[#FBF3DF] text-[#17352B]"
                 }`}
               >
-                Semua Lokasi
+                {t("allLocations")}
               </button>
               {locations.map((loc) => (
                 <button
                   key={loc.id}
                   type="button"
                   onClick={() => handleSelectLocation(loc.slug)}
-                  className={`shrink-0 rounded-full border-[1.5px] border-[#171717] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider cursor-pointer ${
+                  className={`shrink-0 max-w-full rounded-full border-[1.5px] border-[#17352B] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-left leading-tight cursor-pointer ${
                     selectedLocation === loc.slug
-                      ? "bg-[#E72B2B] text-[#FFF9F0]"
-                      : "bg-[#F5EBDD] text-[#171717]"
+                      ? "bg-[#C7432B] text-[#FFFDF7]"
+                      : "bg-[#FBF3DF] text-[#17352B]"
                   }`}
                 >
                   {loc.name}
@@ -443,61 +438,112 @@ export function MapExplorerClient({
           )}
 
           {/* Search Stand Input */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-[#171717]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari stand, produk, atau kode (SM-B012)..."
-              className="w-full pl-9 pr-3 py-1.5 lg:py-2 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#E72B2B]"
-            />
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-[#17352B]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t("mapSearchPlaceholder")}
+                className="w-full pl-9 pr-3 py-2 lg:py-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#C7432B]"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowFiltersMobile((v) => !v)}
+              aria-label={showFiltersMobile ? "Tutup kontrol peta" : "Buka kontrol peta"}
+              className={`lg:hidden shrink-0 inline-flex items-center gap-1 rounded-full border-[1.5px] border-[#17352B] px-3 py-2 text-[11px] font-bold uppercase cursor-pointer ${
+                showFiltersMobile
+                  ? "bg-[#17352B] text-[#FBF3DF]"
+                  : "bg-[#FBF3DF] text-[#17352B]"
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {t("filter")}
+            </button>
           </div>
 
+          {/* Hasil pencarian cepat (HP): ketuk untuk memilih booth */}
+          {searchQuery.trim() && (
+            <div className="lg:hidden divide-y divide-[#17352B]/10 rounded-xl border-[1.5px] border-[#17352B] bg-[#FFFDF7] overflow-hidden">
+              {filteredStands.length === 0 ? (
+                <p className="px-3 py-2.5 text-xs font-semibold text-[#17352B]/70">
+                  {t("noBoothMatch")}
+                </p>
+              ) : (
+                filteredStands.slice(0, 5).map((stand) => (
+                  <button
+                    key={stand.code}
+                    type="button"
+                    onClick={() => {
+                      handleSelectStand(stand);
+                      setSearchQuery("");
+                    }}
+                    className="w-full text-left px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer active:bg-[#F2A81D]/25"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-[10px] font-black uppercase text-[#C7432B]">
+                        {stand.code} · {stand.zone.code}
+                      </span>
+                      <span className="block text-xs font-extrabold uppercase truncate">
+                        {stand.name}
+                      </span>
+                    </span>
+                    <StandStatusBadge
+                      status={stand.computedStatus.status}
+                      compact
+                    />
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+
           {/* GPS Controls */}
-          <div className="flex flex-nowrap lg:flex-wrap gap-1.5 lg:gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
+          <div className={`${showFiltersMobile ? "flex" : "hidden"} lg:flex flex-nowrap lg:flex-wrap gap-1.5 lg:gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0`}>
             <button
               type="button"
               onClick={activateLiveGps}
-              className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#171717] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
                 gpsMode === "live"
-                  ? "bg-[#72966B] text-[#FFF9F0]"
-                  : "bg-[#171717] text-[#F5EBDD] hover:bg-[#E72B2B]"
+                  ? "bg-[#17624A] text-[#FFFDF7]"
+                  : "bg-[#17352B] text-[#FBF3DF] hover:bg-[#C7432B]"
               }`}
             >
               <LocateFixed className="w-3.5 h-3.5" />
-              Gunakan GPS
+              {t("useGps")}
             </button>
 
             <button
               type="button"
               onClick={activateSimulatedGps}
-              className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#171717] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                 gpsMode === "simulated"
-                  ? "bg-[#E99A45] text-[#171717]"
-                  : "bg-[#F5EBDD] text-[#171717] hover:bg-[#E99A45]"
+                  ? "bg-[#F2A81D] text-[#17352B]"
+                  : "bg-[#FBF3DF] text-[#17352B] hover:bg-[#F2A81D]"
               }`}
             >
               <Navigation className="w-3.5 h-3.5" />
-              Simulasi Sunmor
+              {t("simulateSunmor")}
             </button>
 
             <button
               type="button"
               onClick={() => setPickUserMode((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#171717] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                 pickUserMode
-                  ? "bg-[#E72B2B] text-[#FFF9F0]"
-                  : "bg-[#FFF9F0] text-[#171717] hover:bg-[#F5EBDD]"
+                  ? "bg-[#C7432B] text-[#FFFDF7]"
+                  : "bg-[#FFFDF7] text-[#17352B] hover:bg-[#FBF3DF]"
               }`}
             >
               <MousePointerClick className="w-3.5 h-3.5" />
-              {pickUserMode ? "Klik Peta..." : "Pilih Posisi Manual"}
+              {pickUserMode ? t("clickMap") : t("pickManual")}
             </button>
           </div>
 
           {gpsError && (
-            <p className="text-[11px] font-semibold text-[#C85C50]">
+            <p className="text-[11px] font-semibold text-[#C7432B]">
               {gpsError}
             </p>
           )}
@@ -507,69 +553,69 @@ export function MapExplorerClient({
         <div
           className={`${
             showFiltersMobile ? "block" : "hidden lg:block"
-          } p-4 space-y-3 border-b-[1.5px] border-[#171717] bg-[#F5EBDD]`}
+          } pointer-events-auto mx-2.5 lg:mx-0 p-4 space-y-3 rounded-2xl lg:rounded-none border-[1.5px] lg:border-0 lg:border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] shadow-[0_12px_32px_rgba(23,53,43,0.22)] lg:shadow-none`}
         >
           <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#171717]/70 mb-1.5">
-              Kategori ({filteredStands.length} Stand)
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#17352B]/70 mb-1.5">
+              {t("categoryCount", { n: filteredStands.length })}
             </p>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedCategory("all")}
-                className={`rounded-full border-[1.5px] border-[#171717] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                className={`rounded-full border-[1.5px] border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
                   selectedCategory === "all"
-                    ? "bg-[#171717] text-[#F5EBDD]"
-                    : "bg-[#FFF9F0]"
+                    ? "bg-[#17352B] text-[#FBF3DF]"
+                    : "bg-[#FFFDF7]"
                 }`}
               >
-                All
+                {t("all")}
               </button>
               {categories.map((c) => (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => setSelectedCategory(c.slug)}
-                  className={`rounded-full border-[1.5px] border-[#171717] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                  className={`rounded-full border-[1.5px] border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
                     selectedCategory === c.slug
-                      ? "bg-[#E72B2B] text-[#FFF9F0]"
-                      : "bg-[#FFF9F0]"
+                      ? "bg-[#C7432B] text-[#FFFDF7]"
+                      : "bg-[#FFFDF7]"
                   }`}
                 >
-                  {c.name}
-                </button>
+{categoryName(c.slug, c.name)}
+              </button>
               ))}
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#171717]/70 mb-1">
-                Status Stand
+              <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#17352B]/70 mb-1">
+                {t("boothStatus")}
               </label>
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="w-full rounded-lg border-[1.5px] border-[#171717] bg-[#FFF9F0] px-2.5 py-1.5 text-xs font-bold"
+                className="w-full rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-bold"
               >
-                <option value="ALL">Semua Status</option>
-                <option value="OPEN">Open Now</option>
-                <option value="NOT_OPEN_YET">Not Open Yet</option>
-                <option value="TEMPORARILY_UNAVAILABLE">Temp. Unavailable</option>
-                <option value="RELOCATED">Relocated</option>
-                <option value="CLOSED">Closed</option>
+                <option value="ALL">{t("allStatuses")}</option>
+                <option value="OPEN">{t("statusOpen")}</option>
+                <option value="NOT_OPEN_YET">{t("statusNotYet")}</option>
+                <option value="TEMPORARILY_UNAVAILABLE">{t("statusHoliday")}</option>
+                <option value="RELOCATED">{t("statusRelocated")}</option>
+                <option value="CLOSED">{t("statusClosed")}</option>
               </select>
             </div>
             <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#171717]/70 mb-1">
-                Zona Sunmor
+              <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#17352B]/70 mb-1">
+                {t("sunmorZone")}
               </label>
               <select
                 value={selectedZone}
                 onChange={(e) => setSelectedZone(e.target.value)}
-                className="w-full rounded-lg border-[1.5px] border-[#171717] bg-[#FFF9F0] px-2.5 py-1.5 text-xs font-bold"
+                className="w-full rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-bold"
               >
-                <option value="ALL">Semua Zona</option>
+                <option value="ALL">{t("allZones")}</option>
                 {visibleZones.map((z) => (
                   <option key={z.id} value={z.code}>
                     {z.code}
@@ -582,35 +628,37 @@ export function MapExplorerClient({
 
         {/* YOU ARE HERE Card */}
         {userLocationMeta && (
-          <div className="mx-3 my-2 lg:m-4 lg:mb-0 p-2.5 lg:p-3.5 bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow-sm space-y-1">
+          <div className="hidden lg:block lg:m-4 lg:mb-0 lg:p-3.5 bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow-sm space-y-1">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E72B2B] text-[#FFF9F0] border border-[#171717] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
-                <MapPin className="w-3 h-3" /> YOU ARE HERE!
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C7432B] text-[#FFFDF7] border border-[#17352B] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
+                <MapPin className="w-3 h-3" /> {t("youAreHere")}
               </span>
-              <span className="text-[10px] font-bold uppercase text-[#171717]/60">
+              <span className="text-[10px] font-bold uppercase text-[#17352B]/60">
                 {gpsMode === "live"
-                  ? "Live GPS"
+                  ? t("liveGps")
                   : gpsMode === "simulated"
-                  ? "Simulasi"
-                  : "Manual"}
+                  ? t("simulation")
+                  : t("manual")}
               </span>
             </div>
-            <p className="text-xs font-bold text-[#171717]">
-              Lokasi kamu: {userLocationMeta.zoneName}
+            <p className="text-xs font-bold text-[#17352B]">
+              {t("yourLocation", { zone: userLocationMeta.zoneName })}
             </p>
             {userLocationMeta.nearestStand && (
-              <div className="pt-1 border-t border-[#171717]/15 flex items-center justify-between gap-2 text-xs">
+              <div className="pt-1 border-t border-[#17352B]/15 flex items-center justify-between gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() =>
                     handleSelectStand(userLocationMeta.nearestStand!)
                   }
-                  className="text-left font-extrabold hover:text-[#E72B2B] cursor-pointer"
+                  className="text-left font-extrabold hover:text-[#C7432B] cursor-pointer"
                 >
-                  Stand terdekat: {userLocationMeta.nearestStand.code} –{" "}
-                  {userLocationMeta.nearestStand.name}
+                  {t("nearestBooth", {
+                    code: userLocationMeta.nearestStand.code,
+                    name: userLocationMeta.nearestStand.name,
+                  })}
                 </button>
-                <span className="shrink-0 font-black text-[#E72B2B]">
+                <span className="shrink-0 font-black text-[#C7432B]">
                   {userLocationMeta.nearestDistanceMeters} m
                 </span>
               </div>
@@ -621,10 +669,10 @@ export function MapExplorerClient({
         {/* Selected Stand Desktop Panel OR Stand List */}
         <div className="hidden lg:block p-4 space-y-3 flex-1">
           {selectedStand ? (
-            <div className="bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-4 space-y-3">
+            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-[#E72B2B]">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#C7432B]">
                     {selectedStand.code} · {selectedStand.zone.code}
                   </span>
                   <h2 className="text-lg font-black uppercase tracking-tight leading-tight">
@@ -639,14 +687,14 @@ export function MapExplorerClient({
                       setSelectedStand(null);
                       stopNavigation();
                     }}
-                    className="p-1 rounded-full border-[1.5px] border-[#171717] hover:bg-[#171717] hover:text-[#FFF9F0] cursor-pointer"
+                    className="p-1 rounded-full border-[1.5px] border-[#17352B] hover:bg-[#17352B] hover:text-[#FFFDF7] cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="aspect-[16/9] w-full overflow-hidden border-[1.5px] border-[#171717]">
+              <div className="aspect-[16/9] w-full overflow-hidden border-[1.5px] border-[#17352B]">
                 <img
                   src={selectedStand.image}
                   alt={selectedStand.name}
@@ -656,14 +704,14 @@ export function MapExplorerClient({
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <StandStatusBadge status={selectedStand.computedStatus.status} />
-                <span className="text-[11px] font-semibold text-[#171717]/70 flex items-center gap-1">
+                <span className="text-[11px] font-semibold text-[#17352B]/70 flex items-center gap-1">
                   <Clock className="w-3 h-3" />
-                  Update {selectedStand.computedStatus.updatedAgo}
+                  {t("updated", { ago: selectedStand.computedStatus.updatedAgo })}
                 </span>
               </div>
 
               {selectedStand.statusNote && (
-                <p className="text-xs bg-[#F5EBDD] border border-[#171717]/30 p-2.5 font-medium">
+                <p className="text-xs bg-[#FBF3DF] border border-[#17352B]/30 p-2.5 font-medium">
                   &ldquo;{selectedStand.statusNote}&rdquo;
                 </p>
               )}
@@ -671,41 +719,41 @@ export function MapExplorerClient({
               {/* Navigation Metrics */}
               {isNavigating && (
                 <div
-                  className={`p-3 border-[1.5px] border-[#171717] space-y-2 ${
-                    arrivedAtStand ? "bg-[#72966B] text-[#FFF9F0]" : "bg-[#F5EBDD]"
+                  className={`p-3 border-[1.5px] border-[#17352B] space-y-2 ${
+                    arrivedAtStand ? "bg-[#17624A] text-[#FFFDF7]" : "bg-[#FBF3DF]"
                   }`}
                 >
                   {arrivedAtStand ? (
                     <div className="flex items-center gap-2 text-xs font-black uppercase">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      KAMU SUDAH DEKAT / SAMPAI DI STAND TUJUAN!
+                      {t("arrivedDesktop")}
                     </div>
                   ) : (
                     <>
                       <div className="flex items-center justify-between text-xs font-extrabold uppercase">
                         <span className="flex items-center gap-1.5">
-                          <Footprints className="w-4 h-4 text-[#E72B2B]" />
-                          Rute Pejalan Kaki
+                          <Footprints className="w-4 h-4 text-[#C7432B]" />
+                          {t("walkingRoute")}
                         </span>
                         <span>
                           {routeLoading
-                            ? "Menghitung..."
-                            : `${routeDistance ?? selectedStandDistance ?? 0} meter`}
+                            ? t("calculating")
+                            : t("meters", { n: routeDistance ?? selectedStandDistance ?? 0 })}
                         </span>
                       </div>
                       <p className="text-xs font-semibold">
-                        Estimasi: {formatDuration(routeDuration)}
+                        {t("estimate", { duration: formatDuration(routeDuration) })}
                         {routeSource === "sunmor-walkway-graph"
-                          ? " · Jalur Walkway Sunmor"
+                          ? t("walkway")
                           : ""}
                       </p>
                       {gpsMode === "simulated" && (
                         <button
                           type="button"
                           onClick={stepCloserAlongRoute}
-                          className="w-full rounded-full border-[1.5px] border-[#171717] bg-[#FFF9F0] text-[#171717] py-1.5 text-[10px] font-extrabold uppercase tracking-wider hover:bg-[#E99A45] cursor-pointer"
+                          className="w-full rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[#17352B] py-1.5 text-[10px] font-extrabold uppercase tracking-wider hover:bg-[#F2A81D] cursor-pointer"
                         >
-                          Simulasi Jalan Mendekat →
+                          {t("simWalkCloser")}
                         </button>
                       )}
                     </>
@@ -718,42 +766,42 @@ export function MapExplorerClient({
                   <button
                     type="button"
                     onClick={stopNavigation}
-                    className="rounded-full border-[1.5px] border-[#171717] bg-[#C85C50] text-[#FFF9F0] py-2.5 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer"
+                    className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] py-2.5 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer"
                   >
-                    Hentikan Rute
+                    {t("stopRoute")}
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={startNavigation}
-                    className="rounded-full border-[1.5px] border-[#171717] bg-[#E72B2B] text-[#FFF9F0] py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#171717] transition-colors cursor-pointer"
+                    className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#17352B] transition-colors cursor-pointer"
                   >
-                    Mulai Navigasi
+                    {t("startNavigation")}
                   </button>
                 )}
                 <Link
                   href={`/stands/${selectedStand.code}`}
-                  className="inline-flex items-center justify-center gap-1 rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#E99A45] hover:text-[#171717] transition-colors"
+                  className="inline-flex items-center justify-center gap-1 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#F2A81D] hover:text-[#17352B] transition-colors"
                 >
-                  Menu &amp; Stok <ArrowRight className="w-3.5 h-3.5" />
+                  {t("menuStock")} <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
             </div>
           ) : (
             <div className="space-y-2">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#171717]/70">
-                Daftar Stand ({filteredStands.length})
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#17352B]/70">
+                {t("boothList", { n: filteredStands.length })}
               </p>
               {filteredStands.map((stand) => (
                 <button
                   key={stand.code}
                   type="button"
                   onClick={() => handleSelectStand(stand)}
-                  className="w-full text-left bg-[#FFF9F0] border-[1.5px] border-[#171717] p-3 flex items-center justify-between gap-3 hover:bg-[#E99A45]/25 transition-colors cursor-pointer"
+                  className="w-full text-left bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-3 hover:bg-[#F2A81D]/25 transition-colors cursor-pointer"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-[10px] font-black uppercase text-[#E72B2B]">
+                      <span className="text-[10px] font-black uppercase text-[#C7432B]">
                         {stand.code}
                       </span>
                       <StandStatusBadge
@@ -764,7 +812,7 @@ export function MapExplorerClient({
                     <p className="text-xs font-extrabold uppercase truncate">
                       {stand.name}
                     </p>
-                    <p className="text-[10px] font-medium text-[#171717]/65 truncate">
+                    <p className="text-[10px] font-medium text-[#17352B]/65 truncate">
                       {stand.category.name} · {stand.zone.code}
                     </p>
                   </div>
@@ -793,28 +841,62 @@ export function MapExplorerClient({
         />
 
         {/* Floating Map Legend (Top Right) */}
-        <div className="hidden sm:flex absolute top-3 right-3 z-10 bg-[#FFF9F0] border-[1.5px] border-[#171717] px-3 py-2 gap-3 text-[10px] font-bold uppercase editorial-shadow-sm">
+        <div className="hidden lg:flex absolute top-3 right-3 z-10 bg-[#FFFDF7] border-[1.5px] border-[#17352B] px-3 py-2 gap-3 text-[10px] font-bold uppercase editorial-shadow-sm">
           <span className="flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#72966B] border border-[#171717]" />
-            Open
+            <span className="w-2.5 h-2.5 rounded-full bg-[#17624A] border border-[#17352B]" />
+            {t("legendOpen")}
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#E99A45] border border-[#171717]" />
-            Soon / Moved
+            <span className="w-2.5 h-2.5 rounded-full bg-[#F2A81D] border border-[#17352B]" />
+            {t("legendSoonMoved")}
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#C85C50] border border-[#171717]" />
-            Closed
+            <span className="w-2.5 h-2.5 rounded-full bg-[#C7432B] border border-[#17352B]" />
+            {t("legendClosed")}
           </span>
         </div>
 
+        {/* Chip posisi ringkas (HP) saat belum memilih booth */}
+        {userLocationMeta && !selectedStand && (
+          <button
+            type="button"
+            onClick={() =>
+              userLocationMeta.nearestStand &&
+              handleSelectStand(userLocationMeta.nearestStand)
+            }
+            className="lg:hidden absolute top-[4.75rem] left-2.5 right-16 z-20 text-left rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7]/95 px-3.5 py-2 shadow-[0_8px_24px_rgba(23,53,43,0.2)] cursor-pointer"
+          >
+            <span className="block text-[11px] font-extrabold truncate">
+              <MapPin className="inline w-3.5 h-3.5 -mt-0.5 text-[#C7432B]" />{" "}
+              {userLocationMeta.zoneName}
+              {userLocationMeta.nearestStand
+                ? ` · ${t("nearestShort", { code: userLocationMeta.nearestStand.code, n: userLocationMeta.nearestDistanceMeters })}`
+                : ""}
+            </span>
+          </button>
+        )}
+
+        {/* Tombol GPS melayang (HP): selalu terjangkau jempol */}
+        <button
+          type="button"
+          onClick={activateLiveGps}
+          aria-label={t("useMyGps")}
+          className={`lg:hidden absolute top-[4.75rem] right-2.5 z-20 w-11 h-11 grid place-items-center rounded-full border-[1.5px] border-[#17352B] shadow-[0_8px_24px_rgba(23,53,43,0.25)] cursor-pointer ${
+            gpsMode === "live"
+              ? "bg-[#17624A] text-[#FFFDF7]"
+              : "bg-[#FFFDF7] text-[#17352B]"
+          }`}
+        >
+          <LocateFixed className="w-5 h-5" />
+        </button>
+
         {/* MOBILE BOTTOM SHEET FOR SELECTED STAND */}
         {selectedStand && (
-          <div className="lg:hidden fixed bottom-[62px] left-2.5 right-2.5 z-40 bg-[#FFF9F0] border-[1.5px] border-[#171717] editorial-shadow p-3.5 space-y-2.5">
+          <div className="lg:hidden fixed bottom-[4.75rem] left-2.5 right-2.5 z-40 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] shadow-[0_16px_40px_rgba(23,53,43,0.3)] p-3 space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-black text-[#E72B2B]">
+                  <span className="text-[10px] font-black text-[#C7432B]">
                     {selectedStand.code}
                   </span>
                   <StandStatusBadge
@@ -822,7 +904,7 @@ export function MapExplorerClient({
                     compact
                   />
                   {selectedStandDistance !== null && (
-                    <span className="text-[10px] font-extrabold text-[#171717]/75">
+                    <span className="text-[10px] font-extrabold text-[#17352B]/75">
                       · {selectedStandDistance} m
                     </span>
                   )}
@@ -830,8 +912,8 @@ export function MapExplorerClient({
                 <h3 className="text-sm font-black uppercase truncate mt-0.5">
                   {selectedStand.name}
                 </h3>
-                {!sheetMinimized && (
-                  <p className="text-[11px] font-medium text-[#171717]/70 truncate">
+                {!sheetMinimized && !isNavigating && (
+                  <p className="text-[11px] font-medium text-[#17352B]/70 truncate">
                     {selectedStand.zone.name}
                   </p>
                 )}
@@ -841,8 +923,8 @@ export function MapExplorerClient({
                 <button
                   type="button"
                   onClick={() => setSheetMinimized((v) => !v)}
-                  aria-label={sheetMinimized ? "Expand panel" : "Minimize panel"}
-                  className="p-1.5 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD]"
+                  aria-label={sheetMinimized ? "Perbesar panel" : "Perkecil panel"}
+                  className="p-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF]"
                 >
                   {sheetMinimized ? (
                     <ChevronUp className="w-3.5 h-3.5" />
@@ -856,8 +938,8 @@ export function MapExplorerClient({
                     setSelectedStand(null);
                     stopNavigation();
                   }}
-                  aria-label="Close stand panel"
-                  className="p-1.5 rounded-full border-[1.5px] border-[#171717] bg-[#F5EBDD]"
+                  aria-label="Tutup panel booth"
+                  className="p-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -868,15 +950,15 @@ export function MapExplorerClient({
               <>
                 {isNavigating && (
                   <div
-                    className={`px-3 py-2 border-[1.5px] border-[#171717] text-xs font-bold flex items-center justify-between gap-2 ${
+                    className={`px-3 py-2 border-[1.5px] border-[#17352B] text-xs font-bold flex items-center justify-between gap-2 ${
                       arrivedAtStand
-                        ? "bg-[#72966B] text-[#FFF9F0]"
-                        : "bg-[#F5EBDD]"
+                        ? "bg-[#17624A] text-[#FFFDF7]"
+                        : "bg-[#FBF3DF]"
                     }`}
                   >
                     <span>
                       {arrivedAtStand
-                        ? "KAMU SUDAH SAMPAI DI STAND!"
+                        ? t("arrived")
                         : `${
                             routeDistance ?? selectedStandDistance ?? 0
                           }m · ${formatDuration(routeDuration)}`}
@@ -885,9 +967,9 @@ export function MapExplorerClient({
                       <button
                         type="button"
                         onClick={stepCloserAlongRoute}
-                        className="rounded-full bg-[#171717] text-[#F5EBDD] px-2.5 py-0.5 text-[10px] font-extrabold uppercase"
+                        className="rounded-full bg-[#17352B] text-[#FBF3DF] px-2.5 py-0.5 text-[10px] font-extrabold uppercase"
                       >
-                        Step →
+                        {t("moveStep")}
                       </button>
                     )}
                   </div>
@@ -897,23 +979,22 @@ export function MapExplorerClient({
                   <button
                     type="button"
                     onClick={isNavigating ? stopNavigation : startNavigation}
-                    className={`rounded-full border-[1.5px] border-[#171717] py-2.5 text-[11px] font-extrabold uppercase tracking-wider ${
+                    className={`rounded-full border-[1.5px] border-[#17352B] py-2.5 text-[11px] font-extrabold uppercase tracking-wider ${
                       isNavigating
-                        ? "bg-[#C85C50] text-[#FFF9F0]"
-                        : "bg-[#E72B2B] text-[#FFF9F0]"
+                        ? "bg-[#C7432B] text-[#FFFDF7]"
+                        : "bg-[#C7432B] text-[#FFFDF7]"
                     }`}
                   >
-                    {isNavigating ? "Stop Route" : "Navigate Here"}
+                    {isNavigating ? t("stop") : t("navigateHere")}
                   </button>
                   <Link
                     href={`/stands/${selectedStand.code}`}
-                    className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#171717] bg-[#171717] text-[#F5EBDD] py-2.5 text-[11px] font-extrabold uppercase tracking-wider"
+                    className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] py-2.5 text-[11px] font-extrabold uppercase tracking-wider"
                   >
-                    Detail (
+                    {t("menuStock")}
                     {selectedStand.minPrice
-                      ? formatIDR(selectedStand.minPrice)
-                      : "Menu"}
-                    )
+                      ? ` · ${formatIDR(selectedStand.minPrice)}`
+                      : ""}
                   </Link>
                 </div>
               </>

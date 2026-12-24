@@ -37,48 +37,95 @@ const VALID_STATUSES: StandOperationalStatus[] = [
   "RELOCATED",
 ];
 
+/* Nama hari (EN/ID) -> indeks getDay() */
+const DAY_INDEX: Record<string, number> = {
+  sunday: 0, minggu: 0,
+  monday: 1, senin: 1,
+  tuesday: 2, selasa: 2,
+  wednesday: 3, rabu: 3,
+  thursday: 4, kamis: 4,
+  friday: 5, jumat: 5,
+  saturday: 6, sabtu: 6,
+};
+const DAY_ID = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
 function parseMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map((n) => parseInt(n, 10));
   if (Number.isNaN(h) || Number.isNaN(m)) return 0;
   return h * 60 + m;
 }
 
+/** Waktu sekarang di Asia/Jakarta, apa pun timezone server/browser. */
+function jakartaNow(): { day: number; minutes: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const weekdayMap: Record<string, number> = {
+    Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6,
+  };
+  return {
+    day: weekdayMap[get("weekday")] ?? new Date().getDay(),
+    minutes: parseInt(get("hour"), 10) * 60 + parseInt(get("minute"), 10),
+  };
+}
+
+function openDayIndexes(openDays: string): number[] | "daily" {
+  const raw = openDays.trim().toLowerCase();
+  if (raw === "every day" || raw === "setiap hari" || raw === "daily") return "daily";
+  const days = raw
+    .split(/[,/&]| dan /)
+    .map((d) => DAY_INDEX[d.trim()])
+    .filter((d): d is number => d !== undefined);
+  return days.length ? days : "daily";
+}
+
 export function formatRelativeTime(dateInput: Date | string): string {
   const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
-  const diffMs = Date.now() - date.getTime();
-  const diffMins = Math.max(0, Math.floor(diffMs / 60000));
-  if (diffMins < 1) return "Just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffMins = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+  if (diffMins < 1) return "baru saja";
+  if (diffMins < 60) return `${diffMins} menit lalu`;
   const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-  const diffDays = Math.floor(diffHours / 24);
-  return `${diffDays}d ago`;
+  if (diffHours < 24) return `${diffHours} jam lalu`;
+  return `${Math.floor(diffHours / 24)} hari lalu`;
 }
 
 export function computeStandStatus(stand: StandStatusInput): ComputedStandStatus {
-  const manual = VALID_STATUSES.includes(
-    stand.manualStatus as StandOperationalStatus
-  )
+  const manual = VALID_STATUSES.includes(stand.manualStatus as StandOperationalStatus)
     ? (stand.manualStatus as StandOperationalStatus)
     : "CLOSED";
 
-  // Manual non-OPEN overrides ALWAYS take precedence over schedule:
-  // never treat a stand as open based solely on schedule if the merchant marked it closed/etc.
-  const effective: StandOperationalStatus = manual;
-
-  // When manualStatus is OPEN, we respect the merchant's live active status on Sunmor
-  // while still surfacing the operational schedule clearly.
-  // (If schedule has openTime/closeTime, we include it in scheduleSummary.)
   const openMin = parseMinutes(stand.openTime);
   const closeMin = parseMinutes(stand.closeTime);
-  const now = new Date();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const scheduleMatchesTime =
-    openMin <= closeMin ? nowMin >= openMin && nowMin <= closeMin : true;
+  const days = openDayIndexes(stand.openDays);
+  const now = jakartaNow();
+  const isOpenDay = days === "daily" || days.includes(now.day);
+  const withinHours =
+    openMin <= closeMin
+      ? now.minutes >= openMin && now.minutes <= closeMin
+      : now.minutes >= openMin || now.minutes <= closeMin;
 
-  const scheduleSummary = `${stand.openDays} · ${stand.openTime}–${stand.closeTime} WIB${
-    effective === "OPEN" && !scheduleMatchesTime ? " (Live Override)" : ""
-  }`;
+  /*
+    Status jujur mengikuti jadwal:
+    - Status manual non-OPEN (libur/pindah/tutup/belum buka) selalu menang.
+    - Manual OPEN hanya tampil "Buka sekarang" bila hari & jam sesuai jadwal.
+      Di luar jadwal tampil Tutup/Belum buka beserta jadwal berikutnya,
+      supaya pengunjung tidak datang ke booth yang sebenarnya tidak buka.
+  */
+  let effective: StandOperationalStatus = manual;
+  if (manual === "OPEN") {
+    if (!isOpenDay) effective = "CLOSED";
+    else if (now.minutes < openMin) effective = "NOT_OPEN_YET";
+    else if (!withinHours) effective = "CLOSED";
+  }
+
+  const dayLabel =
+    days === "daily" ? "Setiap hari" : days.map((d) => DAY_ID[d]).join(", ");
+  const scheduleSummary = `${dayLabel} · ${stand.openTime}–${stand.closeTime} WIB`;
 
   const updatedDate =
     typeof stand.statusUpdatedAt === "string"
@@ -87,48 +134,42 @@ export function computeStandStatus(stand: StandStatusInput): ComputedStandStatus
 
   const metaMap: Record<
     StandOperationalStatus,
-    {
-      label: string;
-      shortLabel: string;
-      colorHex: string;
-      bgClass: string;
-      textClass: string;
-    }
+    { label: string; shortLabel: string; colorHex: string; bgClass: string; textClass: string }
   > = {
     OPEN: {
-      label: "OPEN NOW",
-      shortLabel: "OPEN",
-      colorHex: "#72966B",
-      bgClass: "bg-[#72966B]",
-      textClass: "text-[#FFF9F0]",
+      label: "Buka sekarang",
+      shortLabel: "Buka",
+      colorHex: "#17624a",
+      bgClass: "bg-[#dff2e4]",
+      textClass: "text-[#11603f]",
     },
     CLOSED: {
-      label: "CLOSED",
-      shortLabel: "CLOSED",
-      colorHex: "#C85C50",
-      bgClass: "bg-[#C85C50]",
-      textClass: "text-[#FFF9F0]",
+      label: isOpenDay ? "Tutup" : `Tutup · Buka ${dayLabel} ${stand.openTime}`,
+      shortLabel: "Tutup",
+      colorHex: "#d97c06",
+      bgClass: "bg-[#f3e3d3]",
+      textClass: "text-[#8a4b12]",
     },
     NOT_OPEN_YET: {
-      label: "NOT OPEN YET",
-      shortLabel: "SOON",
-      colorHex: "#E99A45",
-      bgClass: "bg-[#E99A45]",
-      textClass: "text-[#171717]",
+      label: `Belum buka · ${stand.openTime} WIB`,
+      shortLabel: "Belum buka",
+      colorHex: "#f2a81d",
+      bgClass: "bg-[#fff0c2]",
+      textClass: "text-[#7a5600]",
     },
     TEMPORARILY_UNAVAILABLE: {
-      label: "TEMP. UNAVAILABLE",
-      shortLabel: "PAUSED",
-      colorHex: "#C85C50",
-      bgClass: "bg-[#C85C50]",
-      textClass: "text-[#FFF9F0]",
+      label: "Sedang libur",
+      shortLabel: "Libur",
+      colorHex: "#c7432b",
+      bgClass: "bg-[#f6ddd6]",
+      textClass: "text-[#93331f]",
     },
     RELOCATED: {
-      label: "RELOCATED",
-      shortLabel: "MOVED",
-      colorHex: "#E99A45",
-      bgClass: "bg-[#E99A45]",
-      textClass: "text-[#171717]",
+      label: "Pindah lokasi",
+      shortLabel: "Pindah",
+      colorHex: "#7a4fa3",
+      bgClass: "bg-[#eadff5]",
+      textClass: "text-[#5b3482]",
     },
   };
 

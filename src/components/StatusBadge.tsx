@@ -1,4 +1,7 @@
+"use client";
+
 import React from "react";
+import { useLanguage, type DictKey } from "@/lib/i18n";
 import type {
   ProductStockStatus,
   StandOperationalStatus,
@@ -11,44 +14,45 @@ export function StandStatusBadge({
   status: StandOperationalStatus | string;
   compact?: boolean;
 }) {
+  const { t } = useLanguage();
   const styles: Record<
     string,
-    { bg: string; text: string; dot: string; label: string; short: string }
+    { bg: string; text: string; dot: string; labelKey: DictKey; shortKey: DictKey }
   > = {
     OPEN: {
-      bg: "bg-[#72966B]",
-      text: "text-[#FFF9F0]",
-      dot: "bg-[#FFF9F0]",
-      label: "OPEN NOW",
-      short: "OPEN",
+      bg: "bg-[#dff2e4]",
+      text: "text-[#11603f]",
+      dot: "bg-[#17624a]",
+      labelKey: "statusOpen",
+      shortKey: "statusOpenShort",
     },
     CLOSED: {
-      bg: "bg-[#C85C50]",
-      text: "text-[#FFF9F0]",
-      dot: "bg-[#FFF9F0]",
-      label: "CLOSED",
-      short: "CLOSED",
+      bg: "bg-[#f3e3d3]",
+      text: "text-[#8a4b12]",
+      dot: "bg-[#d97c06]",
+      labelKey: "statusClosed",
+      shortKey: "statusClosed",
     },
     NOT_OPEN_YET: {
-      bg: "bg-[#E99A45]",
-      text: "text-[#171717]",
-      dot: "bg-[#171717]",
-      label: "NOT OPEN YET",
-      short: "SOON",
+      bg: "bg-[#fff0c2]",
+      text: "text-[#7a5600]",
+      dot: "bg-[#f2a81d]",
+      labelKey: "statusNotYet",
+      shortKey: "statusNotYet",
     },
     TEMPORARILY_UNAVAILABLE: {
-      bg: "bg-[#C85C50]",
-      text: "text-[#FFF9F0]",
-      dot: "bg-[#FFF9F0]",
-      label: "TEMP. UNAVAILABLE",
-      short: "PAUSED",
+      bg: "bg-[#f6ddd6]",
+      text: "text-[#93331f]",
+      dot: "bg-[#c7432b]",
+      labelKey: "statusHoliday",
+      shortKey: "statusHolidayShort",
     },
     RELOCATED: {
-      bg: "bg-[#E99A45]",
-      text: "text-[#171717]",
-      dot: "bg-[#171717]",
-      label: "RELOCATED",
-      short: "MOVED",
+      bg: "bg-[#eadff5]",
+      text: "text-[#5b3482]",
+      dot: "bg-[#7a4fa3]",
+      labelKey: "statusRelocated",
+      shortKey: "statusRelocatedShort",
     },
   };
 
@@ -56,10 +60,10 @@ export function StandStatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#171717] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${s.bg} ${s.text}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${s.bg} ${s.text}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
-      {compact ? s.short : s.label}
+      {t(compact ? s.shortKey : s.labelKey)}
     </span>
   );
 }
@@ -71,34 +75,20 @@ export function StockStatusBadge({
   status: ProductStockStatus | string;
   qty?: number;
 }) {
-  const config: Record<
-    string,
-    { bg: string; text: string; label: string }
-  > = {
-    AVAILABLE: {
-      bg: "bg-[#72966B]",
-      text: "text-[#FFF9F0]",
-      label: "AVAILABLE",
-    },
-    LIMITED_STOCK: {
-      bg: "bg-[#E99A45]",
-      text: "text-[#171717]",
-      label: "LIMITED STOCK",
-    },
-    SOLD_OUT: {
-      bg: "bg-[#C85C50]",
-      text: "text-[#FFF9F0]",
-      label: "SOLD OUT",
-    },
+  const { t } = useLanguage();
+  const config: Record<string, { bg: string; text: string; labelKey: DictKey }> = {
+    AVAILABLE: { bg: "bg-[#dff2e4]", text: "text-[#11603f]", labelKey: "stockAvailable" },
+    LIMITED_STOCK: { bg: "bg-[#fff0c2]", text: "text-[#7a5600]", labelKey: "stockLimited" },
+    SOLD_OUT: { bg: "bg-[#f6ddd6]", text: "text-[#93331f]", labelKey: "stockSoldOut" },
   };
 
   const c = config[status] ?? config.AVAILABLE;
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#171717] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${c.bg} ${c.text}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${c.bg} ${c.text}`}
     >
-      {c.label}
+      {t(c.labelKey)}
       {typeof qty === "number" && status !== "SOLD_OUT" ? ` · ${qty}` : ""}
     </span>
   );
