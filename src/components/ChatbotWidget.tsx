@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useLanguage } from "@/lib/i18n";
 import {
@@ -13,6 +13,9 @@ import {
   Store,
   Sparkles,
   ChevronLeft,
+  ChevronRight,
+  GripHorizontal,
+  Moon,
 } from "lucide-react";
 
 interface ChatMessage {
@@ -20,9 +23,11 @@ interface ChatMessage {
   text: string;
 }
 
+const LAUNCHER_IDLE_MS = 4500;
+const PANEL_IDLE_MS = 20000;
+
 /**
- * Tampilan chatbot AI floating (UI dulu, model menyusul).
- * Jawaban saat ini masih contoh lokal berbasis kata kunci sederhana.
+ * Tampilan chatbot AI floating yang fleksibel (draggable) & auto-sleep/tuck.
  */
 export function ChatbotWidget() {
   const { lang } = useLanguage();
@@ -30,16 +35,66 @@ export function ChatbotWidget() {
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [tucked, setTucked] = useState(false);
-  const touchStartX = useRef<number | null>(null);
-  const swipedAt = useRef(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Launcher dock position: snapped side + vertical bottom offset
+  const [side, setSide] = useState<"left" | "right">("right");
+  const [bottomOffset, setBottomOffset] = useState<number>(96);
+  const [draggingLauncher, setDraggingLauncher] = useState(false);
+  const [launcherDragPos, setLauncherDragPos] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  const launcherDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origLeft: number;
+    origTop: number;
+    moved: boolean;
+  } | null>(null);
+
+  // Draggable open chat panel offset
+  const [panelPos, setPanelPos] = useState<{ x: number; y: number } | null>(
+    null
+  );
+  const panelDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const resetIdleTimer = useCallback(() => {
+    if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+
+    if (!open) {
+      idleTimerRef.current = setTimeout(() => {
+        setTucked(true);
+      }, LAUNCHER_IDLE_MS);
+    } else {
+      idleTimerRef.current = setTimeout(() => {
+        setOpen(false);
+        setTucked(true);
+      }, PANEL_IDLE_MS);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    resetIdleTimer();
+    return () => {
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+    };
+  }, [open, tucked, input, messages.length, resetIdleTimer]);
 
   const copy = {
     id: {
       name: "Titi AI",
       badge: "Asisten Sunmor",
-      subtitle: "Teman jelajah TitikLapak",
+      subtitle: "Geser untuk pindah posisi",
       greeting:
         "Halo! Aku Titi. Aku bisa bantu cari booth, menu, zona, dan jam buka di Sunmor UGM. Lagi pengen cari apa pagi ini?",
       placeholder: "Tanya booth atau menu…",
@@ -47,6 +102,7 @@ export function ChatbotWidget() {
         "Tampilan awal — model AI-nya menyusul. Jawaban saat ini masih contoh, tetap cek detail booth-nya ya.",
       openLabel: "Tanya Titi",
       closeLabel: "Tutup chat",
+      sleepLabel: "Istirahatkan Titi ke pinggir",
       sendLabel: "Kirim",
       attachLabel: "Lampirkan gambar (segera)",
       quick: [
@@ -70,7 +126,7 @@ export function ChatbotWidget() {
     en: {
       name: "Titi AI",
       badge: "Sunmor Assistant",
-      subtitle: "Your TitikLapak exploring buddy",
+      subtitle: "Drag header to move",
       greeting:
         "Hi! I'm Titi. I can help you find booths, menus, zones, and opening hours at Sunmor UGM. What are you looking for this morning?",
       placeholder: "Ask about booths or menus…",
@@ -78,6 +134,7 @@ export function ChatbotWidget() {
         "Early UI — the AI model comes next. Replies are samples for now, please double-check booth details.",
       openLabel: "Ask Titi",
       closeLabel: "Close chat",
+      sleepLabel: "Tuck Titi to the side",
       sendLabel: "Send",
       attachLabel: "Attach an image (coming soon)",
       quick: [
@@ -101,21 +158,27 @@ export function ChatbotWidget() {
   }[lang];
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: "smooth",
+    });
   }, [messages, typing, open]);
 
   function replyFor(text: string): string {
     const q = text.toLowerCase();
     if (/(kopi|coffee|ngopi)/.test(q)) return copy.replies.coffee;
     if (/(peta|zona|map|zone|rute|route)/.test(q)) return copy.replies.map;
-    if (/(jam|buka|tutup|hours|open|close|minggu|sunday)/.test(q)) return copy.replies.hours;
-    if (/(daftar|register|jualan|pedagang|merchant)/.test(q)) return copy.replies.register;
+    if (/(jam|buka|tutup|hours|open|close|minggu|sunday)/.test(q))
+      return copy.replies.hours;
+    if (/(daftar|register|jualan|pedagang|merchant)/.test(q))
+      return copy.replies.register;
     return copy.replies.fallback;
   }
 
   function send(raw: string) {
     const text = raw.trim();
     if (!text || typing) return;
+    resetIdleTimer();
     setMessages((m) => [...m, { role: "user", text }]);
     setInput("");
     setTyping(true);
@@ -125,54 +188,187 @@ export function ChatbotWidget() {
     }, 750);
   }
 
+  // Launcher pointer drag handlers
+  function onLauncherPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rect = e.currentTarget.getBoundingClientRect();
+    launcherDragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origLeft: rect.left,
+      origTop: rect.top,
+      moved: false,
+    };
+    setTucked(false);
+    resetIdleTimer();
+  }
+
+  function onLauncherPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const st = launcherDragRef.current;
+    if (!st) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    if (!st.moved && Math.hypot(dx, dy) > 6) {
+      st.moved = true;
+      setDraggingLauncher(true);
+    }
+    if (st.moved) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const nextX = Math.max(8, Math.min(vw - 88, st.origLeft + dx));
+      const nextY = Math.max(72, Math.min(vh - 96, st.origTop + dy));
+      setLauncherDragPos({ x: nextX, y: nextY });
+    }
+  }
+
+  function onLauncherPointerUp(e: React.PointerEvent<HTMLButtonElement>) {
+    const st = launcherDragRef.current;
+    launcherDragRef.current = null;
+    if (!st) return;
+
+    if (st.moved && launcherDragPos) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const centerX = launcherDragPos.x + 36;
+      const nextSide = centerX < vw / 2 ? "left" : "right";
+      const nextBottom = Math.max(
+        76,
+        Math.min(vh - 140, vh - (launcherDragPos.y + 60))
+      );
+      setSide(nextSide);
+      setBottomOffset(nextBottom);
+      setDraggingLauncher(false);
+      setLauncherDragPos(null);
+      resetIdleTimer();
+      return;
+    }
+
+    setDraggingLauncher(false);
+    setLauncherDragPos(null);
+
+    // Tap/click behavior
+    if (tucked) {
+      setTucked(false);
+      resetIdleTimer();
+    } else {
+      setOpen((v) => !v);
+    }
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+  }
+
+  // Open chat panel header drag handlers
+  function onPanelHeaderPointerDown(e: React.PointerEvent<HTMLElement>) {
+    if ((e.target as HTMLElement).closest("button")) return;
+    if (!panelRef.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rect = panelRef.current.getBoundingClientRect();
+    panelDragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: rect.left,
+      origY: rect.top,
+    };
+    resetIdleTimer();
+  }
+
+  function onPanelHeaderPointerMove(e: React.PointerEvent<HTMLElement>) {
+    const st = panelDragRef.current;
+    if (!st || !panelRef.current) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    const rect = panelRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const x = Math.max(8, Math.min(vw - rect.width - 8, st.origX + dx));
+    const y = Math.max(70, Math.min(vh - rect.height - 16, st.origY + dy));
+    setPanelPos({ x, y });
+  }
+
+  function onPanelHeaderPointerUp(e: React.PointerEvent<HTMLElement>) {
+    panelDragRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+    resetIdleTimer();
+  }
+
   return (
     <>
       {open && (
         <section
+          ref={panelRef}
           aria-label={copy.name}
-          className="fixed right-4 bottom-24 flex flex-col border-2 border-ink shadow-[0_18px_50px_rgba(23,53,43,0.35)] overflow-hidden"
+          onPointerDown={() => resetIdleTimer()}
+          className="fixed flex flex-col border-2 border-ink shadow-[0_18px_50px_rgba(23,53,43,0.35)] overflow-hidden"
           style={{
             position: "fixed",
-            right: 16,
             zIndex: 70,
-            width: "min(360px, calc(100vw - 32px))",
-            height: "min(500px, calc(100dvh - 176px))",
+            width: "min(360px, calc(100vw - 24px))",
+            height: "min(500px, calc(100dvh - 168px))",
             borderRadius: 28,
             backgroundColor: "#fffaf0",
+            ...(panelPos
+              ? { left: panelPos.x, top: panelPos.y }
+              : {
+                  bottom: 92,
+                  ...(side === "left" ? { left: 12 } : { right: 12 }),
+                }),
           }}
         >
-          {/* Header */}
-          <header className="flex items-center gap-3 px-4 py-3.5 bg-card border-b-2 border-dashed border-line">
+          {/* Draggable Header */}
+          <header
+            onPointerDown={onPanelHeaderPointerDown}
+            onPointerMove={onPanelHeaderPointerMove}
+            onPointerUp={onPanelHeaderPointerUp}
+            className="flex items-center gap-2.5 px-4 py-3 bg-card border-b-2 border-dashed border-line cursor-grab active:cursor-grabbing select-none touch-none"
+          >
             <span className="relative shrink-0">
-              <span className="grid place-items-center w-11 h-11 rounded-full border-2 border-ink bg-[#f7e3b3] overflow-hidden">
+              <span className="grid place-items-center w-10 h-10 rounded-full border-2 border-ink bg-[#f7e3b3] overflow-hidden">
                 <Image
                   src="/titiklapak-logo-teal.png"
                   alt=""
                   width={176}
                   height={176}
-                  style={{ width: 34, height: 34, objectFit: "contain" }}
+                  style={{ width: 32, height: 32, objectFit: "contain" }}
                 />
               </span>
               <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-leaf border-2 border-card" />
             </span>
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="flex items-center gap-2">
-                <span className="font-display font-semibold text-[17px]">{copy.name}</span>
+              <span className="flex items-center gap-1.5">
+                <span className="font-display font-semibold text-[16px]">
+                  {copy.name}
+                </span>
                 <span className="rounded-full bg-[#dff2e4] text-[#11603f] px-2 py-0.5 text-[10px] font-semibold">
                   {copy.badge}
                 </span>
               </span>
-              <span className="block text-xs font-medium text-ink-2 truncate">
-                {copy.subtitle} ✨
+              <span className="flex items-center gap-1 text-[11px] font-medium text-ink-2 truncate">
+                <GripHorizontal className="w-3 h-3 shrink-0" />
+                {copy.subtitle}
               </span>
             </span>
             <button
               type="button"
+              onClick={() => {
+                setOpen(false);
+                setTucked(true);
+              }}
+              title={copy.sleepLabel}
+              aria-label={copy.sleepLabel}
+              className="grid place-items-center w-8 h-8 rounded-full border-2 border-ink bg-paper-2 hover:bg-sun transition-colors cursor-pointer shrink-0"
+            >
+              <Moon className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
               onClick={() => setOpen(false)}
               aria-label={copy.closeLabel}
-              className="grid place-items-center w-9 h-9 rounded-full border-2 border-ink bg-paper-2 hover:bg-brick hover:text-white transition-colors cursor-pointer shrink-0"
+              className="grid place-items-center w-8 h-8 rounded-full border-2 border-ink bg-paper-2 hover:bg-brick hover:text-white transition-colors cursor-pointer shrink-0"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </header>
 
@@ -192,30 +388,35 @@ export function ChatbotWidget() {
           </div>
 
           {/* Messages */}
-          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3" style={{ minHeight: 0 }}>
-            {[{ role: "assistant" as const, text: copy.greeting }, ...messages].map((msg, i) =>
-              msg.role === "assistant" ? (
-                <div key={i} className="flex items-start gap-2.5 max-w-[92%]">
-                  <span className="grid place-items-center w-8 h-8 rounded-full border-[1.5px] border-ink bg-[#f7e3b3] overflow-hidden shrink-0 mt-0.5">
-                    <Image
-                      src="/titiklapak-logo-teal.png"
-                      alt=""
-                      width={176}
-                      height={176}
-                      style={{ width: 24, height: 24, objectFit: "contain" }}
-                    />
-                  </span>
-                  <p className="min-w-0 break-words rounded-2xl rounded-tl-md border-[1.5px] border-line bg-card px-3.5 py-2.5 text-sm leading-relaxed shadow-[0_2px_0_rgba(23,53,43,0.12)]">
-                    {msg.text}
-                  </p>
-                </div>
-              ) : (
-                <div key={i} className="flex justify-end">
-                  <p className="max-w-[85%] min-w-0 break-words rounded-2xl rounded-tr-md border-[1.5px] border-ink bg-leaf text-white px-3.5 py-2.5 text-sm leading-relaxed">
-                    {msg.text}
-                  </p>
-                </div>
-              )
+          <div
+            ref={scrollRef}
+            className="flex-1 overflow-y-auto px-4 py-4 space-y-3"
+            style={{ minHeight: 0 }}
+          >
+            {[{ role: "assistant" as const, text: copy.greeting }, ...messages].map(
+              (msg, i) =>
+                msg.role === "assistant" ? (
+                  <div key={i} className="flex items-start gap-2.5 max-w-[92%]">
+                    <span className="grid place-items-center w-8 h-8 rounded-full border-[1.5px] border-ink bg-[#f7e3b3] overflow-hidden shrink-0 mt-0.5">
+                      <Image
+                        src="/titiklapak-logo-teal.png"
+                        alt=""
+                        width={176}
+                        height={176}
+                        style={{ width: 24, height: 24, objectFit: "contain" }}
+                      />
+                    </span>
+                    <p className="min-w-0 break-words rounded-2xl rounded-tl-md border-[1.5px] border-line bg-card px-3.5 py-2.5 text-sm leading-relaxed shadow-[0_2px_0_rgba(23,53,43,0.12)]">
+                      {msg.text}
+                    </p>
+                  </div>
+                ) : (
+                  <div key={i} className="flex justify-end">
+                    <p className="max-w-[85%] min-w-0 break-words rounded-2xl rounded-tr-md border-[1.5px] border-ink bg-leaf text-white px-3.5 py-2.5 text-sm leading-relaxed">
+                      {msg.text}
+                    </p>
+                  </div>
+                )
             )}
             {typing && (
               <div className="flex items-center gap-2.5">
@@ -257,7 +458,10 @@ export function ChatbotWidget() {
               <input
                 type="text"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  resetIdleTimer();
+                }}
                 placeholder={copy.placeholder}
                 aria-label={copy.placeholder}
                 className="flex-1 min-w-0 h-11 px-4 rounded-full border-[1.5px] border-line bg-card text-sm font-medium focus:outline-none focus:border-leaf"
@@ -278,86 +482,76 @@ export function ChatbotWidget() {
         </section>
       )}
 
-      {/* HP: tab chatbot di pinggir kanan, di atas navbar bawah, bisa di-swipe */}
-      {!open && (
-        <button
-          type="button"
-          aria-label={copy.openLabel}
-          title={copy.openLabel}
-          onClick={() => {
-            if (Date.now() - swipedAt.current < 350) return;
-            if (tucked) setTucked(false);
-            else setOpen(true);
-          }}
-          onTouchStart={(e) => {
-            touchStartX.current = e.touches[0].clientX;
-          }}
-          onTouchEnd={(e) => {
-            if (touchStartX.current === null) return;
-            const dx = e.changedTouches[0].clientX - touchStartX.current;
-            touchStartX.current = null;
-            if (dx < -24) {
-              swipedAt.current = Date.now();
-              setTucked(false);
-              setOpen(true);
-            } else if (dx > 24) {
-              swipedAt.current = Date.now();
-              setTucked(true);
-            }
-          }}
-          className="md:hidden flex items-center gap-1.5 rounded-l-full border-2 border-r-0 border-ink bg-[#f7e3b3] pl-2 pr-3 py-2 shadow-[0_6px_20px_rgba(23,53,43,0.35)] cursor-pointer"
-          style={{
-            position: "fixed",
-            right: 0,
-            bottom: 128,
-            zIndex: 70,
-            transform: tucked ? "translateX(62%)" : "translateX(10%)",
-            transition: "transform 0.25s ease",
-            touchAction: "pan-y",
-          }}
-        >
+      {/* Draggable & Auto-Sleep Floating Launcher (Desktop & Mobile) */}
+      <button
+        type="button"
+        aria-label={open ? copy.closeLabel : copy.openLabel}
+        title={open ? copy.closeLabel : copy.openLabel}
+        onMouseEnter={() => {
+          if (tucked) setTucked(false);
+          resetIdleTimer();
+        }}
+        onPointerDown={onLauncherPointerDown}
+        onPointerMove={onLauncherPointerMove}
+        onPointerUp={onLauncherPointerUp}
+        className={`flex items-center gap-1.5 border-2 border-ink bg-[#f7e3b3] shadow-[0_6px_20px_rgba(23,53,43,0.32)] select-none touch-none ${
+          draggingLauncher ? "cursor-grabbing scale-105" : "cursor-grab"
+        } ${
+          draggingLauncher
+            ? "rounded-full p-2"
+            : side === "left"
+            ? "rounded-r-full border-l-0 pl-3 pr-2.5 py-2"
+            : "rounded-l-full border-r-0 pl-2 pr-3 py-2"
+        }`}
+        style={{
+          position: "fixed",
+          zIndex: 70,
+          ...(launcherDragPos
+            ? { left: launcherDragPos.x, top: launcherDragPos.y }
+            : {
+                bottom: bottomOffset,
+                ...(side === "left" ? { left: 0 } : { right: 0 }),
+                transform: tucked
+                  ? side === "left"
+                    ? "translateX(-58%)"
+                    : "translateX(58%)"
+                  : "translateX(0%)",
+                opacity: tucked ? 0.78 : 1,
+                transition: "transform 0.3s ease, opacity 0.3s ease",
+              }),
+        }}
+      >
+        {side === "right" && !draggingLauncher && (
           <ChevronLeft className="w-4 h-4 text-ink shrink-0" />
-          <span className="grid place-items-center w-10 h-10 rounded-full border-2 border-ink bg-card overflow-hidden shrink-0">
-            <Image
-              src="/titiklapak-logo-teal.png"
-              alt=""
-              width={176}
-              height={176}
-              style={{ width: 32, height: 32, objectFit: "contain" }}
-            />
-          </span>
-          <span className="text-xs font-semibold text-ink">Titi</span>
-        </button>
-      )}
-
-      {/* Desktop: floating button, tetap tampil saat panel terbuka, klik untuk menutup */}
-      {(
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-label={open ? copy.closeLabel : copy.openLabel}
-          aria-expanded={open}
-          title={open ? copy.closeLabel : copy.openLabel}
-          className="group fixed right-4 bottom-6 hidden md:flex items-center cursor-pointer"
-          style={{ position: "fixed", right: 16, bottom: 24, zIndex: 70 }}
-        >
-          <span className="mr-2 whitespace-nowrap rounded-full border-2 border-ink bg-ink text-white text-sm font-semibold px-4 py-2 opacity-0 pointer-events-none transition-opacity duration-200 group-hover:opacity-100">
-            {open ? copy.closeLabel : copy.openLabel}
-          </span>
-          <span className="relative grid place-items-center w-[60px] h-[60px] rounded-full border-2 border-ink bg-[#f7e3b3] shadow-[0_6px_0_rgba(23,53,43,0.85),0_14px_30px_rgba(23,53,43,0.3)] hover:-translate-y-0.5 transition-transform">
-            <Image
-              src="/titiklapak-logo-teal.png"
-              alt=""
-              width={176}
-              height={176}
-              style={{ width: 46, height: 46, objectFit: "contain" }}
-            />
-            <span className="absolute -top-1 -right-1 grid place-items-center w-5 h-5 rounded-full border-2 border-ink bg-brick text-white">
-              {open ? <X className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
+        )}
+        <span className="relative grid place-items-center w-10 h-10 rounded-full border-2 border-ink bg-card overflow-hidden shrink-0">
+          <Image
+            src="/titiklapak-logo-teal.png"
+            alt=""
+            width={176}
+            height={176}
+            style={{ width: 32, height: 32, objectFit: "contain" }}
+          />
+          {tucked && (
+            <span className="absolute -top-0.5 -right-0.5 rounded-full bg-ink text-white text-[8px] font-black px-1 leading-tight">
+              zZ
             </span>
+          )}
+        </span>
+        {!tucked && !draggingLauncher && (
+          <span className="text-xs font-bold text-ink flex items-center gap-1 pr-0.5">
+            Titi
+            {open ? (
+              <X className="w-3.5 h-3.5 text-brick" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5 text-brick" />
+            )}
           </span>
-        </button>
-      )}
+        )}
+        {side === "left" && !draggingLauncher && (
+          <ChevronRight className="w-4 h-4 text-ink shrink-0" />
+        )}
+      </button>
     </>
   );
 }
