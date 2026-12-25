@@ -8,7 +8,7 @@ import { clearBookmarkCache } from "./BookmarkButton";
 import { useLanguage, type DictKey, type Lang } from "@/lib/i18n";
 import {
   MapPin, Menu, X, Home, Compass, LogOut, Store, Bookmark, User, ShieldCheck,
-  LayoutGrid, Map as MapIcon, CircleHelp, ChevronRight, Globe, LogIn,
+  LayoutGrid, Map as MapIcon, CircleHelp, ChevronRight, Globe, LogIn, Award,
 } from "lucide-react";
 
 interface NavUser {
@@ -141,7 +141,7 @@ export function Navbar() {
     }`;
 
   const bottomClass = (active: boolean) =>
-    `relative flex flex-col items-center gap-0.5 px-3 py-1 pb-1.5 rounded-lg text-[11px] font-semibold ${
+    `relative flex flex-col items-center gap-0.5 px-2.5 py-1 pb-1.5 rounded-lg text-[10px] font-semibold ${
       active ? "text-sun" : "text-white"
     }`;
 
@@ -322,6 +322,31 @@ export function Navbar() {
               </div>
 
               <Link
+                href="/quest"
+                onClick={() => setMobileOpen(false)}
+                className={`flex items-center justify-between gap-3 rounded-2xl border-2 p-3 transition-transform active:scale-[0.98] ${
+                  pathname === "/quest"
+                    ? "border-ink bg-ink text-white shadow-[0_3px_0_rgba(23,53,43,0.85)]"
+                    : "border-ink bg-leaf text-white shadow-[0_3px_0_#17352b]"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-full border-2 border-ink bg-sun text-ink grid place-items-center shrink-0">
+                    <Award className="w-[18px] h-[18px]" />
+                  </span>
+                  <span>
+                    <span className="block font-semibold text-sm leading-tight">
+                      Pasar Quest &amp; Stamp
+                    </span>
+                    <span className="block text-[11px] font-medium text-white/85">
+                      Kumpulkan stempel zona &amp; kartu IG Story
+                    </span>
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 shrink-0" />
+              </Link>
+
+              <Link
                 href="/register"
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-5 py-3 font-semibold shadow-[0_3px_0_#17352b] active:translate-y-px"
@@ -374,6 +399,9 @@ export function Navbar() {
         </Link>
         <Link href="/map" className={bottomClass(pathname.startsWith("/map"))}>
           <MapPin className="w-4 h-4" />{t("navMapShort")}{pathname.startsWith("/map") && <SelectedDot colorClass="bg-sun" />}
+        </Link>
+        <Link href="/quest" className={bottomClass(pathname.startsWith("/quest"))}>
+          <Award className="w-4 h-4" />Quest{pathname.startsWith("/quest") && <SelectedDot colorClass="bg-sun" />}
         </Link>
         <Link href="/saved" className={bottomClass(pathname.startsWith("/saved"))}>
           <Bookmark className="w-4 h-4" />{t("navSaved")}{pathname.startsWith("/saved") && <SelectedDot colorClass="bg-sun" />}
