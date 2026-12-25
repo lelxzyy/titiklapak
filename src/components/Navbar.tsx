@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -48,29 +48,21 @@ function LanguageSwitch({ compact = false }: { compact?: boolean }) {
 }
 
 
-/** Dot berdenyut seperti detak jam untuk menu navbar yang dipilih. */
-function SelectedDot({ colorClass = "bg-brick" }: { colorClass?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="absolute left-1/2 -bottom-0.5 -translate-x-1/2 grid place-items-center w-2 h-2 pointer-events-none"
-    >
-      <span
-        className={`absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping ${colorClass}`}
-        style={{ animationDuration: "1s" }}
-      />
-      <span className={`relative inline-flex rounded-full h-1.5 w-1.5 ${colorClass}`} />
-    </span>
-  );
-}
-
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<NavUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const bottomNavRef = useRef<HTMLElement | null>(null);
+  const bottomItemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+  const [jumpKey, setJumpKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -140,9 +132,72 @@ export function Navbar() {
       pathname === href ? "text-brick underline underline-offset-4 decoration-2" : "text-ink"
     }`;
 
+  const bottomItems = [
+    {
+      href: "/",
+      label: t("navHome"),
+      active: pathname === "/",
+      icon: Home,
+    },
+    {
+      href: "/discover",
+      label: t("navSearch"),
+      active: pathname.startsWith("/discover") || pathname.startsWith("/stands"),
+      icon: Compass,
+    },
+    {
+      href: "/map",
+      label: t("navMapShort"),
+      active: pathname.startsWith("/map"),
+      icon: MapPin,
+    },
+    {
+      href: user ? dashboardHref : "/login",
+      label: !authReady || user ? t("navAccount") : t("login"),
+      active:
+        pathname.startsWith("/login") ||
+        pathname.startsWith("/merchant") ||
+        pathname.startsWith("/account") ||
+        pathname.startsWith("/admin"),
+      icon: User,
+    },
+  ];
+
+  const activeBottomIdx = bottomItems.findIndex((item) => item.active);
+  const [prevBottomIdx, setPrevBottomIdx] = useState(activeBottomIdx);
+  if (prevBottomIdx !== activeBottomIdx) {
+    setPrevBottomIdx(activeBottomIdx);
+    if (activeBottomIdx >= 0) {
+      setJumpKey((k) => k + 1);
+    }
+  }
+
+  useLayoutEffect(() => {
+    const updateIndicator = () => {
+      if (activeBottomIdx < 0) {
+        setIndicator((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+        return;
+      }
+      const el = bottomItemRefs.current[activeBottomIdx];
+      if (!el) return;
+      setIndicator({
+        left: el.offsetLeft,
+        width: el.offsetWidth,
+        ready: true,
+      });
+    };
+
+    updateIndicator();
+    const navEl = bottomNavRef.current;
+    if (!navEl || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(updateIndicator);
+    ro.observe(navEl);
+    return () => ro.disconnect();
+  }, [activeBottomIdx, lang, authReady, user]);
+
   const bottomClass = (active: boolean) =>
-    `relative flex flex-col items-center gap-0.5 px-3.5 py-1 pb-1.5 rounded-lg text-[11px] font-semibold ${
-      active ? "text-sun" : "text-white"
+    `relative z-10 flex flex-col items-center gap-0.5 px-3.5 py-1 pb-2 rounded-full text-[11px] font-semibold transition-colors duration-200 active:scale-90 ${
+      active ? "text-sun" : "text-white/85 hover:text-white"
     }`;
 
 
@@ -388,21 +443,64 @@ export function Navbar() {
 
       {/* Navigasi bawah khusus HP: hanya menu utama (Beranda, Cari, Peta, Akun); lainnya di shortcut garis 3 */}
       <nav
-        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 bg-ink text-white rounded-full px-3 py-1.5 flex items-center gap-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.28)]"
+        ref={bottomNavRef}
+        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 bg-ink text-white rounded-full px-2.5 py-1.5 flex items-center gap-1 shadow-[0_12px_30px_rgba(0,0,0,0.28)] border border-white/10"
         aria-label="Navigasi bawah"
       >
-        <Link href="/" className={bottomClass(pathname === "/")}>
-          <Home className="w-4 h-4" />{t("navHome")}{pathname === "/" && <SelectedDot colorClass="bg-sun" />}
-        </Link>
-        <Link href="/discover" className={bottomClass(pathname.startsWith("/discover") || pathname.startsWith("/stands"))}>
-          <Compass className="w-4 h-4" />{t("navSearch")}{(pathname.startsWith("/discover") || pathname.startsWith("/stands")) && <SelectedDot colorClass="bg-sun" />}
-        </Link>
-        <Link href="/map" className={bottomClass(pathname.startsWith("/map"))}>
-          <MapPin className="w-4 h-4" />{t("navMapShort")}{pathname.startsWith("/map") && <SelectedDot colorClass="bg-sun" />}
-        </Link>
-        <Link href={user ? dashboardHref : "/login"} className={bottomClass(pathname.startsWith("/login") || pathname.startsWith("/merchant") || pathname.startsWith("/account"))}>
-          <User className="w-4 h-4" />{!authReady || user ? t("navAccount") : t("login")}{(pathname.startsWith("/login") || pathname.startsWith("/merchant") || pathname.startsWith("/account")) && <SelectedDot colorClass="bg-sun" />}
-        </Link>
+        {/* Pill latar aktif yang meluncur halus antar menu */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1.5 bottom-1.5 rounded-full bg-white/12 border border-sun/45 shadow-[0_0_12px_rgba(247,201,72,0.18)] transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+          style={{
+            left: indicator.left,
+            width: indicator.width,
+            opacity: indicator.ready ? 1 : 0,
+          }}
+        />
+
+        {/* Titik aktif yang meluncur + melompat dengan efek burst saat berpindah tab */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-[5px] -translate-x-1/2 transition-[left,opacity] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+          style={{
+            left: indicator.left + indicator.width / 2,
+            opacity: indicator.ready ? 1 : 0,
+          }}
+        >
+          <span key={jumpKey} className="relative grid place-items-center w-2 h-2">
+            {jumpKey > 0 && (
+              <span className="animate-nav-dot-burst absolute inset-0 rounded-full bg-sun/70" />
+            )}
+            <span
+              className="absolute inset-0 rounded-full bg-sun/55 animate-ping"
+              style={{ animationDuration: "1.4s" }}
+            />
+            <span className="animate-nav-dot-jump relative inline-flex h-1.5 w-1.5 rounded-full bg-sun shadow-[0_0_8px_rgba(247,201,72,0.95)]" />
+          </span>
+        </span>
+
+        {bottomItems.map((item, idx) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              ref={(el) => {
+                bottomItemRefs.current[idx] = el;
+              }}
+              href={item.href}
+              onClick={() => {
+                if (!item.active) setJumpKey((k) => k + 1);
+              }}
+              className={bottomClass(item.active)}
+            >
+              <Icon
+                key={item.active ? `active-${jumpKey}` : "idle"}
+                className={`w-4 h-4 ${item.active && jumpKey > 0 ? "animate-nav-icon-hop" : ""}`}
+              />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
       </nav>
     </>
   );

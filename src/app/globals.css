@@ -78,9 +78,42 @@ body {
 }
 .user-gps-pulse { animation: pulseRing 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
 
+@keyframes navDotJump {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-11px) scale(1.45); }
+  70% { transform: translateY(2px) scale(0.85); }
+  88% { transform: translateY(-2px) scale(1.1); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes navDotBurst {
+  0% { transform: scale(0.7); opacity: 0.9; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+
+@keyframes navIconHop {
+  0% { transform: translateY(0) scale(1) rotate(0deg); }
+  40% { transform: translateY(-5px) scale(1.2) rotate(-6deg); }
+  75% { transform: translateY(1px) scale(0.95) rotate(3deg); }
+  100% { transform: translateY(0) scale(1) rotate(0deg); }
+}
+
+.animate-nav-dot-jump {
+  animation: navDotJump 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.animate-nav-dot-burst {
+  animation: navDotBurst 460ms ease-out forwards;
+}
+.animate-nav-icon-hop {
+  animation: navIconHop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .user-gps-pulse { animation: none; }
+  .user-gps-pulse,
+  .animate-nav-dot-jump,
+  .animate-nav-dot-burst,
+  .animate-nav-icon-hop { animation: none; }
 }
 
 /* Alias utilitas lama (halaman merchant/admin/peta) dengan warna v2 */
