@@ -185,10 +185,10 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-50 bg-paper/92 backdrop-blur border-b-2 border-dashed border-line">
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="h-16 flex items-center gap-3">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="h-16 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] gap-3">
             {/* Kiri: menu desktop lebar / switch bahasa di HP & tablet */}
-            <nav className="hidden lg:flex items-center gap-4 xl:gap-6" aria-label="Navigasi utama">
+            <nav className="hidden lg:flex items-center gap-3.5 xl:gap-5 min-w-0" aria-label="Navigasi utama">
               {navLinks.map((link) => (
                 <Link key={link.href} href={link.href} className={linkClass(link.href)}>
                   {t(link.labelKey)}
@@ -202,11 +202,10 @@ export function Navbar() {
               <LanguageSwitch compact />
             </div>
 
-            {/* Tengah: brand */}
+            {/* Tengah: brand (center-absolute di mobile/tablet, grid column tengah di desktop agar tidak menutupi menu) */}
             <Link
               href="/"
-              className="flex items-center gap-2.5 shrink-0"
-              style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", zIndex: 1 }}
+              className="flex items-center gap-2.5 shrink-0 absolute left-1/2 -translate-x-1/2 z-[1] lg:static lg:translate-x-0 lg:justify-self-center"
               aria-label="TitikLapak — beranda"
             >
               <Image
@@ -225,7 +224,7 @@ export function Navbar() {
             </Link>
 
             {/* Kanan: bahasa (desktop) + aksi akun + hamburger (HP saja) */}
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto lg:ml-0 lg:justify-self-end flex items-center gap-2">
               <div className="hidden lg:block">
                 <LanguageSwitch />
               </div>
