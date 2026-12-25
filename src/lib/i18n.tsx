@@ -520,8 +520,15 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("id");
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("titiklapak-lang");
-    if (saved === "en" || saved === "id") setLangState(saved);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const saved = window.localStorage.getItem("titiklapak-lang");
+      if (saved === "en" || saved === "id") setLangState(saved);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const setLang = useCallback((next: Lang) => {
