@@ -20,6 +20,7 @@ import {
   Route,
   Plus,
   Check,
+  RotateCcw,
 } from "lucide-react";
 import type { MapLocation, MapStand, MapZone } from "./SunmorMap";
 import {
@@ -79,6 +80,14 @@ export function MapExplorerClient({
   );
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
   const [sheetMinimized, setSheetMinimized] = useState(false);
+
+  const activeFilterCount =
+    (selectedCategory !== "all" ? 1 : 0) +
+    (selectedStatus !== "ALL" ? 1 : 0) +
+    (selectedZone !== "ALL" ? 1 : 0) +
+    (selectedLocation !== "all" ? 1 : 0);
+
+  const hasActiveMapFilter = Boolean(searchQuery.trim() || activeFilterCount > 0);
 
   const initialStand = useMemo(
     () =>
@@ -519,6 +528,14 @@ export function MapExplorerClient({
     setRouteCoords([]);
   }, []);
 
+  const resetMapFilters = () => {
+    setSearchQuery("");
+    setSelectedCategory("all");
+    setSelectedStatus("ALL");
+    setSelectedZone("ALL");
+    handleSelectLocation("all");
+  };
+
   const formatDuration = (sec: number | null) => {
     if (!sec) return t("oneMinute");
     const mins = Math.max(1, Math.round(sec / 60));
@@ -574,15 +591,26 @@ export function MapExplorerClient({
             <button
               type="button"
               onClick={() => setShowFiltersMobile((v) => !v)}
+              aria-expanded={showFiltersMobile}
               aria-label={showFiltersMobile ? "Tutup kontrol peta" : "Buka kontrol peta"}
-              className={`lg:hidden shrink-0 inline-flex items-center gap-1 rounded-full border-[1.5px] border-[#17352B] px-3 py-2 text-[11px] font-bold uppercase cursor-pointer ${
-                showFiltersMobile
+              className={`lg:hidden shrink-0 inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-2 text-[11px] font-extrabold uppercase cursor-pointer transition-colors ${
+                showFiltersMobile || activeFilterCount > 0
                   ? "bg-[#17352B] text-[#FBF3DF]"
-                  : "bg-[#FBF3DF] text-[#17352B]"
+                  : "bg-[#F2A81D] text-[#17352B] hover:bg-[#F2A81D]/85"
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              {t("filter")}
+              <span>{t("filter")}</span>
+              {activeFilterCount > 0 && (
+                <span className="grid place-items-center min-w-[17px] h-[17px] px-1 rounded-full bg-[#F2A81D] text-[#17352B] text-[10px] font-black leading-none">
+                  {activeFilterCount}
+                </span>
+              )}
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  showFiltersMobile ? "rotate-180" : ""
+                }`}
+              />
             </button>
           </div>
 
@@ -678,9 +706,21 @@ export function MapExplorerClient({
           } pointer-events-auto mx-2.5 lg:mx-0 p-4 space-y-3 rounded-2xl lg:rounded-none border-[1.5px] lg:border-0 lg:border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] shadow-[0_12px_32px_rgba(23,53,43,0.22)] lg:shadow-none`}
         >
           <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#17352B]/70 mb-1.5">
-              {t("categoryCount", { n: filteredStands.length })}
-            </p>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#17352B]/70">
+                {t("categoryCount", { n: filteredStands.length })}
+              </p>
+              {hasActiveMapFilter && (
+                <button
+                  type="button"
+                  onClick={resetMapFilters}
+                  className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#C7432B] hover:underline cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  {t("resetFilter")}
+                </button>
+              )}
+            </div>
             <div className="flex flex-nowrap lg:flex-wrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
               <button
                 type="button"
