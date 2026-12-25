@@ -40,7 +40,7 @@ interface BudgetCombo {
   sameZone: boolean;
 }
 
-const PRESETS = [15000, 20000, 30000, 50000];
+const PRESETS = [10000, 15000, 20000, 25000, 30000, 50000];
 
 export function BudgetHunterWidget({
   locations = [],
@@ -219,27 +219,63 @@ export function BudgetHunterWidget({
         </div>
       </div>
 
-      {/* Budget Input + Presets + Category Dropdown */}
-      <div className="flex flex-col lg:flex-row gap-2.5 lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 rounded-full border-2 border-ink bg-paper px-4 h-10">
-            <span className="text-xs font-black text-brick">Rp</span>
-            <input
-              type="number"
-              min={5000}
-              step={1000}
-              value={budget}
-              onChange={(e) => setBudget(Math.max(0, Number(e.target.value)))}
-              className="w-24 bg-transparent text-sm font-black text-ink focus:outline-none"
-            />
+      {/* Budget Input + Horizontal Scroll Presets + Category Dropdown */}
+      <div className="space-y-2.5">
+        <div className="flex flex-col lg:flex-row gap-2.5 lg:items-end lg:justify-between">
+          <div className="space-y-1">
+            <label
+              htmlFor="budget-custom-input"
+              className="block text-[11px] font-black uppercase tracking-wider text-ink-2"
+            >
+              {isEn
+                ? "Custom Budget (type any amount)"
+                : "Budget Custom (ketik nominal sendiri)"}
+            </label>
+            <div className="flex items-center gap-2 rounded-full border-2 border-ink bg-paper px-4 h-10 w-fit">
+              <span className="text-xs font-black text-brick">Rp</span>
+              <input
+                id="budget-custom-input"
+                type="number"
+                min={5000}
+                step={1000}
+                value={budget}
+                placeholder={isEn ? "Custom budget" : "Nominal custom"}
+                onChange={(e) => setBudget(Math.max(0, Number(e.target.value)))}
+                className="w-28 bg-transparent text-sm font-black text-ink focus:outline-none"
+              />
+            </div>
           </div>
-          <div className="flex flex-wrap gap-1.5">
+
+          <label className="flex items-center gap-2 self-start lg:self-end">
+            <span className="text-[11px] font-black uppercase tracking-wider text-ink-2">
+              {isEn ? "Filter:" : "Kategori:"}
+            </span>
+            <select
+              value={mode}
+              onChange={(e) => setMode(e.target.value)}
+              aria-label={isEn ? "Filter Budget Category" : "Filter Kategori Budget"}
+              className="h-10 px-3.5 rounded-full border-2 border-ink bg-paper text-xs font-extrabold uppercase cursor-pointer"
+            >
+              {MODE_FILTERS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="space-y-1">
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-ink-2">
+            {isEn ? "Quick price picks (swipe left/right):" : "Pilihan harga cepat (geser kanan/kiri):"}
+          </span>
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             {PRESETS.map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => setBudget(p)}
-                className={`rounded-full border-2 border-ink px-3 h-10 text-xs font-extrabold cursor-pointer transition-colors ${
+                className={`shrink-0 whitespace-nowrap rounded-full border-2 border-ink px-3.5 h-9 text-xs font-extrabold cursor-pointer transition-colors ${
                   budget === p
                     ? "bg-ink text-white"
                     : "bg-paper text-ink hover:bg-sun"
@@ -250,24 +286,6 @@ export function BudgetHunterWidget({
             ))}
           </div>
         </div>
-
-        <label className="flex items-center gap-2 self-start lg:self-auto">
-          <span className="text-[11px] font-black uppercase tracking-wider text-ink-2">
-            {isEn ? "Filter:" : "Kategori:"}
-          </span>
-          <select
-            value={mode}
-            onChange={(e) => setMode(e.target.value)}
-            aria-label={isEn ? "Filter Budget Category" : "Filter Kategori Budget"}
-            className="h-10 px-3.5 rounded-full border-2 border-ink bg-paper text-xs font-extrabold uppercase cursor-pointer"
-          >
-            {MODE_FILTERS.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       {/* Results */}
