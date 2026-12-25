@@ -219,53 +219,55 @@ export function BudgetHunterWidget({
         </div>
       </div>
 
-      {/* Budget Input + Presets */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-        <div className="flex items-center gap-2 rounded-full border-2 border-ink bg-paper px-4 h-11">
-          <span className="text-xs font-black text-brick">Rp</span>
-          <input
-            type="number"
-            min={5000}
-            step={1000}
-            value={budget}
-            onChange={(e) => setBudget(Math.max(0, Number(e.target.value)))}
-            className="w-28 bg-transparent text-sm font-black text-ink focus:outline-none"
-          />
+      {/* Budget Input + Presets + Category Dropdown */}
+      <div className="flex flex-col lg:flex-row gap-2.5 lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-full border-2 border-ink bg-paper px-4 h-10">
+            <span className="text-xs font-black text-brick">Rp</span>
+            <input
+              type="number"
+              min={5000}
+              step={1000}
+              value={budget}
+              onChange={(e) => setBudget(Math.max(0, Number(e.target.value)))}
+              className="w-24 bg-transparent text-sm font-black text-ink focus:outline-none"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {PRESETS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setBudget(p)}
+                className={`rounded-full border-2 border-ink px-3 h-10 text-xs font-extrabold cursor-pointer transition-colors ${
+                  budget === p
+                    ? "bg-ink text-white"
+                    : "bg-paper text-ink hover:bg-sun"
+                }`}
+              >
+                {formatIDR(p)}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {PRESETS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setBudget(p)}
-              className={`rounded-full border-2 border-ink px-3.5 py-1.5 text-xs font-extrabold cursor-pointer transition-colors ${
-                budget === p
-                  ? "bg-ink text-white"
-                  : "bg-paper text-ink hover:bg-sun"
-              }`}
-            >
-              {formatIDR(p)}
-            </button>
-          ))}
-        </div>
-      </div>
 
-      {/* Category / Mode Filter Pills */}
-      <div className="flex flex-wrap gap-1.5">
-        {MODE_FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setMode(f.id)}
-            className={`rounded-full border-2 border-ink px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
-              mode === f.id
-                ? "bg-brick text-white"
-                : "bg-paper-2 text-ink hover:bg-sun"
-            }`}
+        <label className="flex items-center gap-2 self-start lg:self-auto">
+          <span className="text-[11px] font-black uppercase tracking-wider text-ink-2">
+            {isEn ? "Filter:" : "Kategori:"}
+          </span>
+          <select
+            value={mode}
+            onChange={(e) => setMode(e.target.value)}
+            aria-label={isEn ? "Filter Budget Category" : "Filter Kategori Budget"}
+            className="h-10 px-3.5 rounded-full border-2 border-ink bg-paper text-xs font-extrabold uppercase cursor-pointer"
           >
-            {f.label}
-          </button>
-        ))}
+            {MODE_FILTERS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {/* Results */}

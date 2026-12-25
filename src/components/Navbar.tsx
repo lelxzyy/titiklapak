@@ -96,9 +96,11 @@ export function Navbar() {
   }, [pathname]);
 
   const [prevPathname, setPrevPathname] = useState(pathname);
+  const [pendingBottomIdx, setPendingBottomIdx] = useState<number | null>(null);
   if (prevPathname !== pathname) {
     setPrevPathname(pathname);
     setMobileOpen(false);
+    setPendingBottomIdx(null);
   }
 
   async function handleLogout() {
@@ -123,8 +125,8 @@ export function Navbar() {
   }> = [
     { href: "/discover", labelKey: "navCatalog", descKey: "menuCatalogDesc", icon: LayoutGrid, iconClass: "bg-brick text-white" },
     { href: "/map", labelKey: "navMap", descKey: "menuMapDesc", icon: MapIcon, iconClass: "bg-leaf text-white" },
-    { href: "/about", labelKey: "navAbout", descKey: "menuAboutDesc", icon: CircleHelp, iconClass: "bg-sun text-ink" },
     { href: "/saved", labelKey: "navSaved", descKey: "menuSavedDesc", icon: Bookmark, iconClass: "bg-[#7a4fa3] text-white" },
+    { href: "/about", labelKey: "navAbout", descKey: "menuAboutDesc", icon: CircleHelp, iconClass: "bg-sun text-ink" },
   ];
 
   const linkClass = (href: string) =>
@@ -163,7 +165,8 @@ export function Navbar() {
     },
   ];
 
-  const activeBottomIdx = bottomItems.findIndex((item) => item.active);
+  const routeBottomIdx = bottomItems.findIndex((item) => item.active);
+  const activeBottomIdx = pendingBottomIdx !== null ? pendingBottomIdx : routeBottomIdx;
   const [prevBottomIdx, setPrevBottomIdx] = useState(activeBottomIdx);
   if (prevBottomIdx !== activeBottomIdx) {
     setPrevBottomIdx(activeBottomIdx);
@@ -244,13 +247,20 @@ export function Navbar() {
           <div className="h-16 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] gap-3">
             {/* Kiri: menu desktop lebar / switch bahasa di HP & tablet */}
             <nav className="hidden lg:flex items-center gap-3.5 xl:gap-5 min-w-0" aria-label="Navigasi utama">
-              {navLinks.map((link) => (
-                <Link key={link.href} href={link.href} className={linkClass(link.href)}>
-                  {t(link.labelKey)}
-                </Link>
-              ))}
+              <Link href="/discover" className={linkClass("/discover")}>
+                {t("navCatalog")}
+              </Link>
+              <Link href="/map" className={linkClass("/map")}>
+                {t("navMap")}
+              </Link>
               <Link href="/quest" className={linkClass("/quest")}>
                 Quest
+              </Link>
+              <Link href="/saved" className={linkClass("/saved")}>
+                {t("navSaved")}
+              </Link>
+              <Link href="/about" className={linkClass("/about")}>
+                {t("navAbout")}
               </Link>
             </nav>
             <div className="lg:hidden">
@@ -321,14 +331,24 @@ export function Navbar() {
 
           {/* Tablet (768–1023px): menu inline baris kedua, bukan dropdown */}
           <nav
-            className="hidden md:flex lg:hidden items-center justify-center gap-8 pb-3 -mt-1"
+            className="hidden md:flex lg:hidden items-center justify-center gap-7 pb-3 -mt-1"
             aria-label="Navigasi utama"
           >
-            {navLinks.map((link) => (
-              <Link key={link.href} href={link.href} className={linkClass(link.href)}>
-                {t(link.labelKey)}
-              </Link>
-            ))}
+            <Link href="/discover" className={linkClass("/discover")}>
+              {t("navCatalog")}
+            </Link>
+            <Link href="/map" className={linkClass("/map")}>
+              {t("navMap")}
+            </Link>
+            <Link href="/quest" className={linkClass("/quest")}>
+              Quest
+            </Link>
+            <Link href="/saved" className={linkClass("/saved")}>
+              {t("navSaved")}
+            </Link>
+            <Link href="/about" className={linkClass("/about")}>
+              {t("navAbout")}
+            </Link>
           </nav>
         </div>
 
@@ -450,7 +470,7 @@ export function Navbar() {
         {/* Pill latar aktif yang meluncur halus antar menu */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1.5 bottom-1.5 rounded-full bg-white/12 border border-sun/45 shadow-[0_0_12px_rgba(247,201,72,0.18)] transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+          className="pointer-events-none absolute top-1.5 bottom-1.5 rounded-full bg-white/12 border border-sun/45 shadow-[0_0_12px_rgba(247,201,72,0.18)] transition-[left,width,opacity] duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
           style={{
             left: indicator.left,
             width: indicator.width,
@@ -461,7 +481,7 @@ export function Navbar() {
         {/* Titik aktif yang meluncur + melompat dengan efek burst saat berpindah tab */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-[5px] -translate-x-1/2 transition-[left,opacity] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+          className="pointer-events-none absolute bottom-[5px] -translate-x-1/2 transition-[left,opacity] duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
           style={{
             left: indicator.left + indicator.width / 2,
             opacity: indicator.ready ? 1 : 0,
@@ -481,6 +501,7 @@ export function Navbar() {
 
         {bottomItems.map((item, idx) => {
           const Icon = item.icon;
+          const isCurrent = activeBottomIdx === idx;
           return (
             <Link
               key={item.href}
@@ -489,13 +510,15 @@ export function Navbar() {
               }}
               href={item.href}
               onClick={() => {
-                if (!item.active) setJumpKey((k) => k + 1);
+                if (activeBottomIdx !== idx) {
+                  setPendingBottomIdx(idx);
+                }
               }}
-              className={bottomClass(item.active)}
+              className={bottomClass(isCurrent)}
             >
               <Icon
-                key={item.active ? `active-${jumpKey}` : "idle"}
-                className={`w-4 h-4 ${item.active && jumpKey > 0 ? "animate-nav-icon-hop" : ""}`}
+                key={isCurrent ? `active-${jumpKey}` : "idle"}
+                className={`w-4 h-4 ${isCurrent && jumpKey > 0 ? "animate-nav-icon-hop" : ""}`}
               />
               <span>{item.label}</span>
             </Link>
