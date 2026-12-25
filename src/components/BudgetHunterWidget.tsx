@@ -220,33 +220,50 @@ export function BudgetHunterWidget({
       </div>
 
       {/* Budget Input + Horizontal Scroll Presets + Category Dropdown */}
-      <div className="space-y-2.5">
-        <div className="flex flex-col lg:flex-row gap-2.5 lg:items-end lg:justify-between">
-          <div className="space-y-1">
-            <label
-              htmlFor="budget-custom-input"
-              className="block text-[11px] font-black uppercase tracking-wider text-ink-2"
-            >
-              {isEn
-                ? "Custom Budget (type any amount)"
-                : "Budget Custom (ketik nominal sendiri)"}
-            </label>
-            <div className="flex items-center gap-2 rounded-full border-2 border-ink bg-paper px-4 h-10 w-fit">
-              <span className="text-xs font-black text-brick">Rp</span>
-              <input
-                id="budget-custom-input"
-                type="number"
-                min={5000}
-                step={1000}
-                value={budget}
-                placeholder={isEn ? "Custom budget" : "Nominal custom"}
-                onChange={(e) => setBudget(Math.max(0, Number(e.target.value)))}
-                className="w-28 bg-transparent text-sm font-black text-ink focus:outline-none"
-              />
+      <div className="space-y-2">
+        <div className="flex flex-col lg:flex-row gap-2 lg:items-end lg:justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-2 min-w-0 flex-1">
+            <div className="space-y-1 shrink-0">
+              <label
+                htmlFor="budget-custom-input"
+                className="block text-[10px] font-black uppercase tracking-wider text-ink-2"
+              >
+                Custom Budget
+              </label>
+              <div className="flex items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 h-10 w-fit">
+                <span className="text-xs font-black text-brick">Rp</span>
+                <input
+                  id="budget-custom-input"
+                  type="number"
+                  min={5000}
+                  step={1000}
+                  value={budget}
+                  placeholder="Custom"
+                  onChange={(e) => setBudget(Math.max(0, Number(e.target.value)))}
+                  className="w-24 bg-transparent text-sm font-black text-ink focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 pb-0.5 sm:pb-0">
+              {PRESETS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setBudget(p)}
+                  className={`shrink-0 whitespace-nowrap rounded-full border-2 border-ink px-3.5 h-10 text-xs font-extrabold cursor-pointer transition-colors ${
+                    budget === p
+                      ? "bg-ink text-white"
+                      : "bg-paper text-ink hover:bg-sun"
+                  }`}
+                >
+                  {formatIDR(p)}
+                </button>
+              ))}
             </div>
           </div>
 
-          <label className="flex items-center gap-2 self-start lg:self-end">
+          <label className="flex items-center gap-2 self-start lg:self-end shrink-0">
             <span className="text-[11px] font-black uppercase tracking-wider text-ink-2">
               {isEn ? "Filter:" : "Kategori:"}
             </span>
@@ -263,28 +280,6 @@ export function BudgetHunterWidget({
               ))}
             </select>
           </label>
-        </div>
-
-        <div className="space-y-1">
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-ink-2">
-            {isEn ? "Quick price picks (swipe left/right):" : "Pilihan harga cepat (geser kanan/kiri):"}
-          </span>
-          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            {PRESETS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setBudget(p)}
-                className={`shrink-0 whitespace-nowrap rounded-full border-2 border-ink px-3.5 h-9 text-xs font-extrabold cursor-pointer transition-colors ${
-                  budget === p
-                    ? "bg-ink text-white"
-                    : "bg-paper text-ink hover:bg-sun"
-                }`}
-              >
-                {formatIDR(p)}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
 
