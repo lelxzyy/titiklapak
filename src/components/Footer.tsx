@@ -30,6 +30,7 @@ export function Footer() {
             <p className="font-extrabold text-white">{t("footerExplore")}</p>
             <p><Link href="/discover" className="hover:text-sun">{t("navCatalog")}</Link></p>
             <p><Link href="/map" className="hover:text-sun">{t("navMap")}</Link></p>
+            <p><Link href="/quest" className="hover:text-sun">Pasar Quest</Link></p>
             <p><Link href="/saved" className="hover:text-sun">{t("navSavedBooth")}</Link></p>
             <p><Link href="/about" className="hover:text-sun">{t("navAbout")}</Link></p>
           </div>

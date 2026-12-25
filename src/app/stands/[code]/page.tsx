@@ -9,6 +9,7 @@ import {
 import { Shell } from "@/components/Shell";
 import { StandStatusBadge, StockStatusBadge } from "@/components/StatusBadge";
 import { BookmarkButton } from "@/components/BookmarkButton";
+import { QuestCheckInButton } from "@/components/QuestCheckInButton";
 import { SunburstRadiate } from "@/components/DoodleAccents";
 import { VisitTracker } from "@/components/VisitTracker";
 import {
@@ -155,23 +156,35 @@ export default async function StandDetailPage({
           </div>
 
           {/* Primary CTA: FIND THIS STAND + BOOKMARK */}
-          <div className="pt-2 flex flex-col sm:flex-row gap-3">
-            <Link
-              href={`/map?stand=${stand.code}${
-                stand.location ? `&location=${stand.location.slug}` : ""
-              }`}
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-7 py-3.5 text-xs font-extrabold uppercase tracking-[0.12em] hover:bg-[#C7432B] hover:text-[#FFFDF7] transition-colors editorial-shadow-sm"
-            >
-              <Navigation className="w-4 h-4" />
-              FIND THIS STAND
-            </Link>
-            <BookmarkButton standCode={stand.code} variant="pill" />
-            <Link
-              href="/map"
-              className="inline-flex items-center justify-center rounded-full bg-[#FBF3DF] text-[#17352B] border-[1.5px] border-[#17352B] px-6 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em] hover:bg-[#F2A81D] transition-colors"
-            >
-              OPEN FULL MAP
-            </Link>
+          <div className="pt-2 space-y-4">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <Link
+                href={`/map?stand=${stand.code}${
+                  stand.location ? `&location=${stand.location.slug}` : ""
+                }`}
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-7 py-3.5 text-xs font-extrabold uppercase tracking-[0.12em] hover:bg-[#C7432B] hover:text-[#FFFDF7] transition-colors editorial-shadow-sm"
+              >
+                <Navigation className="w-4 h-4" />
+                FIND THIS STAND
+              </Link>
+              <BookmarkButton standCode={stand.code} variant="pill" />
+              <Link
+                href="/map"
+                className="inline-flex items-center justify-center rounded-full bg-[#FBF3DF] text-[#17352B] border-[1.5px] border-[#17352B] px-6 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em] hover:bg-[#F2A81D] transition-colors"
+              >
+                OPEN FULL MAP
+              </Link>
+            </div>
+
+            <div className="pt-2 border-t border-[#E3D3AE]">
+              <QuestCheckInButton
+                standCode={stand.code}
+                standName={stand.name}
+                zoneId={stand.zone.id}
+                zoneCode={stand.zone.code}
+                zoneName={stand.zone.name}
+              />
+            </div>
           </div>
         </div>
       </section>

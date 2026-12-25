@@ -3,6 +3,8 @@ import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
 import { T } from "@/lib/i18n";
 import { DiscoverClient } from "@/components/DiscoverClient";
+import { BudgetHunterWidget } from "@/components/BudgetHunterWidget";
+import { SpinLapakWidget } from "@/components/SpinLapakWidget";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +71,11 @@ export default async function DiscoverPage({
             initialStatus={status?.toUpperCase() ?? "ALL"}
             initialLocation={location?.toLowerCase() ?? "ALL"}
           />
+        </div>
+
+        <div className="mt-12 space-y-6">
+          <BudgetHunterWidget locations={locations} />
+          <SpinLapakWidget stands={enriched} />
         </div>
       </section>
     </Shell>

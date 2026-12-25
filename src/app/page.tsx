@@ -5,6 +5,8 @@ import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
 import { StandCard } from "@/components/StandCard";
 import { OpenNowGrid, QuickSearchBar } from "@/components/HomeInteractiveSections";
+import { SpinLapakWidget } from "@/components/SpinLapakWidget";
+import { BudgetHunterWidget } from "@/components/BudgetHunterWidget";
 import { MiniMapPreview } from "@/components/MiniMapPreview";
 import type { LatLng } from "@/lib/sunmor-graph";
 import { MapPin, ArrowRight, Store, ClipboardCheck, MessagesSquare } from "lucide-react";
@@ -235,6 +237,40 @@ export default async function HomePage() {
 <T k="openStatusDesc" />
         </p>
         <OpenNowGrid stands={openNowStands} />
+      </section>
+
+      {/* PLAYFUL DISCOVERY: SPIN THE LAPAK + PASAR QUEST + BUDGET HUNTER */}
+      <section className="py-4 pb-12 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <div className="lg:col-span-6">
+            <SpinLapakWidget stands={enrichedStands} />
+          </div>
+          <div className="lg:col-span-6 bg-leaf text-white border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-6 sm:p-8 flex flex-col justify-between gap-5">
+            <div className="space-y-3">
+              <span className="inline-block rounded-full border-2 border-ink bg-sun text-ink px-3 py-0.5 text-[11px] font-black uppercase tracking-wider">
+                GAMIFIKASI &amp; STAMP DIGITAL
+              </span>
+              <h3 className="font-display text-2xl sm:text-4xl font-black leading-[1.05] tracking-tight">
+                Pasar Quest: Jadi Penakluk Sunmor!
+              </h3>
+              <p className="text-xs sm:text-sm text-[#e9f0e6] leading-relaxed">
+                Check-in di lapak dari tiap zona berbeda untuk mengumpulkan
+                stempel digital. Lengkapi koleksinya dan unduh kartu editorial
+                untuk dibagikan ke Instagram Story!
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/quest"
+                className="inline-flex items-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-7 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em] hover:bg-card transition-colors"
+              >
+                Buka Pasar Quest →
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <BudgetHunterWidget locations={locations} />
       </section>
 
       {/* MASALAH & BUKTI */}

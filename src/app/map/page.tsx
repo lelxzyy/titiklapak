@@ -9,10 +9,31 @@ export const dynamic = "force-dynamic";
 export default async function MapPage({
   searchParams,
 }: {
-  searchParams: Promise<{ stand?: string; location?: string }>;
+  searchParams: Promise<{
+    stand?: string;
+    location?: string;
+    stops?: string;
+    lat?: string;
+    lng?: string;
+  }>;
 }) {
-  const { stand, location } = await searchParams;
+  const { stand, location, stops, lat, lng } = await searchParams;
   await ensureSeeded();
+
+  const initialStopCodes = stops
+    ? stops
+        .split(",")
+        .map((c) => c.trim().toUpperCase())
+        .filter(Boolean)
+        .slice(0, 4)
+    : [];
+
+  const parsedLat = lat ? Number(lat) : NaN;
+  const parsedLng = lng ? Number(lng) : NaN;
+  const initialUserPosition: [number, number] | null =
+    !Number.isNaN(parsedLat) && !Number.isNaN(parsedLng)
+      ? [parsedLat, parsedLng]
+      : null;
 
   const [boundaries, locations, zones, stands, categories] = await Promise.all([
     prisma.mapBoundary.findMany({ orderBy: { updatedAt: "desc" }, take: 1 }),
@@ -60,6 +81,8 @@ export default async function MapPage({
         categories={categories}
         initialStandCode={stand ?? null}
         initialLocationSlug={location ?? null}
+        initialStopCodes={initialStopCodes}
+        initialUserPosition={initialUserPosition}
       />
     </Shell>
   );

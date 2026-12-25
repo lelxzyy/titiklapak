@@ -1,0 +1,454 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Wallet,
+  Sparkles,
+  Loader2,
+  Store,
+  LocateFixed,
+  Route,
+  Navigation,
+} from "lucide-react";
+import { formatIDR } from "@/lib/stand-status";
+import { useLanguage } from "@/lib/i18n";
+
+interface BudgetItem {
+  id: string;
+  standCode: string;
+  standName: string;
+  zoneCode: string;
+  locationName: string;
+  locationSlug: string;
+  categorySlug: string;
+  categoryName: string;
+  productName: string;
+  price: number;
+  remaining: number;
+  distanceMeters?: number | null;
+  image: string;
+}
+
+interface BudgetCombo {
+  id: string;
+  food: BudgetItem;
+  drink: BudgetItem;
+  totalPrice: number;
+  remaining: number;
+  sameZone: boolean;
+}
+
+const PRESETS = [15000, 20000, 30000, 50000];
+
+export function BudgetHunterWidget({
+  locations = [],
+}: {
+  locations?: Array<{ id: string; slug: string; name: string }>;
+}) {
+  const router = useRouter();
+  const { lang } = useLanguage();
+  const isEn = lang === "en";
+
+  const MODE_FILTERS = [
+    { id: "combo", label: isEn ? "Food + Drink Combo" : "Paket Makan + Minum" },
+    { id: "food", label: isEn ? "Food & Snacks" : "Makanan & Snack" },
+    { id: "drinks", label: isEn ? "Drinks Only" : "Minuman Saja" },
+    { id: "fashion", label: "Fashion" },
+    { id: "accessories", label: isEn ? "Accessories" : "Aksesoris" },
+    { id: "handmade", label: "Handmade" },
+    { id: "all", label: isEn ? "All Categories" : "Semua Kategori" },
+  ];
+
+  const [budget, setBudget] = useState(20000);
+  const [locationSlug, setLocationSlug] = useState("all");
+  const [mode, setMode] = useState("combo");
+  const [combos, setCombos] = useState<BudgetCombo[]>([]);
+  const [items, setItems] = useState<BudgetItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [userLoc, setUserLoc] = useState<[number, number] | null>(null);
+  const [locStatus, setLocStatus] = useState<string | null>(null);
+  const [routingComboId, setRoutingComboId] = useState<string | null>(null);
+
+  const detectLocation = () => {
+    setLocStatus(isEn ? "Locating GPS..." : "Mencari GPS...");
+    if (!navigator.geolocation) {
+      setUserLoc([-7.7729, 110.3827]);
+      setLocStatus(isEn ? "Simulated Zone A" : "Simulasi Zona A");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLoc([pos.coords.latitude, pos.coords.longitude]);
+        setLocStatus(isEn ? "GPS Active" : "GPS Aktif");
+      },
+      () => {
+        setUserLoc([-7.7729, 110.3827]);
+        setLocStatus(isEn ? "Simulated Sunmor" : "Simulasi Sunmor");
+      },
+      { enableHighAccuracy: true, timeout: 4000 }
+    );
+  };
+
+  const handleTrackAndRouteCombo = (combo: BudgetCombo) => {
+    setRoutingComboId(combo.id);
+    const go = (lat: number, lng: number) => {
+      router.push(
+        `/map?stops=${encodeURIComponent(
+          `${combo.food.standCode},${combo.drink.standCode}`
+        )}&location=${encodeURIComponent(
+          combo.food.locationSlug
+        )}&lat=${lat}&lng=${lng}`
+      );
+    };
+
+    if (userLoc) {
+      go(userLoc[0], userLoc[1]);
+      return;
+    }
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords: [number, number] = [
+            pos.coords.latitude,
+            pos.coords.longitude,
+          ];
+          setUserLoc(coords);
+          setLocStatus(isEn ? "GPS Active" : "GPS Aktif");
+          go(coords[0], coords[1]);
+        },
+        () => {
+          go(-7.7729, 110.3827);
+        },
+        { enableHighAccuracy: true, timeout: 3000 }
+      );
+    } else {
+      go(-7.7729, 110.3827);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      setLoading(true);
+      const locParams = userLoc
+        ? `&lat=${userLoc[0]}&lng=${userLoc[1]}`
+        : "";
+      fetch(
+        `/api/budget-hunter?budget=${encodeURIComponent(
+          budget
+        )}&location=${encodeURIComponent(
+          locationSlug
+        )}&mode=${encodeURIComponent(mode)}${locParams}`
+      )
+        .then((r) => r.json())
+        .then((d) => {
+          if (!active) return;
+          setCombos(d.combos ?? []);
+          setItems(d.items ?? []);
+        })
+        .catch(() => {
+          if (!active) return;
+          setCombos([]);
+          setItems([]);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 180);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [budget, locationSlug, mode, userLoc]);
+
+  const isEmpty = mode === "combo" ? combos.length === 0 : items.length === 0;
+
+  return (
+    <div className="bg-card border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-6 sm:p-8 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-leaf text-white px-3 py-0.5 text-[11px] font-black uppercase tracking-wider">
+            <Wallet className="w-3.5 h-3.5" /> MODE BUDGET HUNTER
+          </span>
+          <h3 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-ink leading-tight">
+            {isEn
+              ? "Find Deals Within Your Pocket Money"
+              : "Cari Jajanan Sesuai Sisa Uang"}
+          </h3>
+          <p className="text-xs sm:text-sm text-ink-2">
+            {isEn
+              ? "Pick a Food + Drink combo or filter by single category from OPEN & AVAILABLE booths, plus instant 2-stop GPS routing."
+              : "Pilih paket Makan + Minum atau filter Minuman saja, Makanan saja, Fashion, hingga Handmade dari lapak yang BUKA & TERSEDIA."}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={detectLocation}
+            className={`inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full border-2 border-ink text-xs font-extrabold uppercase cursor-pointer transition-colors ${
+              userLoc
+                ? "bg-leaf text-white"
+                : "bg-paper-2 text-ink hover:bg-sun"
+            }`}
+          >
+            <LocateFixed className="w-3.5 h-3.5" />
+            {locStatus ?? (isEn ? "Track GPS" : "Track Lokasi GPS")}
+          </button>
+
+          {locations.length > 0 && (
+            <select
+              value={locationSlug}
+              onChange={(e) => setLocationSlug(e.target.value)}
+              className="h-10 px-3.5 rounded-full border-2 border-ink bg-paper text-xs font-extrabold uppercase"
+            >
+              <option value="all">
+                {isEn ? "All Locations" : "Semua Kawasan"}
+              </option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.slug}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      </div>
+
+      {/* Budget Input + Presets */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+        <div className="flex items-center gap-2 rounded-full border-2 border-ink bg-paper px-4 h-11">
+          <span className="text-xs font-black text-brick">Rp</span>
+          <input
+            type="number"
+            min={5000}
+            step={1000}
+            value={budget}
+            onChange={(e) => setBudget(Math.max(0, Number(e.target.value)))}
+            className="w-28 bg-transparent text-sm font-black text-ink focus:outline-none"
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {PRESETS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setBudget(p)}
+              className={`rounded-full border-2 border-ink px-3.5 py-1.5 text-xs font-extrabold cursor-pointer transition-colors ${
+                budget === p
+                  ? "bg-ink text-white"
+                  : "bg-paper text-ink hover:bg-sun"
+              }`}
+            >
+              {formatIDR(p)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Category / Mode Filter Pills */}
+      <div className="flex flex-wrap gap-1.5">
+        {MODE_FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => setMode(f.id)}
+            className={`rounded-full border-2 border-ink px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
+              mode === f.id
+                ? "bg-brick text-white"
+                : "bg-paper-2 text-ink hover:bg-sun"
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Results */}
+      {loading ? (
+        <div className="py-8 flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-wider text-ink-2">
+          <Loader2 className="w-4 h-4 animate-spin" />{" "}
+          {isEn ? "Finding Best Matches..." : "Mencari Pilihan Terbaik..."}
+        </div>
+      ) : isEmpty ? (
+        <div className="border-2 border-line rounded-2xl bg-paper p-6 text-center space-y-1">
+          <p className="text-sm font-black text-ink">
+            {isEn
+              ? `No options found under ${formatIDR(budget)}`
+              : `Belum ada pilihan di kategori ini di bawah ${formatIDR(budget)}`}
+          </p>
+          <p className="text-xs text-ink-2">
+            {isEn
+              ? "Try raising your budget or choosing another category."
+              : "Coba naikkan nominal budget atau pilih kategori lain."}
+          </p>
+        </div>
+      ) : mode === "combo" ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {combos.slice(0, 3).map((combo) => (
+            <div
+              key={combo.id}
+              className="border-2 border-ink rounded-2xl bg-paper p-4 flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-black text-brick">
+                    Total {formatIDR(combo.totalPrice)}
+                  </span>
+                  <span className="rounded-full border border-ink bg-leaf text-white px-2.5 py-0.5 text-[10px] font-bold">
+                    {combo.sameZone
+                      ? `${isEn ? "Same Zone" : "1 Zona"} (${combo.food.zoneCode})`
+                      : `${isEn ? "Change" : "Sisa"} ${formatIDR(combo.remaining)}`}
+                  </span>
+                </div>
+
+                {/* Food Item */}
+                <div className="bg-card border border-ink rounded-xl p-2.5 space-y-0.5">
+                  <div className="flex items-center justify-between text-[10px] font-extrabold text-sun uppercase">
+                    <span className="text-brick">
+                      {isEn ? "Food" : "Makanan"} · {combo.food.standCode}
+                    </span>
+                    <span className="text-ink">
+                      {formatIDR(combo.food.price)}
+                    </span>
+                  </div>
+                  <p className="text-xs font-black text-ink truncate">
+                    {combo.food.productName}
+                  </p>
+                  <p className="text-[11px] text-ink-2 truncate">
+                    {combo.food.standName}
+                    {typeof combo.food.distanceMeters === "number"
+                      ? ` · ${combo.food.distanceMeters} m`
+                      : ""}
+                  </p>
+                </div>
+
+                {/* Drink Item */}
+                <div className="bg-card border border-ink rounded-xl p-2.5 space-y-0.5">
+                  <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
+                    <span className="text-leaf">
+                      {isEn ? "Drink" : "Minuman"} · {combo.drink.standCode}
+                    </span>
+                    <span className="text-ink">
+                      {formatIDR(combo.drink.price)}
+                    </span>
+                  </div>
+                  <p className="text-xs font-black text-ink truncate">
+                    {combo.drink.productName}
+                  </p>
+                  <p className="text-[11px] text-ink-2 truncate">
+                    {combo.drink.standName}
+                    {typeof combo.drink.distanceMeters === "number"
+                      ? ` · ${combo.drink.distanceMeters} m`
+                      : ""}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleTrackAndRouteCombo(combo)}
+                  disabled={routingComboId === combo.id}
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-brick text-white py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-ink transition-colors cursor-pointer disabled:opacity-70"
+                >
+                  {routingComboId === combo.id ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />{" "}
+                      {isEn ? "Locating & Routing..." : "Melacak GPS & Rute..."}
+                    </>
+                  ) : (
+                    <>
+                      <Route className="w-3.5 h-3.5" />{" "}
+                      {isEn
+                        ? "Track GPS & 2-Stop Route →"
+                        : "Track Lokasi & Rute (2 Titik) →"}
+                    </>
+                  )}
+                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href={`/stands/${combo.food.standCode}`}
+                    className="inline-flex items-center justify-center rounded-full border-2 border-ink bg-card py-1.5 text-[10px] font-extrabold uppercase hover:bg-sun"
+                  >
+                    <Sparkles className="w-3 h-3 mr-1" />{" "}
+                    {isEn ? "Food" : "Makanan"}
+                  </Link>
+                  <Link
+                    href={`/stands/${combo.drink.standCode}`}
+                    className="inline-flex items-center justify-center rounded-full border-2 border-ink bg-card py-1.5 text-[10px] font-extrabold uppercase hover:bg-sun"
+                  >
+                    <Store className="w-3 h-3 mr-1" />{" "}
+                    {isEn ? "Drink" : "Minuman"}
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {items.slice(0, 6).map((item) => (
+            <div
+              key={item.id}
+              className="border-2 border-ink rounded-2xl bg-paper p-4 flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-black text-brick">
+                    {formatIDR(item.price)}
+                  </span>
+                  <span className="rounded-full border border-ink bg-leaf text-white px-2.5 py-0.5 text-[10px] font-bold">
+                    {isEn ? "Change" : "Sisa"} {formatIDR(item.remaining)}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3 bg-card border border-ink rounded-xl p-2.5">
+                  <img
+                    src={item.image}
+                    alt={item.productName}
+                    className="w-14 h-14 object-cover rounded-lg border border-ink shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-extrabold uppercase text-brick truncate">
+                      {item.categoryName} · {item.standCode} ({item.zoneCode})
+                    </p>
+                    <p className="text-xs font-black text-ink truncate">
+                      {item.productName}
+                    </p>
+                    <p className="text-[11px] text-ink-2 truncate">
+                      {item.standName}
+                      {typeof item.distanceMeters === "number"
+                        ? ` · ${item.distanceMeters} m`
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <Link
+                  href={`/stands/${item.standCode}`}
+                  className="inline-flex items-center justify-center rounded-full border-2 border-ink bg-card py-2 text-[10px] font-extrabold uppercase hover:bg-sun"
+                >
+                  <Store className="w-3 h-3 mr-1" /> Detail
+                </Link>
+                <Link
+                  href={`/map?stand=${item.standCode}&location=${item.locationSlug}`}
+                  className="inline-flex items-center justify-center rounded-full border-2 border-ink bg-ink text-white py-2 text-[10px] font-extrabold uppercase hover:bg-brick"
+                >
+                  <Navigation className="w-3 h-3 mr-1" />{" "}
+                  {isEn ? "Route" : "Rute"}
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

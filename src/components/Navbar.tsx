@@ -194,6 +194,9 @@ export function Navbar() {
                   {t(link.labelKey)}
                 </Link>
               ))}
+              <Link href="/quest" className={linkClass("/quest")}>
+                Quest
+              </Link>
             </nav>
             <div className="lg:hidden">
               <LanguageSwitch compact />

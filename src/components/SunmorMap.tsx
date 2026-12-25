@@ -71,6 +71,7 @@ interface SunmorMapProps {
   zones: MapZone[];
   stands: MapStand[];
   selectedStandCode?: string | null;
+  routeStopOrder?: Record<string, number>;
   userPosition?: LatLng | null;
   routeCoords?: LatLng[];
   pickLocationMode?: boolean;
@@ -86,6 +87,7 @@ export default function SunmorMap({
   zones,
   stands,
   selectedStandCode,
+  routeStopOrder = {},
   userPosition,
   routeCoords = [],
   pickLocationMode = false,
@@ -241,14 +243,19 @@ export default function SunmorMap({
 
     for (const stand of stands) {
       const isSelected = stand.code === selectedStandCode;
+      const stopOrder = routeStopOrder[stand.code];
       const statusColor = stand.computedStatus.colorHex;
-      const bg = isSelected ? "#C7432B" : "#FFFDF7";
-      const text = isSelected ? "#FFFDF7" : "#17352B";
+      const bg = isSelected || stopOrder ? "#C7432B" : "#FFFDF7";
+      const text = isSelected || stopOrder ? "#FFFDF7" : "#17352B";
       const scale = isSelected ? "transform: scale(1.16);" : "";
+
+      const orderBadge = stopOrder
+        ? `<span style="width:15px;height:15px;border-radius:9999px;background:#17352B;color:#FFFDF7;font-size:9px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;">${stopOrder}</span>`
+        : `<span style="width:7px;height:7px;border-radius:9999px;background:${statusColor};border:1px solid #17352B;display:inline-block;"></span>`;
 
       const html = `
         <div style="display:inline-flex;align-items:center;gap:4px;background:${bg};color:${text};border:2px solid #17352B;border-radius:9999px;padding:3px 8px;font-family:Poppins,sans-serif;font-size:10px;font-weight:800;letter-spacing:0.03em;box-shadow:2px 2px 0 #17352B;white-space:nowrap;${scale}">
-          <span style="width:7px;height:7px;border-radius:9999px;background:${statusColor};border:1px solid #17352B;display:inline-block;"></span>
+          ${orderBadge}
           <span>${stand.code}</span>
         </div>
       `;
@@ -256,13 +263,13 @@ export default function SunmorMap({
       const icon = L.divIcon({
         className: "smart-stand-marker",
         html,
-        iconSize: [74, 26],
-        iconAnchor: [37, 13],
+        iconSize: [82, 26],
+        iconAnchor: [41, 13],
       });
 
       const marker = L.marker([stand.lat, stand.lng], {
         icon,
-        zIndexOffset: isSelected ? 900 : 100,
+        zIndexOffset: isSelected ? 900 : stopOrder ? 700 : 100,
       }).addTo(layers.stands);
 
       marker.on("click", (ev) => {
@@ -272,7 +279,7 @@ export default function SunmorMap({
         }
       });
     }
-  }, [stands, selectedStandCode, onSelectStand]);
+  }, [stands, selectedStandCode, routeStopOrder, onSelectStand]);
 
   // Render User Position Marker
   useEffect(() => {

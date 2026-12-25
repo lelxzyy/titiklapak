@@ -17,6 +17,9 @@ import {
   SlidersHorizontal,
   ChevronDown,
   ChevronUp,
+  Route,
+  Plus,
+  Check,
 } from "lucide-react";
 import type { MapLocation, MapStand, MapZone } from "./SunmorMap";
 import {
@@ -52,6 +55,8 @@ export function MapExplorerClient({
   categories,
   initialStandCode,
   initialLocationSlug,
+  initialStopCodes = [],
+  initialUserPosition = null,
 }: {
   boundaryPolygon: LatLng[];
   locations?: MapLocation[];
@@ -60,6 +65,8 @@ export function MapExplorerClient({
   categories: CategoryOption[];
   initialStandCode?: string | null;
   initialLocationSlug?: string | null;
+  initialStopCodes?: string[];
+  initialUserPosition?: LatLng | null;
 }) {
   const { t, categoryName } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
@@ -110,14 +117,55 @@ export function MapExplorerClient({
   );
 
   // User GPS / manual position state
-  const [userPosition, setUserPosition] = useState<LatLng | null>(null);
+  const [userPosition, setUserPosition] = useState<LatLng | null>(
+    initialUserPosition
+  );
   const [gpsMode, setGpsMode] = useState<"off" | "live" | "simulated" | "manual">(
-    "off"
+    initialUserPosition ? "live" : "off"
   );
   const [pickUserMode, setPickUserMode] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const watchIdRef = useRef<number | null>(null);
   const hasCenteredLiveGpsRef = useRef(false);
+
+  // Multi-stop "Titik Rute Jajan" state (2-4 stops)
+  const initialStops = useMemo(() => {
+    const out: MapStand[] = [];
+    for (const c of initialStopCodes) {
+      const found = stands.find((s) => s.code.toUpperCase() === c.toUpperCase());
+      if (found && !out.some((x) => x.code === found.code)) {
+        out.push(found);
+      }
+    }
+    return out.slice(0, 4);
+  }, [initialStopCodes, stands]);
+
+  const [crawlStops, setCrawlStops] = useState<MapStand[]>(initialStops);
+  const [crawlActive, setCrawlActive] = useState(false);
+  const [crawlLegs, setCrawlLegs] = useState<
+    Array<{
+      order: number;
+      code: string;
+      name: string;
+      distanceMeters: number;
+      durationSeconds: number;
+    }>
+  >([]);
+  const autoStartedStopsRef = useRef(false);
+
+  const routeStopOrder = useMemo(() => {
+    const map: Record<string, number> = {};
+    if (crawlActive && crawlLegs.length > 0) {
+      crawlLegs.forEach((leg) => {
+        map[leg.code] = leg.order;
+      });
+    } else {
+      crawlStops.forEach((s, idx) => {
+        map[s.code] = idx + 1;
+      });
+    }
+    return map;
+  }, [crawlActive, crawlLegs, crawlStops]);
 
   // Navigation route state
   const [isNavigating, setIsNavigating] = useState(false);
@@ -358,10 +406,86 @@ export function MapExplorerClient({
 
   const stopNavigation = () => {
     setIsNavigating(false);
+    setCrawlActive(false);
+    setCrawlLegs([]);
     setRouteCoords([]);
     setRouteDistance(null);
     setRouteDuration(null);
   };
+
+  const toggleCrawlStop = (stand: MapStand) => {
+    setCrawlActive(false);
+    setCrawlLegs([]);
+    setCrawlStops((prev) => {
+      if (prev.some((s) => s.code === stand.code)) {
+        return prev.filter((s) => s.code !== stand.code);
+      }
+      if (prev.length >= 4) {
+        return [...prev.slice(1), stand];
+      }
+      return [...prev, stand];
+    });
+  };
+
+  const startMultiStopNavigation = useCallback(
+    async (stopsOverride?: MapStand[]) => {
+      const targetStops = stopsOverride ?? crawlStops;
+      if (targetStops.length < 2) return;
+
+      let origin = userPosition;
+      if (!origin) {
+        origin = activeLocationObj
+          ? [
+              activeLocationObj.centerLat - 0.0012,
+              activeLocationObj.centerLng - 0.0005,
+            ]
+          : [-7.7729, 110.3827];
+        setGpsMode("simulated");
+        setUserPosition(origin);
+      }
+
+      setIsNavigating(false);
+      setCrawlActive(true);
+      setRouteLoading(true);
+
+      try {
+        const res = await fetch("/api/routing/multi", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from: origin,
+            stops: targetStops.map((s) => ({
+              code: s.code,
+              name: s.name,
+              lat: s.lat,
+              lng: s.lng,
+            })),
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setRouteCoords(data.coordinates ?? []);
+          setRouteDistance(data.distanceMeters ?? null);
+          setRouteDuration(data.durationSeconds ?? null);
+          setCrawlLegs(data.legs ?? []);
+          setRouteSource("multi-stop-optimizer");
+        }
+      } finally {
+        setRouteLoading(false);
+      }
+    },
+    [crawlStops, userPosition, activeLocationObj]
+  );
+
+  useEffect(() => {
+    if (autoStartedStopsRef.current) return;
+    if (initialStops.length >= 2) {
+      autoStartedStopsRef.current = true;
+      Promise.resolve().then(() => {
+        startMultiStopNavigation(initialStops);
+      });
+    }
+  }, [initialStops, startMultiStopNavigation]);
 
   // Simulated step-forward along the route to test live navigation progress
   const stepCloserAlongRoute = () => {
@@ -666,6 +790,88 @@ export function MapExplorerClient({
           </div>
         )}
 
+        {/* TITIK RUTE JAJAN (Multi-Stop Food Crawl Planner) */}
+        {(crawlStops.length > 0 || crawlActive) && (
+          <div className="pointer-events-auto mx-2.5 lg:m-4 lg:mb-0 p-3 bg-[#FFFDF7] border-[1.5px] border-[#17352B] rounded-2xl lg:rounded-none editorial-shadow-sm space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2A81D] border border-[#17352B] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
+                <Route className="w-3 h-3" /> TITIK RUTE JAJAN ({crawlStops.length}/4)
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCrawlStops([]);
+                  stopNavigation();
+                }}
+                className="text-[10px] font-extrabold uppercase text-[#C7432B] hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+
+            {crawlActive && crawlLegs.length > 0 ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-black text-[#C7432B]">
+                  <span>Total: {routeDistance ?? 0} meter</span>
+                  <span>{formatDuration(routeDuration)}</span>
+                </div>
+                <div className="space-y-1">
+                  {crawlLegs.map((leg) => (
+                    <div
+                      key={leg.code}
+                      className="flex items-center justify-between text-[11px] bg-[#FBF3DF] border border-[#17352B]/30 px-2.5 py-1"
+                    >
+                      <span className="font-bold truncate">
+                        {leg.order}. {leg.code} – {leg.name}
+                      </span>
+                      <span className="shrink-0 font-black text-[#17352B]/75 ml-2">
+                        +{leg.distanceMeters}m
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {crawlStops.map((s, idx) => (
+                  <button
+                    key={s.code}
+                    type="button"
+                    onClick={() => toggleCrawlStop(s)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#FBF3DF] px-2.5 py-0.5 text-[10px] font-bold cursor-pointer hover:bg-[#C7432B] hover:text-[#FFFDF7]"
+                  >
+                    <span>
+                      {idx + 1}. {s.code}
+                    </span>
+                    <X className="w-3 h-3" />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              {crawlStops.length >= 2 ? (
+                <button
+                  type="button"
+                  onClick={() => startMultiStopNavigation()}
+                  disabled={routeLoading}
+                  className="flex-1 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] py-2 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#17352B] transition-colors cursor-pointer"
+                >
+                  {routeLoading
+                    ? "Mengurutkan Rute..."
+                    : crawlActive
+                    ? "Urutkan Ulang Rute"
+                    : "Urutkan & Mulai Rute Jajan →"}
+                </button>
+              ) : (
+                <p className="text-[11px] font-semibold text-[#17352B]/70">
+                  Pilih minimal 2 lapak (maks. 4) untuk mengurutkan rute jalan kaki.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Selected Stand Desktop Panel OR Stand List */}
         <div className="hidden lg:block p-4 space-y-3 flex-1">
           {selectedStand ? (
@@ -786,6 +992,25 @@ export function MapExplorerClient({
                   {t("menuStock")} <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
+              <button
+                type="button"
+                onClick={() => toggleCrawlStop(selectedStand)}
+                className={`w-full inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] py-2 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
+                  crawlStops.some((s) => s.code === selectedStand.code)
+                    ? "bg-[#17624A] text-[#FFFDF7]"
+                    : "bg-[#FBF3DF] text-[#17352B] hover:bg-[#F2A81D]"
+                }`}
+              >
+                {crawlStops.some((s) => s.code === selectedStand.code) ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" /> Di Rute Jajan (Klik Hapus)
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5" /> Tambah ke Titik Rute Jajan
+                  </>
+                )}
+              </button>
             </div>
           ) : (
             <div className="space-y-2">
@@ -816,7 +1041,24 @@ export function MapExplorerClient({
                       {stand.category.name} · {stand.zone.code}
                     </p>
                   </div>
-                  <span className="text-xs font-black shrink-0">→</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleCrawlStop(stand);
+                      }}
+                      title="Tambah ke Titik Rute Jajan"
+                      className={`px-2 py-1 rounded-full border border-[#17352B] text-[10px] font-extrabold uppercase cursor-pointer ${
+                        crawlStops.some((s) => s.code === stand.code)
+                          ? "bg-[#17624A] text-[#FFFDF7]"
+                          : "bg-[#FBF3DF] hover:bg-[#F2A81D]"
+                      }`}
+                    >
+                      {crawlStops.some((s) => s.code === stand.code) ? "✓ Rute" : "+ Rute"}
+                    </button>
+                    <span className="text-xs font-black">→</span>
+                  </div>
                 </button>
               ))}
             </div>
@@ -831,6 +1073,7 @@ export function MapExplorerClient({
           zones={visibleZones}
           stands={filteredStands}
           selectedStandCode={selectedStand?.code}
+          routeStopOrder={routeStopOrder}
           userPosition={userPosition}
           routeCoords={routeCoords}
           pickLocationMode={pickUserMode}
@@ -975,26 +1218,32 @@ export function MapExplorerClient({
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
                     onClick={isNavigating ? stopNavigation : startNavigation}
-                    className={`rounded-full border-[1.5px] border-[#17352B] py-2.5 text-[11px] font-extrabold uppercase tracking-wider ${
-                      isNavigating
-                        ? "bg-[#C7432B] text-[#FFFDF7]"
-                        : "bg-[#C7432B] text-[#FFFDF7]"
-                    }`}
+                    className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] py-2.5 text-[10px] font-extrabold uppercase tracking-wider"
                   >
                     {isNavigating ? t("stop") : t("navigateHere")}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleCrawlStop(selectedStand)}
+                    className={`rounded-full border-[1.5px] border-[#17352B] py-2.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                      crawlStops.some((s) => s.code === selectedStand.code)
+                        ? "bg-[#17624A] text-[#FFFDF7]"
+                        : "bg-[#F2A81D] text-[#17352B]"
+                    }`}
+                  >
+                    {crawlStops.some((s) => s.code === selectedStand.code)
+                      ? "✓ Rute"
+                      : "+ Rute Jajan"}
+                  </button>
                   <Link
                     href={`/stands/${selectedStand.code}`}
-                    className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] py-2.5 text-[11px] font-extrabold uppercase tracking-wider"
+                    className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] py-2.5 text-[10px] font-extrabold uppercase tracking-wider"
                   >
-                    {t("menuStock")}
-                    {selectedStand.minPrice
-                      ? ` · ${formatIDR(selectedStand.minPrice)}`
-                      : ""}
+                    Detail
                   </Link>
                 </div>
               </>
