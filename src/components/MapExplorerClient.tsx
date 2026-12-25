@@ -31,12 +31,13 @@ import { StandStatusBadge } from "./StatusBadge";
 import { BookmarkButton } from "./BookmarkButton";
 import { formatIDR } from "@/lib/stand-status";
 import { useLanguage } from "@/lib/i18n";
+import { LoadingScreen } from "./LoadingScreen";
 
 const SunmorMap = dynamic(() => import("./SunmorMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full flex items-center justify-center bg-[#FBF3DF] text-xs font-extrabold uppercase tracking-widest">
-      Memuat peta Sunmor... / Loading map...
+    <div className="w-full h-full flex items-center justify-center bg-[#FBF3DF]">
+      <LoadingScreen compact subtitle="Memuat peta interaktif..." />
     </div>
   ),
 });

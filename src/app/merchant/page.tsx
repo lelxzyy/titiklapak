@@ -17,9 +17,9 @@ import {
   Save,
   Eye,
   Package,
-  Loader2,
   ExternalLink,
 } from "lucide-react";
+import { LoadingScreen } from "@/components/LoadingScreen";
 
 const SunmorMap = dynamic(() => import("@/components/SunmorMap"), {
   ssr: false,
@@ -290,9 +290,7 @@ export default function MerchantDashboardPage() {
   if (loading) {
     return (
       <Shell>
-        <div className="p-16 flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-widest">
-          <Loader2 className="w-4 h-4 animate-spin" /> Loading Merchant Dashboard...
-        </div>
+        <LoadingScreen subtitle="Memuat Dashboard Lapak..." />
       </Shell>
     );
   }

@@ -15,8 +15,8 @@ import {
   MapPin,
   LogOut,
   LogIn,
-  Loader2,
 } from "lucide-react";
+import { LoadingScreen } from "@/components/LoadingScreen";
 
 interface AccountUser {
   id: string;
@@ -54,8 +54,8 @@ export default function AccountPage() {
     <Shell>
       <section className="px-5 sm:px-10 py-10 sm:py-12 max-w-2xl mx-auto">
         {loading ? (
-          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-12 flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-widest">
-            <Loader2 className="w-4 h-4 animate-spin" /> Memuat Akun...
+          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] rounded-3xl p-8">
+            <LoadingScreen compact subtitle="Memuat data akun..." />
           </div>
         ) : !user ? (
           <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow p-8 text-center space-y-4">

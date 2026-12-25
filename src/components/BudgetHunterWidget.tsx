@@ -272,9 +272,14 @@ export function BudgetHunterWidget({
 
       {/* Results */}
       {loading ? (
-        <div className="py-8 flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-wider text-ink-2">
-          <Loader2 className="w-4 h-4 animate-spin" />{" "}
-          {isEn ? "Finding Best Matches..." : "Mencari Pilihan Terbaik..."}
+        <div className="py-6 flex flex-col items-center justify-center gap-1 text-center">
+          <div className="flex items-center gap-2 text-xs font-black text-ink">
+            <Loader2 className="w-4 h-4 animate-spin text-brick" />
+            <span>Tunggu yaaa...</span>
+          </div>
+          <span className="text-[11px] font-semibold text-ink-2">
+            {isEn ? "Finding Best Matches..." : "Mencari pilihan terbaik sesuai budget..."}
+          </span>
         </div>
       ) : isEmpty ? (
         <div className="border-2 border-line rounded-2xl bg-paper p-6 text-center space-y-1">

@@ -3,12 +3,13 @@
 import dynamic from "next/dynamic";
 import type { MapStand, MapZone } from "./SunmorMap";
 import type { LatLng } from "@/lib/sunmor-graph";
+import { LoadingScreen } from "./LoadingScreen";
 
 const SunmorMap = dynamic(() => import("./SunmorMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full min-h-[300px] wayfinding-grid flex items-center justify-center text-sm font-bold text-ink-2">
-      Memuat peta Sunmor UGM…
+    <div className="w-full h-full min-h-[300px] wayfinding-grid flex items-center justify-center">
+      <LoadingScreen compact subtitle="Memuat peta Sunmor UGM..." />
     </div>
   ),
 });

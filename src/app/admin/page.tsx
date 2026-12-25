@@ -15,10 +15,10 @@ import {
   CheckCircle,
   Star,
   Trash2,
-  Loader2,
   Plus,
   Save,
 } from "lucide-react";
+import { LoadingScreen } from "@/components/LoadingScreen";
 
 interface AdminOverview {
   stats: {
@@ -273,9 +273,7 @@ export default function AdminDashboardPage() {
   if (loading || !data) {
     return (
       <Shell>
-        <div className="p-16 flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-widest">
-          <Loader2 className="w-4 h-4 animate-spin" /> Loading Admin Console...
-        </div>
+        <LoadingScreen subtitle="Memuat Admin Console..." />
       </Shell>
     );
   }
