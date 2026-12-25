@@ -90,6 +90,17 @@ export function ChatbotWidget() {
     };
   }, [open, tucked, input, messages.length, resetIdleTimer]);
 
+  // Auto-sleep / menyamping saat pengguna mulai scrolling
+  useEffect(() => {
+    const onScroll = () => {
+      if (!open && !draggingLauncher) {
+        setTucked(true);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [open, draggingLauncher]);
+
   const copy = {
     id: {
       name: "Titi AI",
@@ -482,10 +493,73 @@ export function ChatbotWidget() {
         </section>
       )}
 
-      {/* Draggable & Auto-Sleep Floating Launcher (Desktop & Mobile) */}
+      {/* Mobile: Draggable & Auto-Sleep Side Tab */}
+      {!open && (
+        <button
+          type="button"
+          aria-label={copy.openLabel}
+          title={copy.openLabel}
+          onPointerDown={onLauncherPointerDown}
+          onPointerMove={onLauncherPointerMove}
+          onPointerUp={onLauncherPointerUp}
+          className={`md:hidden flex items-center gap-1.5 border-2 border-ink bg-[#f7e3b3] shadow-[0_6px_20px_rgba(23,53,43,0.35)] select-none touch-none ${
+            draggingLauncher ? "cursor-grabbing scale-105" : "cursor-grab"
+          } ${
+            draggingLauncher
+              ? "rounded-full p-2"
+              : side === "left"
+              ? "rounded-r-full border-l-0 pl-3 pr-2.5 py-2"
+              : "rounded-l-full border-r-0 pl-2 pr-3 py-2"
+          }`}
+          style={{
+            position: "fixed",
+            zIndex: 70,
+            ...(launcherDragPos
+              ? { left: launcherDragPos.x, top: launcherDragPos.y }
+              : {
+                  bottom: bottomOffset,
+                  ...(side === "left" ? { left: 0 } : { right: 0 }),
+                  transform: tucked
+                    ? side === "left"
+                      ? "translateX(-62%)"
+                      : "translateX(62%)"
+                    : "translateX(8%)",
+                  opacity: tucked ? 0.78 : 1,
+                  transition: "transform 0.28s ease, opacity 0.28s ease",
+                }),
+          }}
+        >
+          {side === "right" && !draggingLauncher && (
+            <ChevronLeft className="w-4 h-4 text-ink shrink-0" />
+          )}
+          <span className="relative grid place-items-center w-10 h-10 rounded-full border-2 border-ink bg-card overflow-hidden shrink-0">
+            <Image
+              src="/titiklapak-logo-teal.png"
+              alt=""
+              width={176}
+              height={176}
+              style={{ width: 32, height: 32, objectFit: "contain" }}
+            />
+            {tucked && (
+              <span className="absolute -top-0.5 -right-0.5 rounded-full bg-ink text-white text-[8px] font-black px-1 leading-tight">
+                zZ
+              </span>
+            )}
+          </span>
+          {!tucked && !draggingLauncher && (
+            <span className="text-xs font-semibold text-ink">Titi</span>
+          )}
+          {side === "left" && !draggingLauncher && (
+            <ChevronRight className="w-4 h-4 text-ink shrink-0" />
+          )}
+        </button>
+      )}
+
+      {/* Desktop: Tombol bulat seperti awal (bisa digeser & auto-sleep redup) */}
       <button
         type="button"
         aria-label={open ? copy.closeLabel : copy.openLabel}
+        aria-expanded={open}
         title={open ? copy.closeLabel : copy.openLabel}
         onMouseEnter={() => {
           if (tucked) setTucked(false);
@@ -494,14 +568,8 @@ export function ChatbotWidget() {
         onPointerDown={onLauncherPointerDown}
         onPointerMove={onLauncherPointerMove}
         onPointerUp={onLauncherPointerUp}
-        className={`flex items-center gap-1.5 border-2 border-ink bg-[#f7e3b3] shadow-[0_6px_20px_rgba(23,53,43,0.32)] select-none touch-none ${
+        className={`group hidden md:flex items-center select-none touch-none ${
           draggingLauncher ? "cursor-grabbing scale-105" : "cursor-grab"
-        } ${
-          draggingLauncher
-            ? "rounded-full p-2"
-            : side === "left"
-            ? "rounded-r-full border-l-0 pl-3 pr-2.5 py-2"
-            : "rounded-l-full border-r-0 pl-2 pr-3 py-2"
         }`}
         style={{
           position: "fixed",
@@ -509,47 +577,40 @@ export function ChatbotWidget() {
           ...(launcherDragPos
             ? { left: launcherDragPos.x, top: launcherDragPos.y }
             : {
-                bottom: bottomOffset,
-                ...(side === "left" ? { left: 0 } : { right: 0 }),
-                transform: tucked
-                  ? side === "left"
-                    ? "translateX(-58%)"
-                    : "translateX(58%)"
-                  : "translateX(0%)",
-                opacity: tucked ? 0.78 : 1,
-                transition: "transform 0.3s ease, opacity 0.3s ease",
+                bottom: 24,
+                ...(side === "left" ? { left: 16 } : { right: 16 }),
+                opacity: !open && tucked ? 0.65 : 1,
+                transition: "opacity 0.28s ease, transform 0.28s ease",
               }),
         }}
       >
-        {side === "right" && !draggingLauncher && (
-          <ChevronLeft className="w-4 h-4 text-ink shrink-0" />
+        {side === "right" && (
+          <span className="mr-2 whitespace-nowrap rounded-full border-2 border-ink bg-ink text-white text-sm font-semibold px-4 py-2 opacity-0 pointer-events-none transition-opacity duration-200 group-hover:opacity-100">
+            {open ? copy.closeLabel : copy.openLabel}
+          </span>
         )}
-        <span className="relative grid place-items-center w-10 h-10 rounded-full border-2 border-ink bg-card overflow-hidden shrink-0">
+        <span className="relative grid place-items-center w-[60px] h-[60px] rounded-full border-2 border-ink bg-[#f7e3b3] shadow-[0_6px_0_rgba(23,53,43,0.85),0_14px_30px_rgba(23,53,43,0.3)] hover:-translate-y-0.5 transition-transform">
           <Image
             src="/titiklapak-logo-teal.png"
             alt=""
             width={176}
             height={176}
-            style={{ width: 32, height: 32, objectFit: "contain" }}
+            style={{ width: 46, height: 46, objectFit: "contain" }}
           />
-          {tucked && (
-            <span className="absolute -top-0.5 -right-0.5 rounded-full bg-ink text-white text-[8px] font-black px-1 leading-tight">
-              zZ
-            </span>
-          )}
-        </span>
-        {!tucked && !draggingLauncher && (
-          <span className="text-xs font-bold text-ink flex items-center gap-1 pr-0.5">
-            Titi
+          <span className="absolute -top-1 -right-1 grid place-items-center w-5 h-5 rounded-full border-2 border-ink bg-brick text-white">
             {open ? (
-              <X className="w-3.5 h-3.5 text-brick" />
+              <X className="w-3 h-3" />
+            ) : !open && tucked ? (
+              <Moon className="w-2.5 h-2.5" />
             ) : (
-              <Sparkles className="w-3.5 h-3.5 text-brick" />
+              <Sparkles className="w-3 h-3" />
             )}
           </span>
-        )}
-        {side === "left" && !draggingLauncher && (
-          <ChevronRight className="w-4 h-4 text-ink shrink-0" />
+        </span>
+        {side === "left" && (
+          <span className="ml-2 whitespace-nowrap rounded-full border-2 border-ink bg-ink text-white text-sm font-semibold px-4 py-2 opacity-0 pointer-events-none transition-opacity duration-200 group-hover:opacity-100">
+            {open ? copy.closeLabel : copy.openLabel}
+          </span>
         )}
       </button>
     </>

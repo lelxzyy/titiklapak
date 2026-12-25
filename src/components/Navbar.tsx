@@ -141,7 +141,7 @@ export function Navbar() {
     }`;
 
   const bottomClass = (active: boolean) =>
-    `relative flex flex-col items-center gap-0.5 px-2.5 py-1 pb-1.5 rounded-lg text-[10px] font-semibold ${
+    `relative flex flex-col items-center gap-0.5 px-3.5 py-1 pb-1.5 rounded-lg text-[11px] font-semibold ${
       active ? "text-sun" : "text-white"
     }`;
 
@@ -386,9 +386,9 @@ export function Navbar() {
         )}
       </header>
 
-      {/* Navigasi bawah khusus HP: pengunjung Sunmor membuka dari ponsel di lokasi */}
+      {/* Navigasi bawah khusus HP: hanya menu utama (Beranda, Cari, Peta, Akun); lainnya di shortcut garis 3 */}
       <nav
-        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 bg-ink text-white rounded-full px-2 py-1.5 flex items-center gap-1 shadow-[0_12px_30px_rgba(0,0,0,0.28)]"
+        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 bg-ink text-white rounded-full px-3 py-1.5 flex items-center gap-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.28)]"
         aria-label="Navigasi bawah"
       >
         <Link href="/" className={bottomClass(pathname === "/")}>
@@ -399,12 +399,6 @@ export function Navbar() {
         </Link>
         <Link href="/map" className={bottomClass(pathname.startsWith("/map"))}>
           <MapPin className="w-4 h-4" />{t("navMapShort")}{pathname.startsWith("/map") && <SelectedDot colorClass="bg-sun" />}
-        </Link>
-        <Link href="/quest" className={bottomClass(pathname.startsWith("/quest"))}>
-          <Award className="w-4 h-4" />Quest{pathname.startsWith("/quest") && <SelectedDot colorClass="bg-sun" />}
-        </Link>
-        <Link href="/saved" className={bottomClass(pathname.startsWith("/saved"))}>
-          <Bookmark className="w-4 h-4" />{t("navSaved")}{pathname.startsWith("/saved") && <SelectedDot colorClass="bg-sun" />}
         </Link>
         <Link href={user ? dashboardHref : "/login"} className={bottomClass(pathname.startsWith("/login") || pathname.startsWith("/merchant") || pathname.startsWith("/account"))}>
           <User className="w-4 h-4" />{!authReady || user ? t("navAccount") : t("login")}{(pathname.startsWith("/login") || pathname.startsWith("/merchant") || pathname.startsWith("/account")) && <SelectedDot colorClass="bg-sun" />}
