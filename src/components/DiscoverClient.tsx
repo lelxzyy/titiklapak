@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Search, RotateCcw } from "lucide-react";
+import { Search, RotateCcw, SlidersHorizontal, ChevronDown } from "lucide-react";
 import { StandCard, type StandCardData } from "./StandCard";
 import { useLanguage } from "@/lib/i18n";
 
@@ -68,6 +68,9 @@ export function DiscoverClient({
   const [locationSlug, setLocationSlug] = useState(initialLocation);
   const [maxPrice, setMaxPrice] = useState("");
   const [sort, setSort] = useState("code");
+  const [filterOpen, setFilterOpen] = useState(
+    initialCategory !== "all" || initialStatus !== "ALL" || initialLocation !== "ALL"
+  );
 
   const filtered = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -97,9 +100,15 @@ export function DiscoverClient({
     return list;
   }, [stands, q, category, zone, status, locationSlug, maxPrice, sort]);
 
-  const hasFilter =
-    q || category !== "all" || zone !== "ALL" || status !== "ALL" ||
-    locationSlug !== "ALL" || maxPrice;
+  const activeFilterCount =
+    (category !== "all" ? 1 : 0) +
+    (zone !== "ALL" ? 1 : 0) +
+    (status !== "ALL" ? 1 : 0) +
+    (locationSlug !== "ALL" ? 1 : 0) +
+    (maxPrice ? 1 : 0) +
+    (sort !== "code" ? 1 : 0);
+
+  const hasFilter = Boolean(q || activeFilterCount > 0);
 
   function resetFilters() {
     setQ(""); setCategory("all"); setZone("ALL"); setStatus("ALL");
@@ -115,64 +124,90 @@ export function DiscoverClient({
 
   return (
     <div className="space-y-6">
-      {/* Panel pencarian & filter */}
-      <div className="bg-card border-2 border-ink rounded-3xl p-5 sm:p-6 shadow-[0_4px_0_rgba(23,53,43,0.85)] space-y-4">
-        <div className="relative">
-          <Search className="w-5 h-5 text-ink-2 absolute left-4 top-1/2 -translate-y-1/2" />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t("searchPlaceholderCatalog")}
-            aria-label={t("searchAria")}
-            className="w-full h-12 pl-12 pr-4 rounded-full border-2 border-line bg-paper-2 text-[15px] font-medium focus:outline-none focus:border-leaf"
-          />
-        </div>
+      {/* Panel pencarian & tombol filter */}
+      <div className="bg-card border-2 border-ink rounded-3xl p-3.5 sm:p-5 shadow-[0_4px_0_rgba(23,53,43,0.85)] space-y-3.5">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 sm:w-5 sm:h-5 text-ink-2 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t("searchPlaceholderCatalog")}
+              aria-label={t("searchAria")}
+              className="w-full h-11 sm:h-12 pl-10 sm:pl-12 pr-3 sm:pr-4 rounded-full border-2 border-line bg-paper-2 text-sm sm:text-[15px] font-medium focus:outline-none focus:border-leaf"
+            />
+          </div>
 
-        <div className="flex flex-wrap gap-2" aria-label="Filter kategori">
-          <button type="button" onClick={() => setCategory("all")} className={chipClass(category === "all")}>
-            {t("all")} ({stands.length})
+          <button
+            type="button"
+            onClick={() => setFilterOpen((v) => !v)}
+            aria-expanded={filterOpen}
+            className={`inline-flex items-center gap-1.5 h-11 sm:h-12 px-3.5 sm:px-4 rounded-full border-2 border-ink text-xs sm:text-sm font-extrabold shrink-0 cursor-pointer transition-colors ${
+              filterOpen || activeFilterCount > 0
+                ? "bg-ink text-white"
+                : "bg-sun text-ink hover:bg-sun/85"
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            <span>Filter</span>
+            {activeFilterCount > 0 && (
+              <span className="grid place-items-center min-w-[18px] h-[18px] px-1 rounded-full bg-sun text-ink text-[10px] font-black leading-none">
+                {activeFilterCount}
+              </span>
+            )}
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${filterOpen ? "rotate-180" : ""}`} />
           </button>
-          {categories.map((c) => (
-            <button key={c.id} type="button" onClick={() => setCategory(c.slug)} className={chipClass(category === c.slug)}>
-              {categoryName(c.slug, c.name)}
-            </button>
-          ))}
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
-          <select value={locationSlug} onChange={(e) => setLocationSlug(e.target.value)} className={selectClass} aria-label="Filter kawasan">
-            <option value="ALL">{t("allAreas")}</option>
-            {locations.map((loc) => (
-              <option key={loc.id} value={loc.slug}>{loc.name}</option>
-            ))}
-          </select>
-          <select value={zone} onChange={(e) => setZone(e.target.value)} className={selectClass} aria-label="Filter zona">
-            <option value="ALL">{t("allZones")}</option>
-            {zones.map((z) => (
-              <option key={z.id} value={z.code}>{z.name.split("–")[0].trim()}</option>
-            ))}
-          </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass} aria-label="Filter status">
-            <option value="ALL">{t("allStatuses")}</option>
-            <option value="OPEN">{t("statusOpen")}</option>
-            <option value="NOT_OPEN_YET">{t("statusNotYet")}</option>
-            <option value="CLOSED">{t("statusClosed")}</option>
-            <option value="TEMPORARILY_UNAVAILABLE">{t("statusHoliday")}</option>
-            <option value="RELOCATED">{t("statusRelocated")}</option>
-          </select>
-          <select value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className={selectClass} aria-label="Filter harga maksimum">
-            <option value="">{t("allPrices")}</option>
-            <option value="10000">{t("startsUnder", { price: "10.000" })}</option>
-            <option value="15000">{t("startsUnder", { price: "15.000" })}</option>
-            <option value="25000">{t("startsUnder", { price: "25.000" })}</option>
-          </select>
-          <select value={sort} onChange={(e) => setSort(e.target.value)} className={selectClass} aria-label="Urutkan hasil">
-            <option value="code">{t("sortCode")}</option>
-            <option value="cheap">{t("sortCheap")}</option>
-            <option value="name">{t("sortName")}</option>
-          </select>
-        </div>
+        {filterOpen && (
+          <div className="pt-2 border-t border-dashed border-line space-y-3">
+            <div className="flex flex-wrap gap-1.5 sm:gap-2" aria-label="Filter kategori">
+              <button type="button" onClick={() => setCategory("all")} className={chipClass(category === "all")}>
+                {t("all")} ({stands.length})
+              </button>
+              {categories.map((c) => (
+                <button key={c.id} type="button" onClick={() => setCategory(c.slug)} className={chipClass(category === c.slug)}>
+                  {categoryName(c.slug, c.name)}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+              <select value={locationSlug} onChange={(e) => setLocationSlug(e.target.value)} className={selectClass} aria-label="Filter kawasan">
+                <option value="ALL">{t("allAreas")}</option>
+                {locations.map((loc) => (
+                  <option key={loc.id} value={loc.slug}>{loc.name}</option>
+                ))}
+              </select>
+              <select value={zone} onChange={(e) => setZone(e.target.value)} className={selectClass} aria-label="Filter zona">
+                <option value="ALL">{t("allZones")}</option>
+                {zones.map((z) => (
+                  <option key={z.id} value={z.code}>{z.name.split("–")[0].trim()}</option>
+                ))}
+              </select>
+              <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass} aria-label="Filter status">
+                <option value="ALL">{t("allStatuses")}</option>
+                <option value="OPEN">{t("statusOpen")}</option>
+                <option value="NOT_OPEN_YET">{t("statusNotYet")}</option>
+                <option value="CLOSED">{t("statusClosed")}</option>
+                <option value="TEMPORARILY_UNAVAILABLE">{t("statusHoliday")}</option>
+                <option value="RELOCATED">{t("statusRelocated")}</option>
+              </select>
+              <select value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className={selectClass} aria-label="Filter harga maksimum">
+                <option value="">{t("allPrices")}</option>
+                <option value="10000">{t("startsUnder", { price: "10.000" })}</option>
+                <option value="15000">{t("startsUnder", { price: "15.000" })}</option>
+                <option value="25000">{t("startsUnder", { price: "25.000" })}</option>
+              </select>
+              <select value={sort} onChange={(e) => setSort(e.target.value)} className={`${selectClass} col-span-2 lg:col-span-1`} aria-label="Urutkan hasil">
+                <option value="code">{t("sortCode")}</option>
+                <option value="cheap">{t("sortCheap")}</option>
+                <option value="name">{t("sortName")}</option>
+              </select>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center justify-between gap-3">
