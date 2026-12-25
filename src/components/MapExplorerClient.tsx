@@ -90,9 +90,18 @@ export function MapExplorerClient({
     [initialStandCode, stands]
   );
 
+  const uniqueLocations = useMemo(() => {
+    const seen = new Set<string>();
+    return locations.filter((loc) => {
+      if (seen.has(loc.slug)) return false;
+      seen.add(loc.slug);
+      return true;
+    });
+  }, [locations]);
+
   const activeLocationObj = useMemo(
-    () => locations.find((l) => l.slug === selectedLocation) ?? null,
-    [locations, selectedLocation]
+    () => uniqueLocations.find((l) => l.slug === selectedLocation) ?? null,
+    [uniqueLocations, selectedLocation]
   );
 
   const activeBoundaryPolygon = useMemo(() => {
@@ -531,34 +540,22 @@ export function MapExplorerClient({
             </h1>
           </div>
 
-          {/* Location Switcher */}
-          {locations.length > 0 && (
-            <div className={`${showFiltersMobile ? "flex" : "hidden"} lg:flex flex-wrap gap-1.5 pb-0.5`}>
-              <button
-                type="button"
-                onClick={() => handleSelectLocation("all")}
-                className={`shrink-0 max-w-full rounded-full border-[1.5px] border-[#17352B] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-left leading-tight cursor-pointer ${
-                  selectedLocation === "all"
-                    ? "bg-[#17352B] text-[#FBF3DF]"
-                    : "bg-[#FBF3DF] text-[#17352B]"
-                }`}
+          {/* Location Switcher (compact dropdown) */}
+          {uniqueLocations.length > 0 && (
+            <div className={`${showFiltersMobile ? "block" : "hidden"} lg:block`}>
+              <select
+                value={selectedLocation}
+                onChange={(e) => handleSelectLocation(e.target.value)}
+                aria-label={t("allLocations")}
+                className="w-full rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#17352B] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C7432B]"
               >
-                {t("allLocations")}
-              </button>
-              {locations.map((loc) => (
-                <button
-                  key={loc.id}
-                  type="button"
-                  onClick={() => handleSelectLocation(loc.slug)}
-                  className={`shrink-0 max-w-full rounded-full border-[1.5px] border-[#17352B] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-left leading-tight cursor-pointer ${
-                    selectedLocation === loc.slug
-                      ? "bg-[#C7432B] text-[#FFFDF7]"
-                      : "bg-[#FBF3DF] text-[#17352B]"
-                  }`}
-                >
-                  {loc.name}
-                </button>
-              ))}
+                <option value="all">{t("allLocations")}</option>
+                {uniqueLocations.map((loc) => (
+                  <option key={loc.id} value={loc.slug}>
+                    {loc.name}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
 
@@ -630,7 +627,7 @@ export function MapExplorerClient({
             <button
               type="button"
               onClick={activateLiveGps}
-              className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
+              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
                 gpsMode === "live"
                   ? "bg-[#17624A] text-[#FFFDF7]"
                   : "bg-[#17352B] text-[#FBF3DF] hover:bg-[#C7432B]"
@@ -643,7 +640,7 @@ export function MapExplorerClient({
             <button
               type="button"
               onClick={activateSimulatedGps}
-              className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                 gpsMode === "simulated"
                   ? "bg-[#F2A81D] text-[#17352B]"
                   : "bg-[#FBF3DF] text-[#17352B] hover:bg-[#F2A81D]"
@@ -656,7 +653,7 @@ export function MapExplorerClient({
             <button
               type="button"
               onClick={() => setPickUserMode((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                 pickUserMode
                   ? "bg-[#C7432B] text-[#FFFDF7]"
                   : "bg-[#FFFDF7] text-[#17352B] hover:bg-[#FBF3DF]"
@@ -684,11 +681,11 @@ export function MapExplorerClient({
             <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#17352B]/70 mb-1.5">
               {t("categoryCount", { n: filteredStands.length })}
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-nowrap lg:flex-wrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
               <button
                 type="button"
                 onClick={() => setSelectedCategory("all")}
-                className={`rounded-full border-[1.5px] border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                className={`shrink-0 rounded-full border-[1.5px] border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
                   selectedCategory === "all"
                     ? "bg-[#17352B] text-[#FBF3DF]"
                     : "bg-[#FFFDF7]"
@@ -701,14 +698,14 @@ export function MapExplorerClient({
                   key={c.id}
                   type="button"
                   onClick={() => setSelectedCategory(c.slug)}
-                  className={`rounded-full border-[1.5px] border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                  className={`shrink-0 rounded-full border-[1.5px] border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
                     selectedCategory === c.slug
                       ? "bg-[#C7432B] text-[#FFFDF7]"
                       : "bg-[#FFFDF7]"
                   }`}
                 >
-{categoryName(c.slug, c.name)}
-              </button>
+                  {categoryName(c.slug, c.name)}
+                </button>
               ))}
             </div>
           </div>
