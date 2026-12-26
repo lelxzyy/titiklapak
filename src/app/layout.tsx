@@ -13,9 +13,9 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "TitikLapak — Peta Booth UMKM Sunmor UGM",
+  title: "TitikLapak — Peta Booth UMKM Sunmor Yogyakarta",
   description:
-    "Temukan booth UMKM Sunmor UGM tanpa muter-muter: katalog menu dan harga, kode stand, pembagian zona, status buka sesuai jadwal, dan estimasi rute jalan kaki.",
+    "Temukan booth UMKM di 6 kawasan Sunmor Yogyakarta (UGM, Stadion Maguwoharjo, SSA Bantul, Jl. Jenderal Sudirman, Malioboro, dan Denggung) lengkap dengan kode stand, peta zona jalan, dan rute jalan kaki.",
 };
 
 export default function RootLayout({

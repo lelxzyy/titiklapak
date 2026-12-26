@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bookmark } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 
 // Lightweight shared client cache so StandCards don't each fire /api/bookmarks
 let cachedCodes: Set<string> | null = null;
@@ -58,6 +59,7 @@ export function BookmarkButton({
   className?: string;
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [saved, setSaved] = useState<boolean>(Boolean(initialBookmarked));
   const [busy, setBusy] = useState(false);
 
@@ -117,15 +119,15 @@ export function BookmarkButton({
         type="button"
         onClick={handleToggle}
         disabled={busy}
-        aria-label={saved ? "Hapus dari Tersimpan" : "Simpan Stand"}
-        className={`inline-flex items-center justify-center gap-2 rounded-full border-[1.5px] border-[#17352B] px-5 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em] transition-colors cursor-pointer ${
+        aria-label={saved ? t("removeSavedAria") : t("saveStandAria")}
+        className={`inline-flex items-center justify-center gap-2 rounded-full border-2 border-[#17352B] px-5 py-3 text-xs font-extrabold uppercase tracking-[0.1em] transition-colors cursor-pointer ${
           saved
             ? "bg-[#C7432B] text-[#FFFDF7]"
             : "bg-[#FFFDF7] text-[#17352B] hover:bg-[#F2A81D]"
         } ${className}`}
       >
         <Bookmark className={`w-4 h-4 ${saved ? "fill-current" : ""}`} />
-        {saved ? "TERSIMPAN" : "SIMPAN"}
+        {saved ? t("savedBtn") : t("saveBtn")}
       </button>
     );
   }
@@ -135,8 +137,8 @@ export function BookmarkButton({
       type="button"
       onClick={handleToggle}
       disabled={busy}
-      title={saved ? "Hapus Bookmark" : "Simpan Stand"}
-      aria-label={saved ? "Hapus Bookmark" : "Simpan Stand"}
+      title={saved ? t("removeSavedAria") : t("saveStandAria")}
+      aria-label={saved ? t("removeSavedAria") : t("saveStandAria")}
       className={`h-8 w-8 rounded-full border-[1.5px] border-[#17352B] flex items-center justify-center transition-colors cursor-pointer ${
         saved
           ? "bg-[#C7432B] text-[#FFFDF7]"

@@ -68,6 +68,7 @@ export interface MapStand {
 
 interface SunmorMapProps {
   boundaryPolygon: LatLng[];
+  extraBoundaries?: LatLng[][];
   zones: MapZone[];
   stands: MapStand[];
   selectedStandCode?: string | null;
@@ -78,12 +79,16 @@ interface SunmorMapProps {
   onSelectStand?: (stand: MapStand) => void;
   onMapClick?: (lat: number, lng: number) => void;
   centerOverride?: LatLng | null;
+  zoomOverride?: number | null;
+  fitBoundsTrigger?: string | number | null;
   zoom?: number;
   interactive?: boolean;
+  youAreHereLabel?: string;
 }
 
 export default function SunmorMap({
   boundaryPolygon,
+  extraBoundaries = [],
   zones,
   stands,
   selectedStandCode,
@@ -94,8 +99,11 @@ export default function SunmorMap({
   onSelectStand,
   onMapClick,
   centerOverride,
+  zoomOverride = null,
+  fitBoundsTrigger = null,
   zoom = 16,
   interactive = true,
+  youAreHereLabel = "Kamu di sini",
 }: SunmorMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -113,7 +121,7 @@ export default function SunmorMap({
     if (!containerRef.current || mapRef.current) return;
 
     const map = L.map(containerRef.current, {
-      center: centerOverride ?? [-7.7705, 110.3837],
+      center: centerOverride ?? [-7.7711, 110.3841],
       zoom,
       zoomControl: false,
       dragging: interactive,
@@ -128,6 +136,7 @@ export default function SunmorMap({
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors",
+      maxNativeZoom: 19,
       maxZoom: 20,
     }).addTo(map);
 
@@ -184,13 +193,40 @@ export default function SunmorMap({
     // jadi titik fokus digeser sedikit ke utara agar marker tujuan
     // tampil di area peta yang benar-benar terlihat.
     const isMobile = window.innerWidth < 1024;
-    const target: LatLng = isMobile
-      ? [centerOverride[0] - 0.00045, centerOverride[1]]
-      : centerOverride;
-    map.setView(target, Math.max(map.getZoom(), 17), {
+    const target: LatLng =
+      isMobile && (!zoomOverride || zoomOverride >= 16)
+        ? [centerOverride[0] - 0.00045, centerOverride[1]]
+        : centerOverride;
+    const nextZoom = zoomOverride ?? Math.max(map.getZoom(), 17);
+    map.setView(target, nextZoom, {
       animate: true,
     });
-  }, [centerOverride]);
+  }, [centerOverride, zoomOverride]);
+
+  // Fit bounds when switching locations / mini-map preview
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || fitBoundsTrigger === null || fitBoundsTrigger === undefined) return;
+    const allPolys =
+      extraBoundaries.length > 0
+        ? extraBoundaries
+        : boundaryPolygon.length >= 3
+        ? [boundaryPolygon]
+        : [];
+    if (allPolys.length === 0) return;
+    const flatPoints = allPolys.flat();
+    if (flatPoints.length < 3) return;
+    const bounds = L.latLngBounds(flatPoints as L.LatLngExpression[]);
+    if (bounds.isValid()) {
+      const isMobile = window.innerWidth < 1024;
+      map.fitBounds(bounds, {
+        paddingTopLeft: isMobile ? [24, 64] : [36, 36],
+        paddingBottomRight: isMobile ? [24, 40] : [36, 36],
+        maxZoom: extraBoundaries.length > 1 ? 13 : 17,
+        animate: true,
+      });
+    }
+  }, [fitBoundsTrigger, boundaryPolygon, extraBoundaries]);
 
   // Render Boundary & Zones
   useEffect(() => {
@@ -200,14 +236,23 @@ export default function SunmorMap({
     layers.boundary.clearLayers();
     layers.zones.clearLayers();
 
-    if (boundaryPolygon.length >= 3) {
-      L.polygon(boundaryPolygon, {
-        color: "#C7432B",
-        weight: 3,
-        dashArray: "8 6",
-        fillColor: "#FBF3DF",
-        fillOpacity: 0.14,
-      }).addTo(layers.boundary);
+    const boundariesToRender =
+      extraBoundaries.length > 0
+        ? extraBoundaries
+        : boundaryPolygon.length >= 3
+        ? [boundaryPolygon]
+        : [];
+
+    for (const poly of boundariesToRender) {
+      if (poly.length >= 3) {
+        L.polygon(poly, {
+          color: "#C7432B",
+          weight: 3,
+          dashArray: "8 6",
+          fillColor: "#FBF3DF",
+          fillOpacity: 0.14,
+        }).addTo(layers.boundary);
+      }
     }
 
     for (const zone of zones) {
@@ -232,7 +277,7 @@ export default function SunmorMap({
         continue;
       }
     }
-  }, [boundaryPolygon, zones]);
+  }, [boundaryPolygon, extraBoundaries, zones]);
 
   // Render Stand Markers
   useEffect(() => {
@@ -304,12 +349,12 @@ export default function SunmorMap({
     });
 
     L.marker(userPosition, { icon: userIcon, zIndexOffset: 1000 })
-      .bindTooltip("Kamu di sini", {
+      .bindTooltip(youAreHereLabel, {
         permanent: false,
         direction: "top",
       })
       .addTo(layers.user);
-  }, [userPosition]);
+  }, [userPosition, youAreHereLabel]);
 
   // Render Pedestrian Route Polyline
   useEffect(() => {
@@ -358,7 +403,7 @@ export default function SunmorMap({
     <div
       ref={containerRef}
       className="w-full h-full min-h-[260px] isolate relative z-0"
-      aria-label="Peta interaktif Sunmor UGM"
+      aria-label="Peta interaktif Sunmor Jogja"
     />
   );
 }

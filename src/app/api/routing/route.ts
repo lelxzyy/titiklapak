@@ -6,7 +6,7 @@ import {
 } from "@/lib/sunmor-graph";
 
 function isInsideSunmorCore([lat, lng]: LatLng): boolean {
-  return lat >= -7.775 && lat <= -7.766 && lng >= 110.38 && lng <= 110.387;
+  return lat >= -7.775 && lat <= -7.766 && lng >= 110.38 && lng <= 110.389;
 }
 
 export async function GET(req: Request) {
@@ -29,8 +29,8 @@ export async function GET(req: Request) {
   const to: LatLng = [toLat, toLng];
   const straightMeters = distanceMeters(from, to);
 
-  // Use dedicated Sunmor UGM pedestrian walkway graph when navigating within Sunmor UGM
-  if (isInsideSunmorCore(from) && isInsideSunmorCore(to) && straightMeters <= 900) {
+  // Use dedicated Sunmor UGM pedestrian walkway graph (Lingkar Timur + Jl. Wirata Utara)
+  if (isInsideSunmorCore(from) && isInsideSunmorCore(to) && straightMeters <= 1200) {
     const walkway = findWalkwayRoute(from, to);
     return NextResponse.json({
       coordinates: walkway.coordinates,
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
     });
   }
 
-  // For other locations (Alkid, Pasar Kranggan, etc.) or longer trips, query OSRM foot router
+  // For other Sunmor & CFD locations (Maguwoharjo, SSA Bantul, CFD Sudirman, Malioboro, Denggung), query OSRM foot router
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 2500);

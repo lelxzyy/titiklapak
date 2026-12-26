@@ -1,5 +1,5 @@
 import { LoadingScreen } from "@/components/LoadingScreen";
 
 export default function Loading() {
-  return <LoadingScreen subtitle="Sedang membuka halaman..." />;
+  return <LoadingScreen />;
 }

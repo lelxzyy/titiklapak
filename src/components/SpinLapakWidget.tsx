@@ -67,7 +67,8 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
     <div className="bg-card border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-6 sm:p-7 flex flex-col justify-between gap-5 h-full">
       <div className="space-y-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-sun text-ink px-3 py-0.5 text-[11px] font-black uppercase tracking-wider">
-          <Dices className="w-3.5 h-3.5" /> SPIN THE LAPAK!
+          <Dices className="w-3.5 h-3.5" />{" "}
+          {isEn ? "SPIN THE BOOTH!" : "PUTAR LAPAK!"}
         </span>
         <h3 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-ink leading-tight">
           {isEn ? "Don't Know What to Buy?" : "Bingung Mau Jajan Apa?"}
@@ -103,7 +104,7 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
               {selected.name}
             </p>
             <p className="text-xs font-semibold text-ink-2 truncate">
-              {selected.location?.name ?? "Sunmor UGM"} · {selected.zone.code}
+              {selected.location?.name ?? "Sunmor Jogja"} · {selected.zone.code}
               {selected.minPrice
                 ? ` · ${isEn ? "From" : "Mulai"} ${formatIDR(selected.minPrice)}`
                 : ""}
@@ -145,15 +146,15 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
               href={`/map?stand=${selected.code}${
                 selected.location ? `&location=${selected.location.slug}` : ""
               }`}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-leaf text-white border-2 border-ink px-4 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-leaf-dark transition-colors"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-full bg-leaf text-white border-2 border-ink px-4 py-3 text-xs font-extrabold uppercase tracking-wider whitespace-nowrap hover:bg-leaf-dark transition-colors"
             >
-              <Navigation className="w-3.5 h-3.5" /> {isEn ? "Route" : "Rute"}
+              <Navigation className="w-3.5 h-3.5 shrink-0" /> {isEn ? "Route" : "Rute"}
             </Link>
             <Link
               href={`/stands/${selected.code}`}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-paper-2 text-ink border-2 border-ink px-4 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-sun transition-colors"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-full bg-paper-2 text-ink border-2 border-ink px-4 py-3 text-xs font-extrabold uppercase tracking-wider whitespace-nowrap hover:bg-sun transition-colors"
             >
-              <Store className="w-3.5 h-3.5" /> Menu
+              <Store className="w-3.5 h-3.5 shrink-0" /> Menu
             </Link>
           </div>
         )}

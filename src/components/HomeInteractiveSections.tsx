@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Navigation, Loader2 } from "lucide-react";
 import { StandCard, type StandCardData } from "./StandCard";
+import { HorizontalCarousel } from "./HorizontalCarousel";
 import { distanceMeters, type LatLng } from "@/lib/sunmor-graph";
 import { useLanguage } from "@/lib/i18n";
 
@@ -28,6 +29,8 @@ export function QuickSearchBar({
         <div className="relative flex-1">
           <Search className="w-5 h-5 text-ink-2 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
+            id="home-quick-search"
+            name="q"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -85,7 +88,7 @@ export function OpenNowGrid({ stands }: { stands: OpenStandItem[] }) {
   function detectGps() {
     setLocLoading(true);
     if (!navigator.geolocation) {
-      setUserLoc([-7.7729, 110.3827]);
+      setUserLoc([-7.772333, 110.381763]);
       setLocLabel(t("simSouthGate"));
       setLocLoading(false);
       return;
@@ -97,7 +100,7 @@ export function OpenNowGrid({ stands }: { stands: OpenStandItem[] }) {
         setLocLoading(false);
       },
       () => {
-        setUserLoc([-7.7713, 110.3834]);
+        setUserLoc([-7.771002, 110.383236]);
         setLocLabel(t("simDenied"));
         setLocLoading(false);
       },
@@ -145,11 +148,16 @@ export function OpenNowGrid({ stands }: { stands: OpenStandItem[] }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <HorizontalCarousel ariaLabel="Booth yang sedang buka">
         {enriched.map((stand) => (
-          <StandCard key={stand.code} stand={stand} />
+          <div
+            key={stand.code}
+            className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
+          >
+            <StandCard stand={stand} />
+          </div>
         ))}
-      </div>
+      </HorizontalCarousel>
     </div>
   );
 }

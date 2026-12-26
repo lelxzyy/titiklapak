@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { useLanguage } from "@/lib/i18n";
 import {
   X,
@@ -31,6 +32,8 @@ const PANEL_IDLE_MS = 20000;
  */
 export function ChatbotWidget() {
   const { lang } = useLanguage();
+  const pathname = usePathname();
+  const isMapPage = pathname?.startsWith("/map") ?? false;
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
@@ -104,10 +107,10 @@ export function ChatbotWidget() {
   const copy = {
     id: {
       name: "Titi AI",
-      badge: "Asisten Sunmor",
+      badge: "Asisten Jogja",
       subtitle: "Geser untuk pindah posisi",
       greeting:
-        "Halo! Aku Titi. Aku bisa bantu cari booth, menu, zona, dan jam buka di Sunmor UGM. Lagi pengen cari apa pagi ini?",
+        "Halo! Aku Titi. Aku bisa bantu cari booth, menu, zona, dan jam buka di 6 kawasan Sunmor Jogja. Lagi pengen cari apa pagi ini?",
       placeholder: "Tanya booth atau menu…",
       disclaimer:
         "Tampilan awal — model AI-nya menyusul. Jawaban saat ini masih contoh, tetap cek detail booth-nya ya.",
@@ -124,22 +127,22 @@ export function ChatbotWidget() {
       ],
       replies: {
         coffee:
-          "Untuk kopi, buka Katalog Booth lalu cari “kopi” — hasilnya bisa difilter per zona dan status buka. Nanti kalau model AI-nya sudah nyambung, aku bisa langsung tunjukkan booth terdekat dari posisimu.",
-        map: "Buka menu Peta Zona, lalu ketuk marker kode stand (misalnya SM-B012) untuk lihat detail dan estimasi rute jalan kakinya.",
+          "Untuk kopi, buka Katalog Booth lalu cari “kopi” — hasilnya bisa difilter per kawasan, zona, dan status buka.",
+        map: "Buka menu Peta Zona, pilih kawasan di dropdown atas, lalu ketuk marker kode stand (misalnya SM-B012 atau MGW-C01) untuk lihat detail dan estimasi rute jalan kakinya.",
         hours:
-          "Sunmor UGM buka setiap Minggu pukul 06.00–11.30 WIB. Status tiap booth mengikuti jadwal dan update terakhir pedagangnya.",
+          "Sunmor Jogja umumnya buka setiap Minggu pukul 06.00–12.00 WIB (Jl. Sudirman 06.00–09.00, Maguwoharjo & Denggung 06.00–10.00, sedangkan Malioboro buka Sabtu & Minggu 05.00–09.00 WIB).",
         register:
-          "Klik tombol Daftarkan Booth, isi data booth, lalu tim akan verifikasi di lokasi sebelum booth tampil di katalog dan peta. Gratis selama masa pilot.",
+          "Klik tombol Daftarkan Booth, isi data booth, lalu tim akan verifikasi di lokasi sebelum booth tampil di katalog dan peta.",
         fallback:
-          "Pertanyaan bagus! Model AI-ku masih disiapkan, jadi jawaban ini masih contoh. Sementara itu, coba cari lewat Katalog Booth atau Peta Zona — atau tanya soal kopi, peta, jam buka, dan pendaftaran booth.",
+          "Pertanyaan bagus! Model AI-ku masih disiapkan, jadi jawaban ini masih contoh. Sementara itu, coba cari lewat Katalog Booth atau Peta Zona lintas 6 kawasan Sunmor Jogja.",
       },
     },
     en: {
       name: "Titi AI",
-      badge: "Sunmor Assistant",
+      badge: "Jogja Assistant",
       subtitle: "Drag header to move",
       greeting:
-        "Hi! I'm Titi. I can help you find booths, menus, zones, and opening hours at Sunmor UGM. What are you looking for this morning?",
+        "Hi! I'm Titi. I can help you find booths, menus, zones, and opening hours across all 6 Jogja Sunmor areas. What are you looking for?",
       placeholder: "Ask about booths or menus…",
       disclaimer:
         "Early UI — the AI model comes next. Replies are samples for now, please double-check booth details.",
@@ -156,14 +159,14 @@ export function ChatbotWidget() {
       ],
       replies: {
         coffee:
-          "For coffee, open the Booth Catalog and search “coffee” — you can filter by zone and opening status. Once the AI model is connected, I'll point you to the nearest booth from your position.",
-        map: "Open the Zone Map menu, then tap a stand-code marker (for example SM-B012) to see details and a walking route estimate.",
+          "For coffee, open the Booth Catalog and search “coffee” — you can filter by area, zone, and opening status.",
+        map: "Open the Zone Map menu, pick an area in the top dropdown, then tap a stand-code marker (like SM-B012 or MGW-C01) to see details and a walking route estimate.",
         hours:
-          "Sunmor UGM opens every Sunday, 06.00–11.30 WIB. Each booth's status follows its schedule and the merchant's latest update.",
+          "Jogja Sunmor markets generally open Sundays 06:00–12:00 WIB (Sudirman 06:00–09:00, Maguwoharjo & Denggung 06:00–10:00, and Malioboro Sat & Sun 05:00–09:00 WIB).",
         register:
-          "Tap Register Booth, fill in your booth details, and our team will verify it on site before it appears in the catalog and map. Free during the pilot.",
+          "Tap Register Booth, fill in your booth details, and our team will verify it on site before it appears in the catalog and map.",
         fallback:
-          "Good question! My AI model is still being prepared, so this reply is a sample. Meanwhile, try the Booth Catalog or Zone Map — or ask about coffee, the map, opening hours, and booth registration.",
+          "Good question! My AI model is still being prepared, so this reply is a sample. Meanwhile, explore the Booth Catalog or Zone Map across all 6 Jogja Sunmor areas.",
       },
     },
   }[lang];
@@ -517,7 +520,7 @@ export function ChatbotWidget() {
             ...(launcherDragPos
               ? { left: launcherDragPos.x, top: launcherDragPos.y }
               : {
-                  bottom: bottomOffset,
+                  bottom: isMapPage ? Math.max(bottomOffset, 252) : bottomOffset,
                   ...(side === "left" ? { left: 0 } : { right: 0 }),
                   transform: tucked
                     ? side === "left"
@@ -577,7 +580,7 @@ export function ChatbotWidget() {
           ...(launcherDragPos
             ? { left: launcherDragPos.x, top: launcherDragPos.y }
             : {
-                bottom: 24,
+                bottom: isMapPage ? 96 : 24,
                 ...(side === "left" ? { left: 16 } : { right: 16 }),
                 opacity: !open && tucked ? 0.65 : 1,
                 transition: "opacity 0.28s ease, transform 0.28s ease",

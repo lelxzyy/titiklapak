@@ -13,6 +13,7 @@ import {
   Navigation,
 } from "lucide-react";
 import { formatIDR } from "@/lib/stand-status";
+import { getLocationMeta } from "@/lib/locations-meta";
 import { useLanguage } from "@/lib/i18n";
 
 interface BudgetItem {
@@ -48,16 +49,16 @@ export function BudgetHunterWidget({
   locations?: Array<{ id: string; slug: string; name: string }>;
 }) {
   const router = useRouter();
-  const { lang } = useLanguage();
+  const { lang, categoryName } = useLanguage();
   const isEn = lang === "en";
 
   const MODE_FILTERS = [
     { id: "combo", label: isEn ? "Food + Drink Combo" : "Paket Makan + Minum" },
-    { id: "food", label: isEn ? "Food & Snacks" : "Makanan & Snack" },
+    { id: "food", label: isEn ? "Food & Snacks" : "Makanan & Camilan" },
     { id: "drinks", label: isEn ? "Drinks Only" : "Minuman Saja" },
     { id: "fashion", label: "Fashion" },
     { id: "accessories", label: isEn ? "Accessories" : "Aksesoris" },
-    { id: "handmade", label: "Handmade" },
+    { id: "handmade", label: isEn ? "Handmade" : "Kerajinan" },
     { id: "all", label: isEn ? "All Categories" : "Semua Kategori" },
   ];
 
@@ -74,7 +75,7 @@ export function BudgetHunterWidget({
   const detectLocation = () => {
     setLocStatus(isEn ? "Locating GPS..." : "Mencari GPS...");
     if (!navigator.geolocation) {
-      setUserLoc([-7.7729, 110.3827]);
+      setUserLoc([-7.772333, 110.381763]);
       setLocStatus(isEn ? "Simulated Zone A" : "Simulasi Zona A");
       return;
     }
@@ -84,7 +85,7 @@ export function BudgetHunterWidget({
         setLocStatus(isEn ? "GPS Active" : "GPS Aktif");
       },
       () => {
-        setUserLoc([-7.7729, 110.3827]);
+        setUserLoc([-7.772333, 110.381763]);
         setLocStatus(isEn ? "Simulated Sunmor" : "Simulasi Sunmor");
       },
       { enableHighAccuracy: true, timeout: 4000 }
@@ -120,12 +121,12 @@ export function BudgetHunterWidget({
           go(coords[0], coords[1]);
         },
         () => {
-          go(-7.7729, 110.3827);
+          go(-7.772333, 110.381763);
         },
         { enableHighAccuracy: true, timeout: 3000 }
       );
     } else {
-      go(-7.7729, 110.3827);
+      go(-7.772333, 110.381763);
     }
   };
 
@@ -172,7 +173,8 @@ export function BudgetHunterWidget({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="space-y-1.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-leaf text-white px-3 py-0.5 text-[11px] font-black uppercase tracking-wider">
-            <Wallet className="w-3.5 h-3.5" /> MODE BUDGET HUNTER
+            <Wallet className="w-3.5 h-3.5" />{" "}
+            {isEn ? "BUDGET HUNTER MODE" : "MODE BUDGET HUNTER"}
           </span>
           <h3 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-ink leading-tight">
             {isEn
@@ -186,32 +188,35 @@ export function BudgetHunterWidget({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto min-w-0">
           <button
             type="button"
             onClick={detectLocation}
-            className={`inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full border-2 border-ink text-xs font-extrabold uppercase cursor-pointer transition-colors ${
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-full border-2 border-ink text-xs font-extrabold uppercase cursor-pointer transition-colors shrink-0 ${
               userLoc
                 ? "bg-leaf text-white"
                 : "bg-paper-2 text-ink hover:bg-sun"
             }`}
           >
-            <LocateFixed className="w-3.5 h-3.5" />
+            <LocateFixed className="w-3.5 h-3.5 shrink-0" />
             {locStatus ?? (isEn ? "Track GPS" : "Track Lokasi GPS")}
           </button>
 
           {locations.length > 0 && (
             <select
+              id="budget-location-select"
+              name="budgetLocation"
+              aria-label={isEn ? "Filter area" : "Filter kawasan"}
               value={locationSlug}
               onChange={(e) => setLocationSlug(e.target.value)}
-              className="h-10 px-3.5 rounded-full border-2 border-ink bg-paper text-xs font-extrabold uppercase"
+              className="w-full sm:w-auto sm:max-w-[235px] min-w-0 h-10 pl-3.5 rounded-full border-2 border-ink bg-paper text-xs font-extrabold uppercase cursor-pointer"
             >
               <option value="all">
-                {isEn ? "All Locations" : "Semua Kawasan"}
+                {isEn ? "All Areas" : "Semua Kawasan"}
               </option>
               {locations.map((l) => (
                 <option key={l.id} value={l.slug}>
-                  {l.name}
+                  {getLocationMeta(l.slug).shortName}
                 </option>
               ))}
             </select>
@@ -219,39 +224,40 @@ export function BudgetHunterWidget({
         </div>
       </div>
 
-      {/* Budget Input + Horizontal Scroll Presets + Category Dropdown */}
-      <div className="space-y-2">
-        <div className="flex flex-col lg:flex-row gap-2 lg:items-end lg:justify-between">
-          <div className="flex flex-col sm:flex-row sm:items-end gap-2 min-w-0 flex-1">
+      {/* Budget Input + Responsive Wrapping Presets + Category Dropdown */}
+      <div className="space-y-3">
+        <div className="flex flex-col lg:flex-row gap-3 lg:items-end lg:justify-between min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-2.5 min-w-0 flex-1">
             <div className="space-y-1 shrink-0">
               <label
                 htmlFor="budget-custom-input"
                 className="block text-[10px] font-black uppercase tracking-wider text-ink-2"
               >
-                Custom Budget
+                {isEn ? "Custom Budget" : "Budget Sendiri"}
               </label>
-              <div className="flex items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 h-10 w-fit">
+              <div className="flex items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 h-10 w-full sm:w-fit">
                 <span className="text-xs font-black text-brick">Rp</span>
                 <input
                   id="budget-custom-input"
+                  name="budgetAmount"
                   type="number"
                   min={5000}
                   step={1000}
                   value={budget}
-                  placeholder="Custom"
+                  placeholder={isEn ? "Custom" : "Nominal"}
                   onChange={(e) => setBudget(Math.max(0, Number(e.target.value)))}
-                  className="w-24 bg-transparent text-sm font-black text-ink focus:outline-none"
+                  className="w-full sm:w-24 bg-transparent text-sm font-black text-ink focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 pb-0.5 sm:pb-0">
+            <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 min-w-0">
               {PRESETS.map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setBudget(p)}
-                  className={`shrink-0 whitespace-nowrap rounded-full border-2 border-ink px-3.5 h-10 text-xs font-extrabold cursor-pointer transition-colors ${
+                  className={`whitespace-nowrap rounded-full border-2 border-ink px-2.5 sm:px-3.5 h-9 sm:h-10 text-[11px] sm:text-xs font-extrabold cursor-pointer transition-colors ${
                     budget === p
                       ? "bg-ink text-white"
                       : "bg-paper text-ink hover:bg-sun"
@@ -263,15 +269,17 @@ export function BudgetHunterWidget({
             </div>
           </div>
 
-          <label className="flex items-center gap-2 self-start lg:self-end shrink-0">
-            <span className="text-[11px] font-black uppercase tracking-wider text-ink-2">
-              {isEn ? "Filter:" : "Kategori:"}
+          <label className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 w-full lg:w-auto shrink-0 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-ink-2">
+              {isEn ? "Category:" : "Kategori:"}
             </span>
             <select
+              id="budget-category-select"
+              name="budgetCategory"
               value={mode}
               onChange={(e) => setMode(e.target.value)}
               aria-label={isEn ? "Filter Budget Category" : "Filter Kategori Budget"}
-              className="h-10 px-3.5 rounded-full border-2 border-ink bg-paper text-xs font-extrabold uppercase cursor-pointer"
+              className="w-full sm:w-auto sm:max-w-[230px] min-w-0 h-10 pl-3.5 rounded-full border-2 border-ink bg-paper text-xs font-extrabold uppercase cursor-pointer"
             >
               {MODE_FILTERS.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -288,10 +296,10 @@ export function BudgetHunterWidget({
         <div className="py-6 flex flex-col items-center justify-center gap-1 text-center">
           <div className="flex items-center gap-2 text-xs font-black text-ink">
             <Loader2 className="w-4 h-4 animate-spin text-brick" />
-            <span>Tunggu yaaa...</span>
+            <span>{isEn ? "Hold on..." : "Tunggu yaaa..."}</span>
           </div>
           <span className="text-[11px] font-semibold text-ink-2">
-            {isEn ? "Finding Best Matches..." : "Mencari pilihan terbaik sesuai budget..."}
+            {isEn ? "Finding best matches..." : "Mencari pilihan terbaik sesuai budget..."}
           </span>
         </div>
       ) : isEmpty ? (
@@ -374,19 +382,17 @@ export function BudgetHunterWidget({
                   type="button"
                   onClick={() => handleTrackAndRouteCombo(combo)}
                   disabled={routingComboId === combo.id}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-brick text-white py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-ink transition-colors cursor-pointer disabled:opacity-70"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-brick text-white px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap hover:bg-ink transition-colors cursor-pointer disabled:opacity-70"
                 >
                   {routingComboId === combo.id ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />{" "}
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />{" "}
                       {isEn ? "Locating & Routing..." : "Melacak GPS & Rute..."}
                     </>
                   ) : (
                     <>
-                      <Route className="w-3.5 h-3.5" />{" "}
-                      {isEn
-                        ? "Track GPS & 2-Stop Route →"
-                        : "Track Lokasi & Rute (2 Titik) →"}
+                      <Route className="w-3.5 h-3.5 shrink-0" />{" "}
+                      {isEn ? "GPS 2-Stop Route →" : "Rute GPS (2 Titik) →"}
                     </>
                   )}
                 </button>
@@ -435,7 +441,7 @@ export function BudgetHunterWidget({
                   />
                   <div className="min-w-0">
                     <p className="text-[10px] font-extrabold uppercase text-brick truncate">
-                      {item.categoryName} · {item.standCode} ({item.zoneCode})
+                      {categoryName(item.categorySlug, item.categoryName)} · {item.standCode} ({item.zoneCode})
                     </p>
                     <p className="text-xs font-black text-ink truncate">
                       {item.productName}
@@ -455,7 +461,7 @@ export function BudgetHunterWidget({
                   href={`/stands/${item.standCode}`}
                   className="inline-flex items-center justify-center rounded-full border-2 border-ink bg-card py-2 text-[10px] font-extrabold uppercase hover:bg-sun"
                 >
-                  <Store className="w-3 h-3 mr-1" /> Detail
+                  <Store className="w-3 h-3 mr-1" /> {isEn ? "Details" : "Detail"}
                 </Link>
                 <Link
                   href={`/map?stand=${item.standCode}&location=${item.locationSlug}`}

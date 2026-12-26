@@ -4,6 +4,7 @@ import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
 import { StandCard } from "@/components/StandCard";
+import { T } from "@/lib/i18n";
 import { Bookmark, Compass, LogIn } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export default async function SavedStandsPage() {
     image: string;
     category: { name: string; slug: string };
     zone: { code: string; name: string };
+    location?: { slug: string; name: string } | null;
     minPrice: number | null;
     availableCount: number;
     computedStatus: ReturnType<typeof computeStandStatus>;
@@ -31,6 +33,7 @@ export default async function SavedStandsPage() {
           include: {
             category: true,
             zone: true,
+            location: true,
             products: { orderBy: { price: "asc" } },
           },
         },
@@ -53,74 +56,72 @@ export default async function SavedStandsPage() {
 
   return (
     <Shell>
-      <section className="px-5 sm:px-10 py-10 sm:py-12 space-y-8">
+      <section className="py-10 sm:py-12 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-[1.5px] border-[#17352B] pb-6">
           <div>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#C7432B]">
-              <Bookmark className="w-3.5 h-3.5 fill-current" /> BOOKMARK PENGUNJUNG
+              <Bookmark className="w-3.5 h-3.5 fill-current" /> <T k="savedEyebrow" />
             </span>
-            <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-[#17352B] mt-1">
-              STAND TERSIMPAN.
+            <h1 className="font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-[#17352B] mt-1">
+              <T k="savedTitle" />
             </h1>
             <p className="text-sm text-[#17352B]/80 mt-1">
-              Simpan pedagang UMKM favoritmu agar mudah dicek status bukanya
-              dan dinavigasikan saat berkunjung ke Sunmor UGM.
+              <T k="savedDesc" />
             </p>
           </div>
           <Link
             href="/discover"
-            className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#17352B] hover:text-[#FBF3DF] transition-colors self-start"
+            className="inline-flex items-center gap-2 rounded-full border-2 border-[#17352B] bg-[#FFFDF7] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#17352B] hover:text-[#FBF3DF] transition-colors self-start"
           >
-            <Compass className="w-4 h-4" /> Jelajahi UMKM
+            <Compass className="w-4 h-4" /> <T k="exploreUmkm" />
           </Link>
         </div>
 
         {!user ? (
-          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow p-8 sm:p-12 text-center space-y-4 max-w-xl mx-auto">
-            <div className="w-12 h-12 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] flex items-center justify-center mx-auto">
+          <div className="bg-[#FFFDF7] border-2 border-[#17352B] rounded-3xl shadow-[0_4px_0_rgba(23,53,43,0.85)] p-8 sm:p-12 text-center space-y-4 max-w-xl mx-auto">
+            <div className="w-12 h-12 rounded-full border-2 border-[#17352B] bg-[#C7432B] text-[#FFFDF7] flex items-center justify-center mx-auto">
               <Bookmark className="w-5 h-5" />
             </div>
             <h2 className="text-xl font-black uppercase">
-              Login untuk Melihat Stand Tersimpan
+              <T k="savedLoginTitle" />
             </h2>
             <p className="text-xs text-[#17352B]/75 leading-relaxed">
-              Masuk dengan akun pengunjung atau daftar gratis untuk menyimpan
-              daftar stand UMKM favorit Anda di MongoDB.
+              <T k="savedLoginDesc" />
             </p>
             <div className="flex flex-wrap justify-center gap-3 pt-2">
               <Link
                 href="/login?next=/saved"
-                className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-7 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-2 border-[#17352B] px-7 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] whitespace-nowrap"
               >
-                <LogIn className="w-4 h-4" /> Login Sekarang
+                <LogIn className="w-4 h-4 shrink-0" /> <T k="loginNow" />
               </Link>
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 rounded-full bg-[#FBF3DF] text-[#17352B] border-[1.5px] border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#F2A81D]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#FBF3DF] text-[#17352B] border-2 border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#F2A81D] whitespace-nowrap"
               >
-                Daftar Gratis
+                <T k="registerFree" />
               </Link>
             </div>
           </div>
         ) : savedStands.length === 0 ? (
-          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-10 text-center space-y-4">
+          <div className="bg-[#FFFDF7] border-2 border-[#17352B] rounded-3xl p-10 text-center space-y-4">
             <p className="text-lg font-black uppercase">
-              Belum Ada Stand yang Disimpan
+              <T k="savedEmptyTitle" />
             </p>
             <p className="text-xs text-[#17352B]/75 max-w-md mx-auto">
-              Tekan ikon bookmark pada kartu stand atau tombol{" "}
-              <strong>SIMPAN</strong> di halaman detail stand untuk menambahkannya
-              ke daftar favoritmu.
+              <T k="savedEmptyDesc1" />
+              <strong><T k="savedEmptySaveWord" /></strong>
+              <T k="savedEmptyDesc2" />
             </p>
             <Link
               href="/discover"
-              className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-2 border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B]"
             >
-              Cari UMKM Sekarang
+              <T k="findUmkmNow" />
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
             {savedStands.map((stand) => (
               <StandCard key={stand.code} stand={stand} showExploreSticker />
             ))}

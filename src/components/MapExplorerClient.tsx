@@ -21,6 +21,7 @@ import {
   Plus,
   Check,
   RotateCcw,
+  ExternalLink,
 } from "lucide-react";
 import type { MapLocation, MapStand, MapZone } from "./SunmorMap";
 import {
@@ -28,17 +29,18 @@ import {
   distanceMeters,
   type LatLng,
 } from "@/lib/sunmor-graph";
+import { getLocationMeta } from "@/lib/locations-meta";
 import { StandStatusBadge } from "./StatusBadge";
 import { BookmarkButton } from "./BookmarkButton";
 import { formatIDR } from "@/lib/stand-status";
-import { useLanguage } from "@/lib/i18n";
+import { useLanguage, localizeRelativeTime } from "@/lib/i18n";
 import { LoadingScreen } from "./LoadingScreen";
 
 const SunmorMap = dynamic(() => import("./SunmorMap"), {
   ssr: false,
   loading: () => (
     <div className="w-full h-full flex items-center justify-center bg-[#FBF3DF]">
-      <LoadingScreen compact subtitle="Memuat peta interaktif..." />
+      <LoadingScreen compact />
     </div>
   ),
 });
@@ -70,7 +72,7 @@ export function MapExplorerClient({
   initialStopCodes?: string[];
   initialUserPosition?: LatLng | null;
 }) {
-  const { t, categoryName } = useLanguage();
+  const { t, lang, categoryName } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
@@ -84,8 +86,7 @@ export function MapExplorerClient({
   const activeFilterCount =
     (selectedCategory !== "all" ? 1 : 0) +
     (selectedStatus !== "ALL" ? 1 : 0) +
-    (selectedZone !== "ALL" ? 1 : 0) +
-    (selectedLocation !== "all" ? 1 : 0);
+    (selectedZone !== "ALL" ? 1 : 0);
 
   const hasActiveMapFilter = Boolean(searchQuery.trim() || activeFilterCount > 0);
 
@@ -124,6 +125,26 @@ export function MapExplorerClient({
     return boundaryPolygon;
   }, [activeLocationObj, boundaryPolygon]);
 
+  const allLocationBoundaries = useMemo<LatLng[][]>(() => {
+    if (selectedLocation !== "all") return [];
+    const polys: LatLng[][] = [];
+    for (const loc of uniqueLocations) {
+      if (!loc.boundaryJson) continue;
+      try {
+        const parsed = JSON.parse(loc.boundaryJson) as LatLng[];
+        if (parsed.length >= 3) polys.push(parsed);
+      } catch {
+        continue;
+      }
+    }
+    return polys;
+  }, [selectedLocation, uniqueLocations]);
+
+  const activeLocationMeta = useMemo(
+    () => getLocationMeta(activeLocationObj?.slug),
+    [activeLocationObj]
+  );
+
   const [selectedStand, setSelectedStand] = useState<MapStand | null>(
     initialStand
   );
@@ -133,6 +154,13 @@ export function MapExplorerClient({
       : activeLocationObj
       ? [activeLocationObj.centerLat, activeLocationObj.centerLng]
       : null
+  );
+  const [zoomOverride, setZoomOverride] = useState<number | null>(
+    initialStand
+      ? 17
+      : activeLocationObj
+      ? activeLocationObj.defaultZoom
+      : 12
   );
 
   // User GPS / manual position state
@@ -262,11 +290,11 @@ export function MapExplorerClient({
       }
     }
     return {
-      zoneName: zone ? zone.name : "Di Luar Batas Kawasan Sunmor UGM",
+      zoneName: zone ? zone.name : t("outsideZone"),
       nearestStand: nearest,
       nearestDistanceMeters: Math.round(nearestDist),
     };
-  }, [userPosition, zones, stands]);
+  }, [userPosition, zones, stands, t]);
 
   // Selected stand distance from user
   const selectedStandDistance = useMemo(() => {
@@ -301,7 +329,7 @@ export function MapExplorerClient({
     setGpsError(null);
     setPickUserMode(false);
     if (!navigator.geolocation) {
-      setGpsError("Browser tidak mendukung GPS. Gunakan Simulasi Sunmor.");
+      setGpsError(t("gpsUnsupported"));
       return;
     }
     stopLiveWatch();
@@ -318,12 +346,18 @@ export function MapExplorerClient({
       },
       () => {
         setGpsError(
-          "Izin GPS ditolak. Mengaktifkan simulasi lokasi di Zona A Sunmor."
+          t("gpsDeniedSim", {
+            place:
+              lang === "en"
+                ? activeLocationMeta.simLabelEn
+                : activeLocationMeta.simLabelId,
+          })
         );
-        const simStart: LatLng = [-7.7728, 110.3827];
+        const simStart: LatLng = activeLocationMeta.simStart;
         setGpsMode("simulated");
         setUserPosition(simStart);
         setCenterOverride(simStart);
+        setZoomOverride(17);
       },
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 6000 }
     );
@@ -333,22 +367,31 @@ export function MapExplorerClient({
     stopLiveWatch();
     setGpsError(null);
     setPickUserMode(false);
-    const simPos: LatLng = activeLocationObj
-      ? [activeLocationObj.centerLat - 0.0012, activeLocationObj.centerLng - 0.0005]
-      : [-7.7729, 110.3827];
+    const simPos: LatLng = activeLocationMeta.simStart;
     setGpsMode("simulated");
     setUserPosition(simPos);
     setCenterOverride(simPos);
+    setZoomOverride(17);
   };
 
   const handleSelectLocation = (slug: string) => {
     setSelectedLocation(slug);
     setSelectedZone("ALL");
     setSelectedStand(null);
+    setGpsError(null);
     stopNavigation();
+    if (slug === "all") {
+      setCenterOverride([-7.785, 110.382]);
+      setZoomOverride(12);
+      return;
+    }
     const loc = locations.find((l) => l.slug === slug);
     if (loc) {
       setCenterOverride([loc.centerLat, loc.centerLng]);
+      setZoomOverride(loc.defaultZoom || 16);
+      if (gpsMode === "simulated") {
+        setUserPosition(getLocationMeta(slug).simStart);
+      }
     }
   };
 
@@ -412,8 +455,10 @@ export function MapExplorerClient({
     if (!selectedStand) return;
     let origin = userPosition;
     if (!origin) {
-      // Auto-place simulated user at Sunmor South Gate if GPS wasn't turned on yet
-      origin = [-7.7729, 110.3827];
+      // Auto-place simulated user at the active location's corridor start
+      origin = getLocationMeta(
+        selectedStand.location?.slug ?? activeLocationObj?.slug
+      ).simStart;
       setGpsMode("simulated");
       setUserPosition(origin);
     }
@@ -453,12 +498,9 @@ export function MapExplorerClient({
 
       let origin = userPosition;
       if (!origin) {
-        origin = activeLocationObj
-          ? [
-              activeLocationObj.centerLat - 0.0012,
-              activeLocationObj.centerLng - 0.0005,
-            ]
-          : [-7.7729, 110.3827];
+        origin = getLocationMeta(
+          targetStops[0]?.location?.slug ?? activeLocationObj?.slug
+        ).simStart;
         setGpsMode("simulated");
         setUserPosition(origin);
       }
@@ -524,6 +566,7 @@ export function MapExplorerClient({
     setSheetMinimized(false);
     setShowFiltersMobile(false);
     setCenterOverride([stand.lat, stand.lng]);
+    setZoomOverride(17);
     setIsNavigating(false);
     setRouteCoords([]);
   }, []);
@@ -544,10 +587,10 @@ export function MapExplorerClient({
 
   return (
     <div className="relative -mx-4 sm:-mx-6 lg:mx-0 flex flex-col h-[calc(100dvh-4rem)] lg:h-auto lg:min-h-[calc(100vh-7.5rem)] lg:grid lg:grid-cols-12 bg-[#FBF3DF] overflow-hidden lg:overflow-visible">
-      {/* LEFT SIDEBAR (Desktop) / TOP CONTROLS (Mobile) */}
-      <aside className="absolute inset-x-0 top-0 z-30 pointer-events-none lg:pointer-events-auto lg:static lg:col-span-4 xl:col-span-4 lg:border-r-[1.5px] border-[#17352B] bg-transparent lg:bg-[#FBF3DF] flex flex-col max-h-[80dvh] overflow-y-auto lg:max-h-[calc(100vh-7.5rem)]">
-        {/* Top Search & GPS Toolbar */}
-        <div className="pointer-events-auto m-2.5 lg:m-0 p-2.5 lg:p-4 space-y-2 lg:space-y-3 rounded-2xl lg:rounded-none border-[1.5px] lg:border-0 lg:border-b-[1.5px] border-[#17352B] bg-[#FFFDF7] shadow-[0_12px_32px_rgba(23,53,43,0.22)] lg:shadow-none">
+      {/* LEFT SIDEBAR (Desktop) / TOP CONTROLS (Mobile & Tablet) */}
+      <aside className="absolute inset-x-0 top-0 z-30 pointer-events-none lg:pointer-events-auto lg:static lg:col-span-4 xl:col-span-4 lg:border-r-[1.5px] border-[#17352B] bg-transparent lg:bg-[#FBF3DF] flex flex-col max-h-[82dvh] overflow-y-auto lg:max-h-[calc(100vh-7.5rem)]">
+        {/* Top Search & Kawasan Toolbar */}
+        <div className="pointer-events-auto m-2.5 lg:m-0 p-2.5 lg:p-3.5 space-y-2 lg:space-y-2.5 rounded-2xl lg:rounded-none border-[1.5px] lg:border-0 lg:border-b-[1.5px] border-[#17352B] bg-[#FFFDF7] shadow-[0_12px_32px_rgba(23,53,43,0.22)] lg:shadow-none">
           <div className="hidden lg:block">
             <span className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#C7432B]">
               {t("mapEyebrow")}
@@ -557,43 +600,99 @@ export function MapExplorerClient({
             </h1>
           </div>
 
-          {/* Location Switcher (compact dropdown) */}
+          {/* Location Switcher — selalu tampil cepat di HP, Tablet, & Laptop */}
           {uniqueLocations.length > 0 && (
-            <div className={`${showFiltersMobile ? "block" : "hidden"} lg:block`}>
+            <div className="space-y-1.5">
               <select
+                id="map-location-select"
+                name="location"
                 value={selectedLocation}
                 onChange={(e) => handleSelectLocation(e.target.value)}
                 aria-label={t("allLocations")}
-                className="w-full rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#17352B] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C7432B]"
+                className="w-full min-w-0 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] pl-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#17352B] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C7432B]"
               >
-                <option value="all">{t("allLocations")}</option>
+                <option value="all">{t("allLocations")} ({uniqueLocations.length})</option>
                 {uniqueLocations.map((loc) => (
                   <option key={loc.id} value={loc.slug}>
-                    {loc.name}
+                    {getLocationMeta(loc.slug).shortName}
                   </option>
                 ))}
               </select>
+              {activeLocationObj && (
+                <div className={`${showFiltersMobile ? "flex" : "hidden lg:flex"} flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] text-[#17352B]/80`}>
+                  <span className="inline-flex items-center gap-1 font-bold">
+                    <Clock className="w-3 h-3 text-[#C7432B] shrink-0" />
+                    {lang === "en"
+                      ? activeLocationMeta.scheduleEn
+                      : activeLocationMeta.scheduleId}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={activeLocationMeta.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-0.5 font-extrabold text-[#17624A] hover:underline"
+                    >
+                      Maps <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                    {activeLocationMeta.igUrl && (
+                      <a
+                        href={activeLocationMeta.igUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-0.5 font-extrabold text-[#C7432B] hover:underline"
+                      >
+                        Info/IG <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    )}
+                  </div>
+                  {(lang === "en" ? activeLocationMeta.noteEn : activeLocationMeta.noteId) && (
+                    <span className="w-full text-[10px] font-semibold text-[#8a4b12]">
+                      {t("notePrefix")}{" "}
+                      {lang === "en"
+                        ? activeLocationMeta.noteEn
+                        : activeLocationMeta.noteId}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
-          {/* Search Stand Input */}
-          <div className="flex items-center gap-2">
+          {/* Search Stand Input + Compact Mobile GPS & Filter buttons */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <div className="relative flex-1 min-w-0">
-              <Search className="w-4 h-4 text-[#17352B]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#17352B]/60 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id="map-search-input"
+                name="mapSearch"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t("mapSearchPlaceholder")}
-                className="w-full pl-9 pr-3 py-2 lg:py-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#C7432B]"
+                aria-label={t("mapSearchPlaceholder")}
+                className="w-full pl-9 pr-3 py-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#C7432B]"
               />
             </div>
             <button
               type="button"
+              onClick={activateLiveGps}
+              aria-label={t("useMyGps")}
+              title={t("useMyGps")}
+              className={`lg:hidden shrink-0 w-9 h-9 grid place-items-center rounded-full border-[1.5px] border-[#17352B] cursor-pointer transition-colors ${
+                gpsMode === "live"
+                  ? "bg-[#17624A] text-[#FFFDF7]"
+                  : "bg-[#FBF3DF] text-[#17352B] hover:bg-[#F2A81D]"
+              }`}
+            >
+              <LocateFixed className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => setShowFiltersMobile((v) => !v)}
               aria-expanded={showFiltersMobile}
-              aria-label={showFiltersMobile ? "Tutup kontrol peta" : "Buka kontrol peta"}
-              className={`lg:hidden shrink-0 inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-2 text-[11px] font-extrabold uppercase cursor-pointer transition-colors ${
+              aria-label={showFiltersMobile ? t("closeMapControls") : t("openMapControls")}
+              className={`lg:hidden shrink-0 inline-flex items-center gap-1 rounded-full border-[1.5px] border-[#17352B] px-3 py-2 text-[11px] font-extrabold uppercase cursor-pointer transition-colors ${
                 showFiltersMobile || activeFilterCount > 0
                   ? "bg-[#17352B] text-[#FBF3DF]"
                   : "bg-[#F2A81D] text-[#17352B] hover:bg-[#F2A81D]/85"
@@ -650,45 +749,51 @@ export function MapExplorerClient({
             </div>
           )}
 
-          {/* GPS Controls */}
-          <div className={`${showFiltersMobile ? "flex" : "hidden"} lg:flex flex-nowrap lg:flex-wrap gap-1.5 lg:gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0`}>
+          {/* GPS Controls: rapi 3 kolom tanpa terpotong (...) di HP, Tablet, & Laptop */}
+          <div className={`${showFiltersMobile ? "grid" : "hidden"} lg:grid grid-cols-3 gap-1.5`}>
             <button
               type="button"
               onClick={activateLiveGps}
-              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
+              title={t("useGps")}
+              aria-label={t("useGps")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-2.5 py-2 text-[11px] font-extrabold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors ${
                 gpsMode === "live"
                   ? "bg-[#17624A] text-[#FFFDF7]"
                   : "bg-[#17352B] text-[#FBF3DF] hover:bg-[#C7432B]"
               }`}
             >
-              <LocateFixed className="w-3.5 h-3.5" />
-              {t("useGps")}
+              <LocateFixed className="w-3.5 h-3.5 shrink-0" />
+              <span>GPS</span>
             </button>
 
             <button
               type="button"
               onClick={activateSimulatedGps}
-              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+              title={t("simulateSunmor")}
+              aria-label={t("simulateSunmor")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-2.5 py-2 text-[11px] font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors ${
                 gpsMode === "simulated"
                   ? "bg-[#F2A81D] text-[#17352B]"
                   : "bg-[#FBF3DF] text-[#17352B] hover:bg-[#F2A81D]"
               }`}
             >
-              <Navigation className="w-3.5 h-3.5" />
-              {t("simulateSunmor")}
+              <Navigation className="w-3.5 h-3.5 shrink-0" />
+              <span>{t("simulateSunmor")}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setPickUserMode((v) => !v)}
-              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+              title={t("pickManual")}
+              aria-label={t("pickManual")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] px-2.5 py-2 text-[11px] font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors ${
                 pickUserMode
                   ? "bg-[#C7432B] text-[#FFFDF7]"
                   : "bg-[#FFFDF7] text-[#17352B] hover:bg-[#FBF3DF]"
               }`}
             >
-              <MousePointerClick className="w-3.5 h-3.5" />
-              {pickUserMode ? t("clickMap") : t("pickManual")}
+              <MousePointerClick className="w-3.5 h-3.5 shrink-0" />
+              <span>{pickUserMode ? t("clickMap") : t("manual")}</span>
             </button>
           </div>
 
@@ -699,11 +804,31 @@ export function MapExplorerClient({
           )}
         </div>
 
+        {/* Chip posisi ringkas (HP & Tablet) di bawah kartu pencarian — tidak pernah menabrak */}
+        {userLocationMeta && !selectedStand && !showFiltersMobile && (
+          <button
+            type="button"
+            onClick={() =>
+              userLocationMeta.nearestStand &&
+              handleSelectStand(userLocationMeta.nearestStand)
+            }
+            className="lg:hidden pointer-events-auto mx-2.5 mb-2 text-left rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7]/95 px-3.5 py-2 shadow-[0_8px_24px_rgba(23,53,43,0.2)] cursor-pointer"
+          >
+            <span className="block text-[11px] font-extrabold truncate">
+              <MapPin className="inline w-3.5 h-3.5 -mt-0.5 text-[#C7432B]" />{" "}
+              {userLocationMeta.zoneName}
+              {userLocationMeta.nearestStand
+                ? ` · ${t("nearestShort", { code: userLocationMeta.nearestStand.code, n: userLocationMeta.nearestDistanceMeters })}`
+                : ""}
+            </span>
+          </button>
+        )}
+
         {/* Filter Chips */}
         <div
           className={`${
             showFiltersMobile ? "block" : "hidden lg:block"
-          } pointer-events-auto mx-2.5 lg:mx-0 p-4 space-y-3 rounded-2xl lg:rounded-none border-[1.5px] lg:border-0 lg:border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] shadow-[0_12px_32px_rgba(23,53,43,0.22)] lg:shadow-none`}
+          } pointer-events-auto mx-2.5 lg:mx-0 p-3.5 space-y-2.5 rounded-2xl lg:rounded-none border-[1.5px] lg:border-0 lg:border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] shadow-[0_12px_32px_rgba(23,53,43,0.22)] lg:shadow-none`}
         >
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -721,11 +846,11 @@ export function MapExplorerClient({
                 </button>
               )}
             </div>
-            <div className="flex flex-nowrap lg:flex-wrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedCategory("all")}
-                className={`shrink-0 rounded-full border-[1.5px] border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                className={`rounded-full border-[1.5px] border-[#17352B] px-2.5 py-1 text-[10px] font-bold uppercase cursor-pointer ${
                   selectedCategory === "all"
                     ? "bg-[#17352B] text-[#FBF3DF]"
                     : "bg-[#FFFDF7]"
@@ -738,7 +863,7 @@ export function MapExplorerClient({
                   key={c.id}
                   type="button"
                   onClick={() => setSelectedCategory(c.slug)}
-                  className={`shrink-0 rounded-full border-[1.5px] border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                  className={`rounded-full border-[1.5px] border-[#17352B] px-2.5 py-1 text-[10px] font-bold uppercase cursor-pointer ${
                     selectedCategory === c.slug
                       ? "bg-[#C7432B] text-[#FFFDF7]"
                       : "bg-[#FFFDF7]"
@@ -750,15 +875,17 @@ export function MapExplorerClient({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#17352B]/70 mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="min-w-0">
+              <label htmlFor="map-status-select" className="block text-[10px] font-extrabold uppercase tracking-wider text-[#17352B]/70 mb-1">
                 {t("boothStatus")}
               </label>
               <select
+                id="map-status-select"
+                name="status"
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="w-full rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-bold"
+                className="w-full min-w-0 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] pl-3 py-1.5 text-xs font-bold cursor-pointer"
               >
                 <option value="ALL">{t("allStatuses")}</option>
                 <option value="OPEN">{t("statusOpen")}</option>
@@ -768,14 +895,16 @@ export function MapExplorerClient({
                 <option value="CLOSED">{t("statusClosed")}</option>
               </select>
             </div>
-            <div>
-              <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#17352B]/70 mb-1">
+            <div className="min-w-0">
+              <label htmlFor="map-zone-select" className="block text-[10px] font-extrabold uppercase tracking-wider text-[#17352B]/70 mb-1">
                 {t("sunmorZone")}
               </label>
               <select
+                id="map-zone-select"
+                name="zone"
                 value={selectedZone}
                 onChange={(e) => setSelectedZone(e.target.value)}
-                className="w-full rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] px-2.5 py-1.5 text-xs font-bold"
+                className="w-full min-w-0 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] pl-3 py-1.5 text-xs font-bold cursor-pointer"
               >
                 <option value="ALL">{t("allZones")}</option>
                 {visibleZones.map((z) => (
@@ -790,7 +919,7 @@ export function MapExplorerClient({
 
         {/* YOU ARE HERE Card */}
         {userLocationMeta && (
-          <div className="hidden lg:block lg:m-4 lg:mb-0 lg:p-3.5 bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow-sm space-y-1">
+          <div className="hidden lg:block lg:m-3.5 lg:mb-0 lg:p-3.5 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow-sm space-y-1">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C7432B] text-[#FFFDF7] border border-[#17352B] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
                 <MapPin className="w-3 h-3" /> {t("youAreHere")}
@@ -830,10 +959,10 @@ export function MapExplorerClient({
 
         {/* TITIK RUTE JAJAN (Multi-Stop Food Crawl Planner) */}
         {(crawlStops.length > 0 || crawlActive) && (
-          <div className="pointer-events-auto mx-2.5 lg:m-4 lg:mb-0 p-3 bg-[#FFFDF7] border-[1.5px] border-[#17352B] rounded-2xl lg:rounded-none editorial-shadow-sm space-y-2.5">
+          <div className="pointer-events-auto mx-2.5 lg:m-3.5 lg:mb-0 p-3 bg-[#FFFDF7] border-[1.5px] border-[#17352B] rounded-2xl editorial-shadow-sm space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2A81D] border border-[#17352B] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
-                <Route className="w-3 h-3" /> TITIK RUTE JAJAN ({crawlStops.length}/4)
+                <Route className="w-3 h-3" /> {t("crawlTitle", { n: crawlStops.length })}
               </span>
               <button
                 type="button"
@@ -850,14 +979,14 @@ export function MapExplorerClient({
             {crawlActive && crawlLegs.length > 0 ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-black text-[#C7432B]">
-                  <span>Total: {routeDistance ?? 0} meter</span>
+                  <span>Total: {t("meters", { n: routeDistance ?? 0 })}</span>
                   <span>{formatDuration(routeDuration)}</span>
                 </div>
                 <div className="space-y-1">
                   {crawlLegs.map((leg) => (
                     <div
                       key={leg.code}
-                      className="flex items-center justify-between text-[11px] bg-[#FBF3DF] border border-[#17352B]/30 px-2.5 py-1"
+                      className="flex items-center justify-between text-[11px] rounded-xl bg-[#FBF3DF] border border-[#17352B]/25 px-2.5 py-1.5"
                     >
                       <span className="font-bold truncate">
                         {leg.order}. {leg.code} – {leg.name}
@@ -896,14 +1025,14 @@ export function MapExplorerClient({
                   className="flex-1 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] py-2 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#17352B] transition-colors cursor-pointer"
                 >
                   {routeLoading
-                    ? "Mengurutkan Rute..."
+                    ? t("crawlSorting")
                     : crawlActive
-                    ? "Urutkan Ulang Rute"
-                    : "Urutkan & Mulai Rute Jajan →"}
+                    ? t("crawlReorder")
+                    : t("crawlStart")}
                 </button>
               ) : (
                 <p className="text-[11px] font-semibold text-[#17352B]/70">
-                  Pilih minimal 2 lapak (maks. 4) untuk mengurutkan rute jalan kaki.
+                  {t("crawlMinHint")}
                 </p>
               )}
             </div>
@@ -911,9 +1040,9 @@ export function MapExplorerClient({
         )}
 
         {/* Selected Stand Desktop Panel OR Stand List */}
-        <div className="hidden lg:block p-4 space-y-3 flex-1">
+        <div className="hidden lg:block p-3.5 space-y-3 flex-1">
           {selectedStand ? (
-            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow p-4 space-y-3">
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-wider text-[#C7432B]">
@@ -938,7 +1067,7 @@ export function MapExplorerClient({
                 </div>
               </div>
 
-              <div className="aspect-[16/9] w-full overflow-hidden border-[1.5px] border-[#17352B]">
+              <div className="aspect-[16/9] w-full rounded-xl overflow-hidden border-[1.5px] border-[#17352B]">
                 <img
                   src={selectedStand.image}
                   alt={selectedStand.name}
@@ -950,12 +1079,14 @@ export function MapExplorerClient({
                 <StandStatusBadge status={selectedStand.computedStatus.status} />
                 <span className="text-[11px] font-semibold text-[#17352B]/70 flex items-center gap-1">
                   <Clock className="w-3 h-3" />
-                  {t("updated", { ago: selectedStand.computedStatus.updatedAgo })}
+                  {t("updated", {
+                    ago: localizeRelativeTime(selectedStand.computedStatus.updatedAgo, lang),
+                  })}
                 </span>
               </div>
 
               {selectedStand.statusNote && (
-                <p className="text-xs bg-[#FBF3DF] border border-[#17352B]/30 p-2.5 font-medium">
+                <p className="text-xs rounded-xl bg-[#FBF3DF] border border-[#17352B]/25 p-2.5 font-medium">
                   &ldquo;{selectedStand.statusNote}&rdquo;
                 </p>
               )}
@@ -963,7 +1094,7 @@ export function MapExplorerClient({
               {/* Navigation Metrics */}
               {isNavigating && (
                 <div
-                  className={`p-3 border-[1.5px] border-[#17352B] space-y-2 ${
+                  className={`p-3 rounded-xl border-[1.5px] border-[#17352B] space-y-2 ${
                     arrivedAtStand ? "bg-[#17624A] text-[#FFFDF7]" : "bg-[#FBF3DF]"
                   }`}
                 >
@@ -1010,7 +1141,7 @@ export function MapExplorerClient({
                   <button
                     type="button"
                     onClick={stopNavigation}
-                    className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] py-2.5 text-[11px] font-extrabold uppercase tracking-wider cursor-pointer"
+                    className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap cursor-pointer"
                   >
                     {t("stopRoute")}
                   </button>
@@ -1018,16 +1149,16 @@ export function MapExplorerClient({
                   <button
                     type="button"
                     onClick={startNavigation}
-                    className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#17352B] transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap hover:bg-[#17352B] transition-colors cursor-pointer"
                   >
                     {t("startNavigation")}
                   </button>
                 )}
                 <Link
                   href={`/stands/${selectedStand.code}`}
-                  className="inline-flex items-center justify-center gap-1 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] py-2.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-[#F2A81D] hover:text-[#17352B] transition-colors"
+                  className="inline-flex items-center justify-center gap-1 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap hover:bg-[#F2A81D] hover:text-[#17352B] transition-colors"
                 >
-                  {t("menuStock")} <ArrowRight className="w-3.5 h-3.5" />
+                  {t("menuStock")} <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </Link>
               </div>
               <button
@@ -1041,11 +1172,11 @@ export function MapExplorerClient({
               >
                 {crawlStops.some((s) => s.code === selectedStand.code) ? (
                   <>
-                    <Check className="w-3.5 h-3.5" /> Di Rute Jajan (Klik Hapus)
+                    <Check className="w-3.5 h-3.5" /> {t("crawlInRoute")}
                   </>
                 ) : (
                   <>
-                    <Plus className="w-3.5 h-3.5" /> Tambah ke Titik Rute Jajan
+                    <Plus className="w-3.5 h-3.5" /> {t("crawlAddRoute")}
                   </>
                 )}
               </button>
@@ -1056,11 +1187,18 @@ export function MapExplorerClient({
                 {t("boothList", { n: filteredStands.length })}
               </p>
               {filteredStands.map((stand) => (
-                <button
+                <div
                   key={stand.code}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleSelectStand(stand)}
-                  className="w-full text-left bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-3 hover:bg-[#F2A81D]/25 transition-colors cursor-pointer"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleSelectStand(stand);
+                    }
+                  }}
+                  className="w-full text-left rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-3 hover:bg-[#F2A81D]/25 transition-colors cursor-pointer"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
@@ -1076,7 +1214,7 @@ export function MapExplorerClient({
                       {stand.name}
                     </p>
                     <p className="text-[10px] font-medium text-[#17352B]/65 truncate">
-                      {stand.category.name} · {stand.zone.code}
+                      {categoryName(stand.category.slug, stand.category.name)} · {stand.zone.code}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -1086,18 +1224,18 @@ export function MapExplorerClient({
                         e.stopPropagation();
                         toggleCrawlStop(stand);
                       }}
-                      title="Tambah ke Titik Rute Jajan"
+                      title={t("crawlAddRoute")}
                       className={`px-2 py-1 rounded-full border border-[#17352B] text-[10px] font-extrabold uppercase cursor-pointer ${
                         crawlStops.some((s) => s.code === stand.code)
                           ? "bg-[#17624A] text-[#FFFDF7]"
                           : "bg-[#FBF3DF] hover:bg-[#F2A81D]"
                       }`}
                     >
-                      {crawlStops.some((s) => s.code === stand.code) ? "✓ Rute" : "+ Rute"}
+                      {crawlStops.some((s) => s.code === stand.code) ? t("crawlShortAdded") : t("crawlShortAdd")}
                     </button>
                     <span className="text-xs font-black">→</span>
                   </div>
-                </button>
+                </div>
               ))}
             </div>
           )}
@@ -1105,9 +1243,14 @@ export function MapExplorerClient({
       </aside>
 
       {/* RIGHT MAP CANVAS */}
-      <div className="flex-1 min-h-0 lg:col-span-8 xl:col-span-8 relative lg:h-[calc(100vh-7.5rem)]">
+      <div
+        className={`flex-1 min-h-0 lg:col-span-8 xl:col-span-8 relative lg:h-[calc(100vh-7.5rem)] ${
+          selectedStand ? "map-sheet-open" : ""
+        }`}
+      >
         <SunmorMap
           boundaryPolygon={activeBoundaryPolygon}
+          extraBoundaries={allLocationBoundaries}
           zones={visibleZones}
           stands={filteredStands}
           selectedStandCode={selectedStand?.code}
@@ -1118,11 +1261,14 @@ export function MapExplorerClient({
           onSelectStand={handleSelectStand}
           onMapClick={handleMapClick}
           centerOverride={centerOverride}
-          zoom={16}
+          zoomOverride={zoomOverride}
+          fitBoundsTrigger={selectedStand ? null : selectedLocation}
+          zoom={activeLocationObj?.defaultZoom ?? 16}
+          youAreHereLabel={t("youAreHere")}
         />
 
         {/* Floating Map Legend (Top Right) */}
-        <div className="hidden lg:flex absolute top-3 right-3 z-10 bg-[#FFFDF7] border-[1.5px] border-[#17352B] px-3 py-2 gap-3 text-[10px] font-bold uppercase editorial-shadow-sm">
+        <div className="hidden lg:flex absolute top-3 right-3 z-10 rounded-full bg-[#FFFDF7] border-[1.5px] border-[#17352B] px-3.5 py-2 gap-3 text-[10px] font-bold uppercase editorial-shadow-sm">
           <span className="flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-[#17624A] border border-[#17352B]" />
             {t("legendOpen")}
@@ -1137,43 +1283,9 @@ export function MapExplorerClient({
           </span>
         </div>
 
-        {/* Chip posisi ringkas (HP) saat belum memilih booth */}
-        {userLocationMeta && !selectedStand && (
-          <button
-            type="button"
-            onClick={() =>
-              userLocationMeta.nearestStand &&
-              handleSelectStand(userLocationMeta.nearestStand)
-            }
-            className="lg:hidden absolute top-[4.75rem] left-2.5 right-16 z-20 text-left rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7]/95 px-3.5 py-2 shadow-[0_8px_24px_rgba(23,53,43,0.2)] cursor-pointer"
-          >
-            <span className="block text-[11px] font-extrabold truncate">
-              <MapPin className="inline w-3.5 h-3.5 -mt-0.5 text-[#C7432B]" />{" "}
-              {userLocationMeta.zoneName}
-              {userLocationMeta.nearestStand
-                ? ` · ${t("nearestShort", { code: userLocationMeta.nearestStand.code, n: userLocationMeta.nearestDistanceMeters })}`
-                : ""}
-            </span>
-          </button>
-        )}
-
-        {/* Tombol GPS melayang (HP): selalu terjangkau jempol */}
-        <button
-          type="button"
-          onClick={activateLiveGps}
-          aria-label={t("useMyGps")}
-          className={`lg:hidden absolute top-[4.75rem] right-2.5 z-20 w-11 h-11 grid place-items-center rounded-full border-[1.5px] border-[#17352B] shadow-[0_8px_24px_rgba(23,53,43,0.25)] cursor-pointer ${
-            gpsMode === "live"
-              ? "bg-[#17624A] text-[#FFFDF7]"
-              : "bg-[#FFFDF7] text-[#17352B]"
-          }`}
-        >
-          <LocateFixed className="w-5 h-5" />
-        </button>
-
-        {/* MOBILE BOTTOM SHEET FOR SELECTED STAND */}
+        {/* MOBILE & TABLET BOTTOM SHEET FOR SELECTED STAND */}
         {selectedStand && (
-          <div className="lg:hidden fixed bottom-[4.75rem] left-2.5 right-2.5 z-40 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] shadow-[0_16px_40px_rgba(23,53,43,0.3)] p-3 space-y-2">
+          <div className="lg:hidden fixed bottom-[4.75rem] md:bottom-4 left-2.5 right-2.5 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-full md:max-w-lg z-40 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] shadow-[0_16px_40px_rgba(23,53,43,0.3)] p-3 space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -1204,7 +1316,7 @@ export function MapExplorerClient({
                 <button
                   type="button"
                   onClick={() => setSheetMinimized((v) => !v)}
-                  aria-label={sheetMinimized ? "Perbesar panel" : "Perkecil panel"}
+                  aria-label={sheetMinimized ? t("expandPanel") : t("collapsePanel")}
                   className="p-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF]"
                 >
                   {sheetMinimized ? (
@@ -1219,7 +1331,7 @@ export function MapExplorerClient({
                     setSelectedStand(null);
                     stopNavigation();
                   }}
-                  aria-label="Tutup panel booth"
+                  aria-label={t("closeBoothPanel")}
                   className="p-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF]"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1231,7 +1343,7 @@ export function MapExplorerClient({
               <>
                 {isNavigating && (
                   <div
-                    className={`px-3 py-2 border-[1.5px] border-[#17352B] text-xs font-bold flex items-center justify-between gap-2 ${
+                    className={`px-3 py-2 rounded-xl border-[1.5px] border-[#17352B] text-xs font-bold flex items-center justify-between gap-2 ${
                       arrivedAtStand
                         ? "bg-[#17624A] text-[#FFFDF7]"
                         : "bg-[#FBF3DF]"
@@ -1260,28 +1372,28 @@ export function MapExplorerClient({
                   <button
                     type="button"
                     onClick={isNavigating ? stopNavigation : startNavigation}
-                    className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] py-2.5 text-[10px] font-extrabold uppercase tracking-wider"
+                    className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-2 py-2.5 text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap"
                   >
                     {isNavigating ? t("stop") : t("navigateHere")}
                   </button>
                   <button
                     type="button"
                     onClick={() => toggleCrawlStop(selectedStand)}
-                    className={`rounded-full border-[1.5px] border-[#17352B] py-2.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                    className={`inline-flex items-center justify-center rounded-full border-[1.5px] border-[#17352B] px-2 py-2.5 text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap ${
                       crawlStops.some((s) => s.code === selectedStand.code)
                         ? "bg-[#17624A] text-[#FFFDF7]"
                         : "bg-[#F2A81D] text-[#17352B]"
                     }`}
                   >
                     {crawlStops.some((s) => s.code === selectedStand.code)
-                      ? "✓ Rute"
-                      : "+ Rute Jajan"}
+                      ? t("crawlShortAdded")
+                      : t("crawlMobileAdd")}
                   </button>
                   <Link
                     href={`/stands/${selectedStand.code}`}
-                    className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] py-2.5 text-[10px] font-extrabold uppercase tracking-wider"
+                    className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] px-2 py-2.5 text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap"
                   >
-                    Detail
+                    {t("detailShort")}
                   </Link>
                 </div>
               </>

@@ -134,15 +134,15 @@ export default function AboutPage() {
           <div className="flex flex-wrap gap-3 shrink-0">
             <Link
               href="/discover"
-              className="inline-flex items-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-6 py-3 font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform"
+              className="inline-flex items-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-6 py-3 font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform whitespace-nowrap"
             >
-              <MapPin className="w-4 h-4" /> <T k="findBooth" />
+              <MapPin className="w-4 h-4 shrink-0" /> <T k="findBooth" />
             </Link>
             <Link
               href="/register"
-              className="inline-flex items-center gap-2 rounded-full bg-transparent text-white border-2 border-white px-6 py-3 font-extrabold hover:bg-white/10 transition-colors"
+              className="inline-flex items-center gap-2 rounded-full bg-transparent text-white border-2 border-white px-6 py-3 font-extrabold hover:bg-white/10 transition-colors whitespace-nowrap"
             >
-              <Store className="w-4 h-4" /> <T k="registerBooth" />
+              <Store className="w-4 h-4 shrink-0" /> <T k="registerBooth" />
             </Link>
           </div>
         </div>

@@ -17,7 +17,7 @@ export function Footer() {
           </p>
           <p className="text-sm text-[#c9d8cd] flex items-start gap-2">
             <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-sun" />
-            Sunmor UGM · Jl. Lembah UGM &amp; Jl. Olahraga, Bulaksumur, Sleman, DIY
+            {t("footerAreas")}
           </p>
           <p className="text-sm text-[#c9d8cd] flex items-center gap-2">
             <Clock className="w-4 h-4 shrink-0 text-sun" />
@@ -25,7 +25,7 @@ export function Footer() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-10 text-sm">
+        <div className="grid grid-cols-2 gap-6 sm:gap-10 text-sm">
           <div className="space-y-2.5">
             <p className="font-extrabold text-white">{t("footerExplore")}</p>
             <p><Link href="/discover" className="hover:text-sun">{t("navCatalog")}</Link></p>
@@ -37,8 +37,8 @@ export function Footer() {
           <div className="space-y-2.5">
             <p className="font-extrabold text-white">{t("footerMerchants")}</p>
             <p>
-              <Link href="/register" className="hover:text-sun inline-flex items-center gap-1.5">
-                <Store className="w-4 h-4" /> {t("registerBooth")}
+              <Link href="/register" className="hover:text-sun inline-flex items-center gap-1.5 whitespace-nowrap">
+                <Store className="w-4 h-4 shrink-0" /> {t("registerBooth")}
               </Link>
             </p>
             <p><Link href="/login" className="hover:text-sun">{t("footerMerchantLogin")}</Link></p>

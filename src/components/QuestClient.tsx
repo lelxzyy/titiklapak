@@ -36,6 +36,7 @@ export function QuestClient({
   const { lang } = useLanguage();
   const isEn = lang === "en";
   const [guestStamps, setGuestStamps] = useState<GuestStamp[]>([]);
+  const [downloadStatus, setDownloadStatus] = useState<"idle" | "done">("idle");
 
   useEffect(() => {
     let active = true;
@@ -84,9 +85,15 @@ export function QuestClient({
 
   const badgeTitle =
     sunmorCollected >= 4 || collectedCount >= totalZones
-      ? "PENAKLUK SUNMOR"
+      ? isEn
+        ? "SUNMOR CONQUEROR"
+        : "PENAKLUK SUNMOR"
       : collectedCount >= 2
-      ? "JAJANAN HUNTER"
+      ? isEn
+        ? "SNACK HUNTER"
+        : "PEMBURU JAJANAN"
+      : isEn
+      ? "ROOKIE EXPLORER"
       : "PENJELAJAH PEMULA";
 
   const isMaster = sunmorCollected >= 4 || collectedCount >= totalZones;
@@ -139,9 +146,17 @@ export function QuestClient({
 
     ctx.fillStyle = "#17352B";
     ctx.font = "900 68px Poppins, sans-serif";
-    ctx.fillText(`${collectedCount} / ${totalZones} ZONA`, 540, 655);
+    ctx.fillText(
+      `${collectedCount} / ${totalZones} ${isEn ? "ZONES" : "ZONA"}`,
+      540,
+      655
+    );
     ctx.font = "700 26px Poppins, sans-serif";
-    ctx.fillText("STEMPEL DIGITAL TERKUMPUL", 540, 705);
+    ctx.fillText(
+      isEn ? "DIGITAL STAMPS COLLECTED" : "STEMPEL DIGITAL TERKUMPUL",
+      540,
+      705
+    );
 
     let y = 840;
     zones.slice(0, 6).forEach((z) => {
@@ -161,6 +176,8 @@ export function QuestClient({
       ctx.fillText(
         got
           ? `Check-in: ${got.standCode} (${got.standName.slice(0, 24)})`
+          : isEn
+          ? "Not visited yet"
           : "Belum dikunjungi",
         175,
         y + 88
@@ -173,10 +190,36 @@ export function QuestClient({
     ctx.font = "800 28px Poppins, sans-serif";
     ctx.fillText("EXPLORE. DISCOVER. ENJOY PASAR RAKYAT.", 540, 1735);
 
-    const link = document.createElement("a");
-    link.download = `titik-lapak-${badgeTitle.toLowerCase().replace(/\s+/g, "-")}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    const fileName = `titik-lapak-${badgeTitle.toLowerCase().replace(/\s+/g, "-")}.png`;
+
+    const triggerLink = (href: string, revokeAfter = false) => {
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = fileName;
+      link.rel = "noopener";
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      if (revokeAfter) {
+        setTimeout(() => URL.revokeObjectURL(href), 1500);
+      }
+      setDownloadStatus("done");
+      setTimeout(() => setDownloadStatus("idle"), 2400);
+    };
+
+    if (typeof canvas.toBlob === "function") {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          triggerLink(canvas.toDataURL("image/png"));
+          return;
+        }
+        const blobUrl = URL.createObjectURL(blob);
+        triggerLink(blobUrl, true);
+      }, "image/png");
+    } else {
+      triggerLink(canvas.toDataURL("image/png"));
+    }
   }
 
   return (
@@ -186,11 +229,11 @@ export function QuestClient({
         <div className="lg:col-span-7 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border-2 border-ink px-3.5 py-1 text-[11px] font-black uppercase tracking-wider ${
+              className={`inline-flex items-center gap-1.5 rounded-full border-2 border-ink px-3.5 py-1 text-[11px] font-black uppercase tracking-wider whitespace-nowrap ${
                 isMaster ? "bg-leaf text-white" : "bg-sun text-ink"
               }`}
             >
-              <Award className="w-4 h-4" /> BADGE: {badgeTitle}
+              <Award className="w-4 h-4 shrink-0" /> BADGE: {badgeTitle}
             </span>
             <span className="text-xs font-extrabold uppercase text-ink-2">
               {collectedCount} / {totalZones}{" "}
@@ -238,19 +281,25 @@ export function QuestClient({
               {badgeTitle}
             </p>
             <p className="text-xs font-bold text-ink">
-              {collectedCount} / {totalZones} Zona ·{" "}
-              {userName ?? "Pasar Explorer"}
+              {collectedCount} / {totalZones} {isEn ? "Zones" : "Zona"} ·{" "}
+              {userName ?? (isEn ? "Market Explorer" : "Penjelajah Pasar")}
             </p>
           </div>
           <button
             type="button"
             onClick={downloadStoryCard}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-card transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-5 py-3 text-xs font-extrabold uppercase tracking-wider shadow-[0_2px_0_#17352b] hover:bg-card active:translate-y-px transition-all cursor-pointer"
           >
-            <Download className="w-4 h-4" />{" "}
-            {isEn
-              ? "Download IG Story Card (PNG)"
-              : "Download Kartu IG Story (PNG)"}
+            <Download className="w-4 h-4 shrink-0" />
+            <span className="whitespace-nowrap">
+              {downloadStatus === "done"
+                ? isEn
+                  ? "Card Downloaded!"
+                  : "Kartu Terunduh!"
+                : isEn
+                ? "Download Card (PNG)"
+                : "Unduh Kartu (PNG)"}
+            </span>
           </button>
         </div>
       </div>
@@ -275,7 +324,8 @@ export function QuestClient({
                   </span>
                   {stamp ? (
                     <span className="inline-flex items-center gap-1 rounded-full border border-ink bg-leaf text-white px-2.5 py-0.5 text-[10px] font-black uppercase">
-                      <CheckCircle2 className="w-3 h-3" /> STAMPED
+                      <CheckCircle2 className="w-3 h-3" />{" "}
+                      {isEn ? "STAMPED" : "TERKLAIM"}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-full border border-line bg-paper px-2.5 py-0.5 text-[10px] font-bold uppercase text-ink-2">
@@ -296,7 +346,7 @@ export function QuestClient({
                   </span>
                   <Link
                     href={`/stands/${stamp.standCode}`}
-                    className="font-extrabold text-brick hover:underline shrink-0"
+                    className="font-extrabold text-brick hover:underline shrink-0 whitespace-nowrap"
                   >
                     {isEn ? "View →" : "Lihat →"}
                   </Link>

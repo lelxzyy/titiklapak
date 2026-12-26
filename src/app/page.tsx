@@ -1,15 +1,25 @@
 import Link from "next/link";
-import { T, CategoryName } from "@/lib/i18n";
+import { T, CategoryName, LocationSchedule, LocationSummary } from "@/lib/i18n";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
+import { getLocationMeta } from "@/lib/locations-meta";
 import { Shell } from "@/components/Shell";
 import { StandCard } from "@/components/StandCard";
 import { OpenNowGrid, QuickSearchBar } from "@/components/HomeInteractiveSections";
 import { SpinLapakWidget } from "@/components/SpinLapakWidget";
 import { BudgetHunterWidget } from "@/components/BudgetHunterWidget";
 import { MiniMapPreview } from "@/components/MiniMapPreview";
+import { HorizontalCarousel } from "@/components/HorizontalCarousel";
 import type { LatLng } from "@/lib/sunmor-graph";
-import { MapPin, ArrowRight, Store, ClipboardCheck, MessagesSquare } from "lucide-react";
+import {
+  MapPin,
+  ArrowRight,
+  Store,
+  ClipboardCheck,
+  MessagesSquare,
+  Clock,
+  ExternalLink,
+} from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +50,7 @@ export default async function HomePage() {
     }),
     prisma.zone.findMany({ orderBy: { code: "asc" } }),
     prisma.location.findMany({
-      include: { _count: { select: { stands: true } } },
+      include: { _count: { select: { stands: true, zones: true } } },
       orderBy: { createdAt: "asc" },
     }),
     prisma.mapBoundary.findFirst(),
@@ -53,14 +63,23 @@ export default async function HomePage() {
     availableCount: s.products.filter((p) => p.stockStatus !== "SOLD_OUT").length,
   }));
 
-  /* Pilot difokuskan ke satu objek konkret: UMKM booth Sunmor UGM.
-     Kawasan lain ditampilkan sebagai roadmap "segera hadir", bukan kawasan aktif. */
-  const sunmorStands = enrichedStands.filter((s) => s.location?.slug === "sunmor-ugm");
-  const pilotStands = sunmorStands.length > 0 ? sunmorStands : enrichedStands;
-  const sunmorZones = zones.filter((z) => z.code.startsWith("ZONA-"));
-  const featuredStands = pilotStands.filter((s) => s.isFeatured).slice(0, 3);
-  const openNowStands = pilotStands.filter((s) => s.computedStatus.isOpenNow);
-  const otherLocations = locations.filter((l) => l.slug !== "sunmor-ugm");
+  // Ambil 1–6 booth pilihan yang mewakili seluruh kawasan Sunmor & CFD Jogja
+  const featuredCandidates = enrichedStands.filter((s) => s.isFeatured);
+  const featuredByLocation = new Map<string, (typeof enrichedStands)[number]>();
+  for (const s of featuredCandidates) {
+    const slug = s.location?.slug ?? "other";
+    if (!featuredByLocation.has(slug)) {
+      featuredByLocation.set(slug, s);
+    }
+  }
+  const featuredStands = [
+    ...featuredByLocation.values(),
+    ...featuredCandidates.filter(
+      (s) => !Array.from(featuredByLocation.values()).some((x) => x.code === s.code)
+    ),
+  ].slice(0, 6);
+
+  const openNowStands = enrichedStands.filter((s) => s.computedStatus.isOpenNow);
 
   let boundaryPolygon: LatLng[] = [];
   if (boundary?.polygonJson) {
@@ -73,20 +92,20 @@ export default async function HomePage() {
 
   return (
     <Shell>
-      {/* HERO */}
-      <section className="grid lg:grid-cols-2 gap-10 items-center pt-10 sm:pt-14 pb-10">
-        <div>
+      {/* HERO MULTI-SUNMOR & CFD JOGJA */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 items-center pt-6 sm:pt-10 lg:pt-12 pb-8 sm:pb-10">
+        <div className="min-w-0">
           <Eyebrow><T k="heroEyebrow" /></Eyebrow>
-          <h1 className="font-display font-black text-[38px] sm:text-[54px] leading-[1.05] tracking-tight mt-3">
+          <h1 className="font-display font-black text-[32px] sm:text-[46px] lg:text-[50px] leading-[1.06] tracking-tight mt-3">
             <T k="heroTitle1" />
             <br />
             <T k="heroTitle2" />{" "}
             <span className="text-brick"><T k="heroTitleAccent" /></span>
           </h1>
-          <p className="mt-5 text-base sm:text-lg text-ink-2 leading-relaxed max-w-xl">
-<T k="heroDesc" />
+          <p className="mt-4 text-sm sm:text-base lg:text-[17px] text-ink-2 leading-relaxed max-w-xl">
+            <T k="heroDesc" />
           </p>
-          <div className="mt-7 flex flex-col sm:flex-row gap-3">
+          <div className="mt-6 flex flex-col sm:flex-row gap-3">
             <Link
               href="/discover"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-7 py-3.5 font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform"
@@ -100,52 +119,37 @@ export default async function HomePage() {
               <MapPin className="w-4 h-4" /> <T k="viewZoneMap" />
             </Link>
           </div>
-          <dl className="mt-9 flex flex-wrap gap-x-8 gap-y-4">
-            <div>
+          <dl className="mt-7 grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-4">
+            <div className="min-w-0">
+              <dt className="sr-only">Kawasan Sunmor &amp; CFD</dt>
+              <dd className="font-display font-black text-2xl sm:text-3xl leading-none">{locations.length}</dd>
+              <dd className="text-xs sm:text-[13px] font-bold text-ink-2 mt-1 leading-snug"><T k="statLocations" /></dd>
+            </div>
+            <div className="min-w-0">
               <dt className="sr-only">Booth terdaftar</dt>
-              <dd className="font-display font-black text-3xl leading-none">{pilotStands.length}</dd>
-              <dd className="text-sm font-bold text-ink-2 mt-1"><T k="statBooths" /></dd>
+              <dd className="font-display font-black text-2xl sm:text-3xl leading-none">{enrichedStands.length}</dd>
+              <dd className="text-xs sm:text-[13px] font-bold text-ink-2 mt-1 leading-snug"><T k="statBooths" /></dd>
             </div>
-            <div>
-              <dt className="sr-only">Zona</dt>
-              <dd className="font-display font-black text-3xl leading-none">{sunmorZones.length || 4}</dd>
-              <dd className="text-sm font-bold text-ink-2 mt-1"><T k="statZones" /></dd>
+            <div className="min-w-0">
+              <dt className="sr-only">Zona koridor</dt>
+              <dd className="font-display font-black text-2xl sm:text-3xl leading-none">{zones.length}</dd>
+              <dd className="text-xs sm:text-[13px] font-bold text-ink-2 mt-1 leading-snug"><T k="statZones" /></dd>
             </div>
-            <div>
+            <div className="min-w-0">
               <dt className="sr-only">Kategori</dt>
-              <dd className="font-display font-black text-3xl leading-none">{categories.length}</dd>
-              <dd className="text-sm font-bold text-ink-2 mt-1"><T k="statCategories" /></dd>
-            </div>
-            <div>
-              <dt className="sr-only">Jadwal</dt>
-              <dd className="font-display font-black text-3xl leading-none"><T k="sunday" /></dd>
-              <dd className="text-sm font-bold text-ink-2 mt-1">06.00–11.30 WIB</dd>
+              <dd className="font-display font-black text-2xl sm:text-3xl leading-none">{categories.length}</dd>
+              <dd className="text-xs sm:text-[13px] font-bold text-ink-2 mt-1 leading-snug"><T k="statCategories" /></dd>
             </div>
           </dl>
         </div>
 
-        <div className="bg-card border-2 border-ink rounded-3xl p-4 shadow-[8px_8px_0_rgba(23,53,43,0.9)] rotate-[0.6deg]">
-          <div className="flex items-center justify-between mb-3 px-1">
-            <p className="text-xs font-extrabold tracking-[0.14em] uppercase"><T k="zoneMapTitle" /></p>
-            <Link href="/map" className="text-sm font-extrabold text-brick hover:underline">
-              <T k="openFullMap" />
-            </Link>
-          </div>
-          <MiniMapPreview boundaryPolygon={boundaryPolygon} zones={zones} stands={pilotStands} />
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3 px-1 text-[13px] font-bold text-ink-2">
-            {sunmorZones.map((z) => (
-              <span key={z.id} className="inline-flex items-center gap-1.5">
-                <span
-                  className="w-3 h-3 rounded border border-ink inline-block"
-                  style={{ backgroundColor: z.color ?? "#17624a" }}
-                />
-                {z.name.split("–")[0].trim()}
-              </span>
-            ))}
-          </div>
-          <p className="text-sm text-ink-2 mt-2 px-1">
-<T k="mapHint" />
-          </p>
+        <div className="min-w-0 w-full overflow-hidden bg-card border-2 border-ink rounded-3xl p-3.5 sm:p-4 shadow-[6px_6px_0_rgba(23,53,43,0.9)] lg:shadow-[8px_8px_0_rgba(23,53,43,0.9)] lg:rotate-[0.4deg]">
+          <MiniMapPreview
+            boundaryPolygon={boundaryPolygon}
+            locations={locations}
+            zones={zones}
+            stands={enrichedStands}
+          />
         </div>
       </section>
 
@@ -153,30 +157,132 @@ export default async function HomePage() {
       <section className="bg-ink text-white rounded-3xl p-6 sm:p-8 shadow-[0_10px_30px_rgba(23,53,43,0.18)]">
         <h2 className="font-display font-black text-2xl sm:text-3xl"><T k="cravingTitle" /></h2>
         <p className="text-white/80 mt-1 mb-5">
-<T k="cravingDesc" />
+          <T k="cravingDesc" />
         </p>
         <QuickSearchBar categories={categories} />
       </section>
 
-      {/* KATEGORI */}
-      <section id="categories" className="py-12">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
+      {/* 6 KAWASAN SUNMOR AKTIF DI JOGJA — Carousel geser horizontal ala Shopee */}
+      <section id="locations" className="pt-10 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+          <div>
+            <Eyebrow><T k="locationsEyebrow" /></Eyebrow>
+            <h2 className="font-display font-black text-2xl sm:text-4xl tracking-tight mt-2">
+              <T k="locationsTitle" />
+            </h2>
+            <p className="text-ink-2 mt-1.5 text-sm sm:text-base max-w-2xl">
+              <T k="locationsDesc" />
+            </p>
+          </div>
+          <Link href="/map?location=all" className="font-extrabold text-sm sm:text-base text-brick hover:underline shrink-0 whitespace-nowrap">
+            <T k="seeAllLocationsMap" />
+          </Link>
+        </div>
+
+        <HorizontalCarousel ariaLabel="Daftar 6 kawasan Sunmor Jogja" gapClass="gap-3 sm:gap-4">
+          {locations.map((loc, idx) => {
+            const meta = getLocationMeta(loc.slug);
+            return (
+              <div
+                key={loc.id}
+                className="w-[78%] sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] shrink-0 snap-start flex"
+              >
+                <article className="h-full w-full bg-card border-2 border-ink rounded-2xl p-4 sm:p-5 shadow-[0_4px_0_rgba(23,53,43,0.85)] flex flex-col justify-between gap-3 hover:-translate-y-0.5 transition-transform">
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-sun border-2 border-ink text-xs font-black text-ink shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span className="rounded-full bg-[#dff2e4] text-[#11603f] px-2.5 py-0.5 text-[11px] font-extrabold shrink-0 whitespace-nowrap">
+                        <T k="activeBooths" vars={{ n: loc._count.stands }} /> · {loc._count.zones} <T k="zoneUnit" />
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3 className="font-display font-black text-base sm:text-lg leading-snug text-ink line-clamp-1">
+                        {meta.shortName}
+                      </h3>
+                      <p className="text-xs font-semibold text-ink-2 flex items-center gap-1 mt-0.5 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-brick shrink-0" />
+                        <span className="truncate">{loc.city}</span>
+                      </p>
+                    </div>
+
+                    <p className="text-xs font-bold text-ink flex items-center gap-1.5 bg-paper-2 border border-line rounded-xl px-3 py-2 truncate">
+                      <Clock className="w-3.5 h-3.5 text-leaf shrink-0" />
+                      <span className="truncate"><LocationSchedule slug={loc.slug} /></span>
+                    </p>
+
+                    <p className="text-xs text-ink-2 leading-relaxed line-clamp-2 min-h-[2.3rem]">
+                      <LocationSummary slug={loc.slug} fallbackDescription={loc.description} />
+                    </p>
+                  </div>
+
+                  <div className="pt-2 border-t border-dashed border-line space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/map?location=${encodeURIComponent(loc.slug)}`}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-ink text-white border-2 border-ink px-3.5 py-2 text-xs font-extrabold hover:bg-brick transition-colors"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        <T k="openLocationMap" />
+                      </Link>
+                      <Link
+                        href={`/discover?location=${encodeURIComponent(loc.slug)}`}
+                        className="inline-flex items-center justify-center rounded-full bg-paper-2 text-ink border-2 border-ink px-3.5 py-2 text-xs font-extrabold hover:bg-sun transition-colors"
+                      >
+                        <T k="boothListShort" />
+                      </Link>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] font-bold text-ink-2 px-1">
+                      <a
+                        href={meta.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-leaf"
+                      >
+                        Google Maps <ExternalLink className="w-3 h-3" />
+                      </a>
+                      {meta.igUrl && (
+                        <a
+                          href={meta.igUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-brick hover:underline"
+                        >
+                          {meta.igLabel ?? "Info IG"} <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              </div>
+            );
+          })}
+        </HorizontalCarousel>
+      </section>
+
+      {/* KATEGORI — Shopee-style Horizontal Carousel */}
+      <section id="categories" className="py-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 mb-5">
           <div>
             <Eyebrow><T k="categoriesEyebrow" /></Eyebrow>
-            <h2 className="font-display font-black text-3xl sm:text-4xl tracking-tight mt-2">
+            <h2 className="font-display font-black text-2xl sm:text-4xl tracking-tight mt-2">
               <T k="categoriesTitle" />
             </h2>
           </div>
-          <Link href="/discover" className="font-extrabold text-brick hover:underline shrink-0">
+          <Link href="/discover" className="font-extrabold text-sm sm:text-base text-brick hover:underline shrink-0 whitespace-nowrap">
             <T k="seeAllBooths" />
           </Link>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+
+        <HorizontalCarousel ariaLabel="Kategori UMKM Sunmor" gapClass="gap-3 sm:gap-4">
           {categories.map((cat) => (
             <Link
               key={cat.id}
               href={`/discover?category=${cat.slug}`}
-              className="group bg-card border-2 border-ink rounded-2xl overflow-hidden shadow-[0_3px_0_rgba(23,53,43,0.85)] hover:-translate-y-0.5 transition-transform"
+              className="w-[42%] sm:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-5rem)/6)] shrink-0 snap-start group bg-card border-2 border-ink rounded-2xl overflow-hidden shadow-[0_3px_0_rgba(23,53,43,0.85)] hover:-translate-y-0.5 transition-transform"
             >
               <div className="aspect-square overflow-hidden bg-paper">
                 <img
@@ -186,40 +292,49 @@ export default async function HomePage() {
                   loading="lazy"
                 />
               </div>
-              <div className="p-3 flex items-center justify-between gap-1">
-                <div>
-                  <h3 className="font-extrabold leading-tight"><CategoryName slug={cat.slug} fallback={cat.name} /></h3>
-                  <p className="text-[13px] font-semibold text-ink-2">{cat._count.stands} <T k="boothUnit" /></p>
+              <div className="p-2.5 sm:p-3 flex items-center justify-between gap-1">
+                <div className="min-w-0">
+                  <h3 className="font-extrabold text-sm leading-tight truncate">
+                    <CategoryName slug={cat.slug} fallback={cat.name} />
+                  </h3>
+                  <p className="text-xs font-semibold text-ink-2">
+                    {cat._count.stands} <T k="boothUnit" />
+                  </p>
                 </div>
-                <span aria-hidden="true" className="font-black group-hover:translate-x-0.5 transition-transform">→</span>
+                <span aria-hidden="true" className="font-black text-sm group-hover:translate-x-0.5 transition-transform shrink-0">→</span>
               </div>
             </Link>
           ))}
-        </div>
+        </HorizontalCarousel>
       </section>
 
-      {/* BOOTH PILIHAN */}
+      {/* BOOTH PILIHAN LINTAS KAWASAN — Shopee-style Horizontal Carousel */}
       {featuredStands.length > 0 && (
-        <section className="py-4 pb-12">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
+        <section className="py-4 pb-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 mb-5">
             <div>
               <Eyebrow><T k="featuredEyebrow" /></Eyebrow>
-              <h2 className="font-display font-black text-3xl sm:text-4xl tracking-tight mt-2">
+              <h2 className="font-display font-black text-2xl sm:text-4xl tracking-tight mt-2">
                 <T k="featuredTitle" />
               </h2>
-              <p className="text-ink-2 mt-2 max-w-2xl">
-<T k="featuredDesc" />
+              <p className="text-ink-2 mt-1.5 text-sm sm:text-base max-w-2xl">
+                <T k="featuredDesc" />
               </p>
             </div>
-            <Link href="/discover" className="font-extrabold text-brick hover:underline shrink-0">
+            <Link href="/discover" className="font-extrabold text-sm sm:text-base text-brick hover:underline shrink-0 whitespace-nowrap">
               <T k="allBooths" />
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <HorizontalCarousel ariaLabel="Booth pilihan lintas kawasan">
             {featuredStands.map((stand) => (
-              <StandCard key={stand.code} stand={stand} />
+              <div
+                key={stand.code}
+                className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
+              >
+                <StandCard stand={stand} />
+              </div>
             ))}
-          </div>
+          </HorizontalCarousel>
         </section>
       )}
 
@@ -234,7 +349,7 @@ export default async function HomePage() {
           )}
         </h2>
         <p className="text-ink-2 max-w-2xl mb-6">
-<T k="openStatusDesc" />
+          <T k="openStatusDesc" />
         </p>
         <OpenNowGrid stands={openNowStands} />
       </section>
@@ -248,23 +363,21 @@ export default async function HomePage() {
           <div className="lg:col-span-6 bg-leaf text-white border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-6 sm:p-8 flex flex-col justify-between gap-5">
             <div className="space-y-3">
               <span className="inline-block rounded-full border-2 border-ink bg-sun text-ink px-3 py-0.5 text-[11px] font-black uppercase tracking-wider">
-                GAMIFIKASI &amp; STAMP DIGITAL
+                <T k="questBannerBadge" />
               </span>
               <h3 className="font-display text-2xl sm:text-4xl font-black leading-[1.05] tracking-tight">
-                Pasar Quest: Jadi Penakluk Sunmor!
+                <T k="questBannerTitle" />
               </h3>
               <p className="text-xs sm:text-sm text-[#e9f0e6] leading-relaxed">
-                Check-in di lapak dari tiap zona berbeda untuk mengumpulkan
-                stempel digital. Lengkapi koleksinya dan unduh kartu editorial
-                untuk dibagikan ke Instagram Story!
+                <T k="questBannerDesc" />
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/quest"
-                className="inline-flex items-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-7 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em] hover:bg-card transition-colors"
+                className="inline-flex items-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-7 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em] hover:bg-card transition-colors whitespace-nowrap"
               >
-                Buka Pasar Quest →
+                <T k="questBannerCta" />
               </Link>
             </div>
           </div>
@@ -280,7 +393,7 @@ export default async function HomePage() {
           <T k="problemTitle" />
         </h2>
         <p className="text-ink-2 max-w-3xl mb-7">
-<T k="problemDesc" />
+          <T k="problemDesc" />
         </p>
         <div className="grid md:grid-cols-3 gap-5">
           <article className="bg-paper-2 border-2 border-line rounded-3xl p-6">
@@ -288,7 +401,7 @@ export default async function HomePage() {
             <p className="font-display font-black text-3xl"><T k="respondents" /></p>
             <h3 className="font-extrabold mt-1"><T k="surveyTitle" /></h3>
             <p className="text-ink-2 text-sm mt-1">
-<T k="surveyBody" />
+              <T k="surveyBody" />
             </p>
             <span className="inline-block mt-3 rounded-full bg-[#fff0c2] text-[#7a5600] px-2.5 py-0.5 text-[11px] font-extrabold">
               <T k="fillAfterSurvey" />
@@ -310,22 +423,24 @@ export default async function HomePage() {
             <p className="font-display font-black text-3xl">“…”</p>
             <h3 className="font-extrabold mt-1"><T k="merchantVoice" /></h3>
             <p className="text-ink-2 text-sm mt-1">
-<T k="merchantQuote" />
+              <T k="merchantQuote" />
             </p>
             <span className="inline-block mt-3 rounded-full bg-[#fff0c2] text-[#7a5600] px-2.5 py-0.5 text-[11px] font-extrabold">
               <T k="fillAfterInterview" />
             </span>
           </article>
         </div>
-        <p className="text-sm text-ink-2 mt-4">
-          <T k="verifiedNote" />{" "}
-          <Link href="/about" className="font-extrabold text-brick hover:underline">
+        <div className="mt-4 flex flex-col items-start gap-1.5 text-sm text-ink-2">
+          <p className="leading-relaxed">
+            <T k="verifiedNote" />
+          </p>
+          <Link href="/about" className="font-extrabold text-brick hover:underline whitespace-nowrap">
             <T k="readFullStory" />
           </Link>
-        </p>
+        </div>
       </section>
 
-      {/* PEDAGANG + ROADMAP KAWASAN */}
+      {/* PEDAGANG + RINGKASAN 6 KAWASAN AKTIF */}
       <section className="grid lg:grid-cols-5 gap-5 pb-14">
         <div className="lg:col-span-3 bg-leaf text-white rounded-3xl p-7 sm:p-9">
           <p className="text-xs font-extrabold tracking-[0.14em] uppercase text-[#ffe9b8]">
@@ -354,26 +469,34 @@ export default async function HomePage() {
             <T k="roadmapTitle" />
           </h2>
           <p className="text-ink-2 text-sm mt-2">
-<T k="roadmapDesc" />
+            <T k="roadmapDesc" />
           </p>
-          <ul className="mt-5 space-y-3">
-            <li className="flex items-center justify-between gap-3 border-b-2 border-dashed border-line pb-3">
-              <span className="font-extrabold">Sunmor UGM</span>
-              <span className="rounded-full bg-[#dff2e4] text-[#11603f] px-2.5 py-0.5 text-[11px] font-extrabold">
-                <T k="activeBooths" vars={{ n: pilotStands.length }} />
-              </span>
-            </li>
-            {otherLocations.map((loc) => (
-              <li key={loc.id} className="flex items-center justify-between gap-3 border-b-2 border-dashed border-line pb-3">
-                <span className="font-bold text-ink-2">{loc.name}</span>
-                <span className="rounded-full bg-[#fff0c2] text-[#7a5600] px-2.5 py-0.5 text-[11px] font-extrabold shrink-0">
-                  <T k="comingSoon" />
-                </span>
-              </li>
-            ))}
+          <ul className="mt-5 space-y-2.5">
+            {locations.map((loc) => {
+              const meta = getLocationMeta(loc.slug);
+              return (
+                <li
+                  key={loc.id}
+                  className="flex items-center justify-between gap-2 border-b-2 border-dashed border-line pb-2.5 last:border-b-0 last:pb-0"
+                >
+                  <Link
+                    href={`/map?location=${encodeURIComponent(loc.slug)}`}
+                    className="min-w-0 hover:text-brick transition-colors"
+                  >
+                    <span className="block font-extrabold text-sm truncate">{meta.shortName}</span>
+                    <span className="block text-[11px] font-semibold text-ink-2 truncate">
+                      <LocationSchedule slug={loc.slug} />
+                    </span>
+                  </Link>
+                  <span className="rounded-full bg-[#dff2e4] text-[#11603f] px-2.5 py-0.5 text-[11px] font-extrabold shrink-0 whitespace-nowrap">
+                    <T k="activeBooths" vars={{ n: loc._count.stands }} />
+                  </span>
+                </li>
+              );
+            })}
           </ul>
-          <Link href="/map" className="inline-flex items-center gap-2 mt-6 font-extrabold text-brick hover:underline">
-            <MapPin className="w-4 h-4" /> <T k="exploreSunmorMap" />
+          <Link href="/map" className="inline-flex items-center gap-2 mt-6 font-extrabold text-brick hover:underline whitespace-nowrap">
+            <MapPin className="w-4 h-4 shrink-0" /> <T k="exploreSunmorMap" />
           </Link>
         </div>
       </section>

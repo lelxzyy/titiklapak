@@ -13,7 +13,7 @@ interface StopInput {
 }
 
 function isInsideSunmorCore([lat, lng]: LatLng): boolean {
-  return lat >= -7.775 && lat <= -7.766 && lng >= 110.38 && lng <= 110.387;
+  return lat >= -7.775 && lat <= -7.766 && lng >= 110.38 && lng <= 110.389;
 }
 
 async function computeLegRoute(
@@ -26,7 +26,7 @@ async function computeLegRoute(
 }> {
   const straight = distanceMeters(from, to);
 
-  if (isInsideSunmorCore(from) && isInsideSunmorCore(to) && straight <= 900) {
+  if (isInsideSunmorCore(from) && isInsideSunmorCore(to) && straight <= 1200) {
     return findWalkwayRoute(from, to);
   }
 

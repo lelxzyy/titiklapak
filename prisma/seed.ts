@@ -4,9 +4,9 @@ import { seedDatabase } from "../src/lib/seed-data";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("Seeding Smart Sunmor UGM MongoDB database...");
+  console.log("Seeding TitikLapak Jogja (6 Sunmor & CFD locations) MongoDB database...");
   await seedDatabase(prisma, { reset: true });
-  console.log("Seeded 12 stands, 4 zones, 6 categories, 1 boundary, and demo users.");
+  console.log("Seeded 6 locations, 15 road-aligned zones, 66 stands, 6 categories, and demo users.");
 }
 
 main()

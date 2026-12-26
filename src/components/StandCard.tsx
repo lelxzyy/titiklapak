@@ -1,12 +1,13 @@
 "use client";
 
 import React from "react";
-import { useLanguage } from "@/lib/i18n";
+import { useLanguage, localizeSchedule } from "@/lib/i18n";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { StandStatusBadge } from "./StatusBadge";
 import { BookmarkButton } from "./BookmarkButton";
 import { formatIDR } from "@/lib/stand-status";
+import { getLocationMeta } from "@/lib/locations-meta";
 
 export interface StandCardData {
   code: string;
@@ -37,30 +38,47 @@ function zoneColor(zoneCode: string): string {
   return "#17624a";
 }
 
-export function StandCard({ stand }: { stand: StandCardData; showExploreSticker?: boolean }) {
-  const { t, categoryName } = useLanguage();
+export function StandCard({
+  stand,
+}: {
+  stand: StandCardData;
+  showExploreSticker?: boolean;
+}) {
+  const { t, lang, categoryName } = useLanguage();
   const color = zoneColor(stand.zone.code);
   const categoryLabel = categoryName(stand.category.slug, stand.category.name);
+  const shortLocation = stand.location?.slug
+    ? getLocationMeta(stand.location.slug).shortName
+    : stand.location?.name ?? "";
 
   return (
-    <article className="group relative flex flex-col bg-card border-2 border-ink rounded-2xl overflow-hidden shadow-[0_4px_0_rgba(23,53,43,0.85)] hover:-translate-y-0.5 transition-transform">
-      {/* Kepala karcis: kode stand besar + zona */}
-      <div className="ticket-head px-4 pt-3 pb-2.5 text-white" style={{ backgroundColor: color }}>
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-[11px] font-extrabold tracking-[0.14em] uppercase opacity-90">
-              {stand.zone.name.split("–")[0].trim()} · {categoryLabel}
+    <article className="group relative h-full w-full flex flex-col bg-card border-2 border-ink rounded-2xl overflow-hidden shadow-[0_3px_0_rgba(23,53,43,0.85)] sm:shadow-[0_4px_0_rgba(23,53,43,0.85)] hover:-translate-y-0.5 transition-transform">
+      {/* Kepala karcis: kode stand + kategori (tinggi seragam) */}
+      <div
+        className="ticket-head px-2.5 sm:px-3.5 pt-2 sm:pt-2.5 pb-2 text-white shrink-0"
+        style={{ backgroundColor: color }}
+      >
+        <div className="flex items-start justify-between gap-1.5">
+          <div className="min-w-0">
+            <p className="text-[9px] sm:text-[10px] font-extrabold tracking-[0.1em] uppercase opacity-90 truncate">
+              {stand.zone.code} · {categoryLabel}
             </p>
-            <p className="font-display font-black text-[26px] leading-none tracking-tight">
+            <p className="font-display font-black text-lg sm:text-[22px] leading-tight tracking-tight truncate">
               {stand.code}
             </p>
           </div>
-          <BookmarkButton standCode={stand.code} variant="icon" />
+          <div className="shrink-0 scale-90 sm:scale-100 origin-top-right">
+            <BookmarkButton standCode={stand.code} variant="icon" />
+          </div>
         </div>
       </div>
 
-      {/* Foto booth */}
-      <Link href={`/stands/${stand.code}`} className="relative block h-44 bg-paper overflow-hidden" aria-label={`${t("seeDetail")}: ${stand.name}`}>
+      {/* Foto booth — rasio & tinggi statis seragam di semua kartu */}
+      <Link
+        href={`/stands/${stand.code}`}
+        className="relative block h-28 sm:h-36 lg:h-40 bg-paper overflow-hidden shrink-0"
+        aria-label={`${t("seeDetail")}: ${stand.name}`}
+      >
         <img
           src={stand.image}
           alt={stand.name}
@@ -68,8 +86,8 @@ export function StandCard({ stand }: { stand: StandCardData; showExploreSticker?
           loading="lazy"
         />
         {typeof stand.distanceMeters === "number" && (
-          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-ink text-white px-2.5 py-0.5 text-[11px] font-bold">
-            <MapPin className="w-3 h-3 text-sun" />
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-ink text-white px-2 py-0.5 text-[10px] font-bold">
+            <MapPin className="w-2.5 h-2.5 text-sun shrink-0" />
             {stand.distanceMeters < 1000
               ? `±${Math.round(stand.distanceMeters)} m`
               : `±${(stand.distanceMeters / 1000).toFixed(1)} km`}
@@ -77,32 +95,48 @@ export function StandCard({ stand }: { stand: StandCardData; showExploreSticker?
         )}
       </Link>
 
-      <div className="ticket-perf mx-3" aria-hidden="true" />
+      <div className="ticket-perf mx-2.5 sm:mx-3 shrink-0" aria-hidden="true" />
 
-      {/* Isi karcis */}
-      <div className="p-4 pt-3 flex-1 flex flex-col gap-1.5">
-        <div>
-          <StandStatusBadge status={stand.computedStatus.status} />
+      {/* Isi karcis — semua baris dibatasi & punya tinggi tetap agar kartu sejajar */}
+      <div className="p-2.5 sm:p-3.5 pt-2 sm:pt-2.5 flex-1 flex flex-col gap-1">
+        <div className="shrink-0">
+          <StandStatusBadge status={stand.computedStatus.status} compact />
         </div>
-        <h3 className="font-extrabold text-[17px] leading-snug">
-          <Link href={`/stands/${stand.code}`} className="hover:text-brick transition-colors">
+
+        <h3 className="font-extrabold text-[13px] sm:text-[15px] leading-snug line-clamp-2 min-h-[2.25rem] sm:min-h-[2.6rem] mt-0.5">
+          <Link
+            href={`/stands/${stand.code}`}
+            className="hover:text-brick transition-colors"
+            title={stand.name}
+          >
             {stand.name}
           </Link>
         </h3>
-        <p className="text-sm text-ink-2">
-          {stand.location ? `${stand.location.name} · ` : ""}
-          {stand.zone.name}
+
+        <p
+          className="text-[11px] sm:text-xs text-ink-2 truncate"
+          title={
+            shortLocation
+              ? `${shortLocation} · ${stand.zone.name}`
+              : stand.zone.name
+          }
+        >
+          {shortLocation ? `${shortLocation} · ` : ""}
+          {stand.zone.code}
         </p>
+
         {stand.computedStatus.scheduleSummary && (
-          <p className="text-sm text-ink-2">🕕 {stand.computedStatus.scheduleSummary}</p>
+          <p className="text-[10px] sm:text-xs text-ink-2/90 truncate">
+            🕕 {localizeSchedule(stand.computedStatus.scheduleSummary, lang)}
+          </p>
         )}
 
-        <div className="mt-auto pt-3 flex items-end justify-between gap-2">
-          <div>
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-ink-2/80">
+        <div className="mt-auto pt-2 flex flex-col min-[420px]:flex-row sm:flex-row min-[420px]:items-end justify-between gap-1.5">
+          <div className="min-w-0">
+            <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-ink-2/80 leading-none">
               {t("startsFrom")}
             </span>
-            <span className="font-extrabold text-[17px]">
+            <span className="font-extrabold text-[13px] sm:text-[15px] text-ink leading-tight block truncate mt-0.5">
               {stand.minPrice !== null && stand.minPrice !== undefined
                 ? formatIDR(stand.minPrice)
                 : t("seeMenu")}
@@ -110,9 +144,10 @@ export function StandCard({ stand }: { stand: StandCardData; showExploreSticker?
           </div>
           <Link
             href={`/stands/${stand.code}`}
-            className="rounded-full bg-sun border-2 border-ink px-4 py-1.5 text-sm font-extrabold shadow-[0_2px_0_#17352b] hover:-translate-y-px transition-transform"
+            className="inline-flex items-center justify-center rounded-full bg-sun border-[1.5px] sm:border-2 border-ink px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-extrabold shadow-[0_2px_0_#17352b] hover:-translate-y-px transition-transform shrink-0 whitespace-nowrap"
           >
-            {t("seeDetail")}
+            <span className="sm:hidden">{t("detailShort")}</span>
+            <span className="hidden sm:inline">{t("seeDetail")}</span>
           </Link>
         </div>
       </div>

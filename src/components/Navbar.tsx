@@ -6,6 +6,9 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { clearBookmarkCache } from "./BookmarkButton";
 import { useLanguage, type DictKey, type Lang } from "@/lib/i18n";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import {
   MapPin, Menu, X, Home, Compass, LogOut, Store, Bookmark, User, ShieldCheck,
   LayoutGrid, Map as MapIcon, CircleHelp, ChevronRight, Globe, LogIn, Award,
@@ -155,7 +158,7 @@ export function Navbar() {
     },
     {
       href: user ? dashboardHref : "/login",
-      label: !authReady || user ? t("navAccount") : t("login"),
+      label: !authReady || user ? t("navAccount") : t("loginShort"),
       active:
         pathname.startsWith("/login") ||
         pathname.startsWith("/merchant") ||
@@ -175,7 +178,7 @@ export function Navbar() {
     }
   }
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const updateIndicator = () => {
       if (activeBottomIdx < 0) {
         setIndicator((prev) => (prev.ready ? { ...prev, ready: false } : prev));
@@ -199,8 +202,8 @@ export function Navbar() {
   }, [activeBottomIdx, lang, authReady, user]);
 
   const bottomClass = (active: boolean) =>
-    `relative z-10 flex flex-col items-center gap-0.5 px-3.5 py-1 pb-2 rounded-full text-[11px] font-semibold transition-colors duration-200 active:scale-90 ${
-      active ? "text-sun" : "text-white/85 hover:text-white"
+    `relative z-10 flex flex-col items-center justify-center gap-0.5 min-w-[66px] h-[52px] px-3 pb-1 rounded-full text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 select-none ${
+      active ? "text-sun" : "text-white/80 hover:text-white"
     }`;
 
 
@@ -267,10 +270,10 @@ export function Navbar() {
               <LanguageSwitch compact />
             </div>
 
-            {/* Tengah: brand (center-absolute di mobile/tablet, grid column tengah di desktop agar tidak menutupi menu) */}
+            {/* Tengah: brand (center-absolute di HP, flex alami di tablet agar lega, grid column tengah di desktop) */}
             <Link
               href="/"
-              className="flex items-center gap-2.5 shrink-0 absolute left-1/2 -translate-x-1/2 z-[1] lg:static lg:translate-x-0 lg:justify-self-center"
+              className="flex items-center gap-2 sm:gap-2.5 shrink-0 absolute left-1/2 -translate-x-1/2 z-[1] md:static md:translate-x-0 lg:justify-self-center"
               aria-label="TitikLapak — beranda"
             >
               <Image
@@ -280,11 +283,11 @@ export function Navbar() {
                 height={176}
                 priority
                 className="shrink-0"
-                style={{ width: "clamp(36px, 11vw, 44px)", height: "clamp(36px, 11vw, 44px)", objectFit: "contain" }}
+                style={{ width: "clamp(34px, 9vw, 42px)", height: "clamp(34px, 9vw, 42px)", objectFit: "contain" }}
               />
               <span className="leading-none">
-                <span className="block font-display font-semibold text-lg min-[400px]:text-xl tracking-tight">TitikLapak</span>
-                <span className="block text-[10px] font-semibold tracking-[0.18em] text-brick">SUNMOR UGM</span>
+                <span className="block font-display font-semibold text-[17px] sm:text-xl tracking-tight whitespace-nowrap">TitikLapak</span>
+                <span className="block text-[9px] sm:text-[10px] font-semibold tracking-[0.14em] sm:tracking-[0.18em] text-brick whitespace-nowrap mt-0.5">SUNMOR JOGJA</span>
               </span>
             </Link>
 
@@ -322,9 +325,20 @@ export function Navbar() {
                 onClick={() => setMobileOpen((v) => !v)}
                 aria-label={mobileOpen ? t("closeMenu") : t("openMenu")}
                 aria-expanded={mobileOpen}
-                className="grid md:hidden place-items-center p-2 rounded-full border-2 border-ink bg-paper-2 cursor-pointer"
+                className="grid md:hidden place-items-center p-2 rounded-full border-2 border-ink bg-paper-2 cursor-pointer transition-transform duration-200 active:scale-90"
               >
-                {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+                <span className="relative w-4 h-4 grid place-items-center">
+                  <Menu
+                    className={`w-4 h-4 absolute transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                      mobileOpen ? "opacity-0 rotate-90 scale-50" : "opacity-100 rotate-0 scale-100"
+                    }`}
+                  />
+                  <X
+                    className={`w-4 h-4 absolute transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                      mobileOpen ? "opacity-100 rotate-0 scale-100" : "opacity-0 -rotate-90 scale-50"
+                    }`}
+                  />
+                </span>
               </button>
             </div>
           </div>
@@ -352,136 +366,166 @@ export function Navbar() {
           </nav>
         </div>
 
-        {/* Dropdown hanya untuk HP (<768px) */}
-        {mobileOpen && (
-          <div className="md:hidden px-4 pb-4">
-            <nav
-              className="rounded-3xl border-2 border-ink bg-card shadow-[0_6px_0_rgba(23,53,43,0.85)] p-3 space-y-3"
-              aria-label="Menu seluler"
-            >
-              <div className="flex items-center justify-between px-1 pt-1">
-                <span className="text-xs font-semibold tracking-[0.14em] uppercase text-ink-2">
-                  {t("menu")}
-                </span>
-                <LanguageSwitch compact />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                {navLinks.map((link) => {
-                  const active = pathname === link.href;
-                  return (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={`rounded-2xl border-2 p-3 space-y-2 transition-transform active:scale-[0.98] ${
-                        active
-                          ? "border-ink bg-ink text-white shadow-[0_3px_0_rgba(23,53,43,0.85)]"
-                          : "border-line bg-paper-2 hover:border-ink"
-                      }`}
-                    >
-                      <span className={`w-9 h-9 rounded-full border-2 border-ink grid place-items-center ${link.iconClass}`}>
-                        <link.icon className="w-[18px] h-[18px]" />
-                      </span>
-                      <span className="block">
-                        <span className="block font-semibold text-sm leading-tight">
-                          {link.href === "/saved" ? t("navSavedBooth") : t(link.labelKey)}
-                        </span>
-                        <span className={`block text-[11px] font-semibold leading-snug mt-0.5 ${active ? "text-white/75" : "text-ink-2"}`}>
-                          {t(link.descKey)}
-                        </span>
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-
-              <Link
-                href="/quest"
-                onClick={() => setMobileOpen(false)}
-                className={`flex items-center justify-between gap-3 rounded-2xl border-2 p-3 transition-transform active:scale-[0.98] ${
-                  pathname === "/quest"
-                    ? "border-ink bg-ink text-white shadow-[0_3px_0_rgba(23,53,43,0.85)]"
-                    : "border-ink bg-leaf text-white shadow-[0_3px_0_#17352b]"
+        {/* Dropdown animasi halus khusus HP (<768px) */}
+        <div
+          aria-hidden={!mobileOpen}
+          className={`md:hidden grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            mobileOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className="overflow-hidden">
+            <div className="px-4 pb-4 pt-1">
+              <nav
+                className={`rounded-3xl border-2 border-ink bg-card shadow-[0_6px_0_rgba(23,53,43,0.85)] p-3 space-y-3 transition-transform duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)] ${
+                  mobileOpen ? "translate-y-0 scale-100" : "-translate-y-3 scale-[0.96]"
                 }`}
+                aria-label="Menu seluler"
               >
-                <div className="flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-full border-2 border-ink bg-sun text-ink grid place-items-center shrink-0">
-                    <Award className="w-[18px] h-[18px]" />
+                <div className="flex items-center justify-between px-1 pt-1">
+                  <span className="text-xs font-semibold tracking-[0.14em] uppercase text-ink-2">
+                    {t("menu")}
                   </span>
-                  <span>
-                    <span className="block font-semibold text-sm leading-tight">
-                      Pasar Quest &amp; Stamp
-                    </span>
-                    <span className="block text-[11px] font-medium text-white/85">
-                      Kumpulkan stempel zona &amp; kartu IG Story
-                    </span>
-                  </span>
+                  <LanguageSwitch compact />
                 </div>
-                <ChevronRight className="w-4 h-4 shrink-0" />
-              </Link>
 
-              <Link
-                href="/register"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-5 py-3 font-semibold shadow-[0_3px_0_#17352b] active:translate-y-px"
-              >
-                <Store className="w-4 h-4" /> {t("registerBoothUmkm")}
-                <ChevronRight className="w-4 h-4" />
-              </Link>
-
-              {user ? (
                 <div className="grid grid-cols-2 gap-2.5">
-                  <Link
-                    href={dashboardHref}
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center justify-center gap-1.5 rounded-full bg-leaf text-white border-2 border-ink px-4 py-2.5 text-sm font-semibold"
-                  >
-                    {user.role === "ADMIN" ? <ShieldCheck className="w-4 h-4" /> : <Store className="w-4 h-4" />}
-                    {user.role === "ADMIN" ? t("dashboardAdmin") : user.role === "MERCHANT" ? t("dashboardBooth") : t("myAccount")}
-                  </Link>
-                  <button
-                    onClick={handleLogout}
-                    className="flex items-center justify-center gap-1.5 rounded-full bg-paper-2 text-brick border-2 border-ink px-4 py-2.5 text-sm font-semibold cursor-pointer"
-                  >
-                    <LogOut className="w-4 h-4" /> {t("logout")} ({user.name})
-                  </button>
+                  {navLinks.map((link, idx) => {
+                    const active = pathname === link.href;
+                    return (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        tabIndex={mobileOpen ? 0 : -1}
+                        onClick={() => setMobileOpen(false)}
+                        style={{
+                          transitionDelay: mobileOpen ? `${idx * 45}ms` : "0ms",
+                        }}
+                        className={`rounded-2xl border-2 p-3 space-y-2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] ${
+                          mobileOpen ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+                        } ${
+                          active
+                            ? "border-ink bg-ink text-white shadow-[0_3px_0_rgba(23,53,43,0.85)]"
+                            : "border-line bg-paper-2 hover:border-ink"
+                        }`}
+                      >
+                        <span className={`w-9 h-9 rounded-full border-2 border-ink grid place-items-center ${link.iconClass}`}>
+                          <link.icon className="w-[18px] h-[18px]" />
+                        </span>
+                        <span className="block">
+                          <span className="block font-semibold text-sm leading-tight">
+                            {link.href === "/saved" ? t("navSavedBooth") : t(link.labelKey)}
+                          </span>
+                          <span className={`block text-[11px] font-semibold leading-snug mt-0.5 ${active ? "text-white/75" : "text-ink-2"}`}>
+                            {t(link.descKey)}
+                          </span>
+                        </span>
+                      </Link>
+                    );
+                  })}
                 </div>
-              ) : (
+
                 <Link
-                  href="/login"
+                  href="/quest"
+                  tabIndex={mobileOpen ? 0 : -1}
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center justify-center gap-2 rounded-full bg-paper-2 border-2 border-ink px-5 py-2.5 font-semibold"
+                  style={{ transitionDelay: mobileOpen ? "180ms" : "0ms" }}
+                  className={`flex items-center justify-between gap-3 rounded-2xl border-2 p-3 transition-all duration-300 active:scale-[0.97] ${
+                    mobileOpen ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+                  } ${
+                    pathname === "/quest"
+                      ? "border-ink bg-ink text-white shadow-[0_3px_0_rgba(23,53,43,0.85)]"
+                      : "border-ink bg-leaf text-white shadow-[0_3px_0_#17352b]"
+                  }`}
                 >
-                  <User className="w-4 h-4" /> {t("login")}
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-full border-2 border-ink bg-sun text-ink grid place-items-center shrink-0">
+                      <Award className="w-[18px] h-[18px]" />
+                    </span>
+                    <span>
+                      <span className="block font-semibold text-sm leading-tight">
+                        Pasar Quest &amp; Stamp
+                      </span>
+                      <span className="block text-[11px] font-medium text-white/85">
+                        {t("menuQuestDesc")}
+                      </span>
+                    </span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 shrink-0" />
                 </Link>
-              )}
-            </nav>
+
+                <Link
+                  href="/register"
+                  tabIndex={mobileOpen ? 0 : -1}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-5 py-3 font-semibold shadow-[0_3px_0_#17352b] active:translate-y-px transition-transform"
+                >
+                  <Store className="w-4 h-4" /> {t("registerBoothUmkm")}
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+
+                {user ? (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <Link
+                      href={dashboardHref}
+                      tabIndex={mobileOpen ? 0 : -1}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center justify-center gap-1.5 rounded-full bg-leaf text-white border-2 border-ink px-4 py-2.5 text-sm font-semibold"
+                    >
+                      {user.role === "ADMIN" ? <ShieldCheck className="w-4 h-4" /> : <Store className="w-4 h-4" />}
+                      {user.role === "ADMIN" ? t("dashboardAdmin") : user.role === "MERCHANT" ? t("dashboardBooth") : t("myAccount")}
+                    </Link>
+                    <button
+                      onClick={handleLogout}
+                      tabIndex={mobileOpen ? 0 : -1}
+                      className="flex items-center justify-center gap-1.5 rounded-full bg-paper-2 text-brick border-2 border-ink px-4 py-2.5 text-sm font-semibold cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" /> {t("logout")} ({user.name})
+                    </button>
+                  </div>
+                ) : (
+                  <Link
+                    href="/login"
+                    tabIndex={mobileOpen ? 0 : -1}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-center gap-2 rounded-full bg-paper-2 border-2 border-ink px-5 py-2.5 font-semibold"
+                  >
+                    <User className="w-4 h-4" /> {t("login")}
+                  </Link>
+                )}
+              </nav>
+            </div>
           </div>
-        )}
+        </div>
       </header>
 
-      {/* Navigasi bawah khusus HP: hanya menu utama (Beranda, Cari, Peta, Akun); lainnya di shortcut garis 3 */}
+      {/* Navigasi bawah khusus HP dengan motion spring elastis, tap ripple, & icon lift */}
       <nav
         ref={bottomNavRef}
-        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 bg-ink text-white rounded-full px-2.5 py-1.5 flex items-center gap-1 shadow-[0_12px_30px_rgba(0,0,0,0.28)] border border-white/10"
+        className="animate-nav-bar-in md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 bg-ink/95 backdrop-blur-md text-white rounded-full px-2.5 py-1.5 flex items-center gap-1 shadow-[0_14px_34px_rgba(15,38,31,0.38)] border border-white/15"
         aria-label="Navigasi bawah"
       >
-        {/* Pill latar aktif yang meluncur halus antar menu */}
+        {/* Pill latar aktif yang meluncur dengan spring overshoot + elastic stretch */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1.5 bottom-1.5 rounded-full bg-white/12 border border-sun/45 shadow-[0_0_12px_rgba(247,201,72,0.18)] transition-[left,width,opacity] duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+          className="pointer-events-none absolute top-1.5 bottom-1.5 transition-[left,width,opacity] duration-[380ms] ease-[cubic-bezier(0.34,1.45,0.64,1)]"
           style={{
             left: indicator.left,
             width: indicator.width,
             opacity: indicator.ready ? 1 : 0,
           }}
-        />
+        >
+          <span
+            key={jumpKey}
+            className={`block w-full h-full rounded-full bg-white/14 border border-sun/55 shadow-[0_0_16px_rgba(242,168,29,0.24)] ${
+              jumpKey > 0 ? "animate-nav-pill-stretch" : ""
+            }`}
+          />
+        </span>
 
-        {/* Titik aktif yang meluncur + melompat dengan efek burst saat berpindah tab */}
+        {/* Titik aktif yang meluncur sedikit tertinggal (layered spring trail) + efek burst */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-[5px] -translate-x-1/2 transition-[left,opacity] duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+          className="pointer-events-none absolute bottom-[5px] -translate-x-1/2 transition-[left,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1.65,0.36,1)]"
           style={{
             left: indicator.left + indicator.width / 2,
             opacity: indicator.ready ? 1 : 0,
@@ -489,13 +533,13 @@ export function Navbar() {
         >
           <span key={jumpKey} className="relative grid place-items-center w-2 h-2">
             {jumpKey > 0 && (
-              <span className="animate-nav-dot-burst absolute inset-0 rounded-full bg-sun/70" />
+              <span className="animate-nav-dot-burst absolute inset-0 rounded-full bg-sun/75" />
             )}
             <span
               className="absolute inset-0 rounded-full bg-sun/55 animate-ping"
-              style={{ animationDuration: "1.4s" }}
+              style={{ animationDuration: "1.6s" }}
             />
-            <span className="animate-nav-dot-jump relative inline-flex h-1.5 w-1.5 rounded-full bg-sun shadow-[0_0_8px_rgba(247,201,72,0.95)]" />
+            <span className="animate-nav-dot-jump relative inline-flex h-1.5 w-1.5 rounded-full bg-sun shadow-[0_0_10px_rgba(242,168,29,0.98)]" />
           </span>
         </span>
 
@@ -512,15 +556,36 @@ export function Navbar() {
               onClick={() => {
                 if (activeBottomIdx !== idx) {
                   setPendingBottomIdx(idx);
+                } else {
+                  setJumpKey((k) => k + 1);
                 }
               }}
               className={bottomClass(isCurrent)}
             >
+              {isCurrent && jumpKey > 0 && (
+                <span
+                  key={`ripple-${jumpKey}`}
+                  aria-hidden="true"
+                  className="animate-nav-tap-ripple pointer-events-none absolute inset-1 rounded-full border border-sun/65 bg-sun/15"
+                />
+              )}
               <Icon
                 key={isCurrent ? `active-${jumpKey}` : "idle"}
-                className={`w-4 h-4 ${isCurrent && jumpKey > 0 ? "animate-nav-icon-hop" : ""}`}
+                className={`w-[18px] h-[18px] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  isCurrent
+                    ? jumpKey > 0
+                      ? "animate-nav-icon-hop"
+                      : "-translate-y-0.5 scale-110"
+                    : "translate-y-0 scale-100"
+                }`}
               />
-              <span>{item.label}</span>
+              <span
+                className={`whitespace-nowrap leading-none transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  isCurrent ? "-translate-y-[1px] font-bold" : "translate-y-0"
+                }`}
+              >
+                {item.label}
+              </span>
             </Link>
           );
         })}

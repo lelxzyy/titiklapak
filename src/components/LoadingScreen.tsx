@@ -1,4 +1,7 @@
+"use client";
+
 import React from "react";
+import { useLanguage } from "@/lib/i18n";
 
 interface LoadingScreenProps {
   subtitle?: string;
@@ -7,10 +10,13 @@ interface LoadingScreenProps {
 }
 
 export function LoadingScreen({
-  subtitle = "Menyiapkan halaman & data lapak...",
+  subtitle,
   compact = false,
   className = "",
 }: LoadingScreenProps) {
+  const { t } = useLanguage();
+  const resolvedSubtitle = subtitle ?? t("loadingDefaultSubtitle");
+
   if (compact) {
     return (
       <div
@@ -24,10 +30,10 @@ export function LoadingScreen({
           <span className="h-2.5 w-2.5 rounded-full bg-leaf border border-ink animate-bounce" />
         </div>
         <p className="font-display text-sm font-black tracking-tight text-ink">
-          Tunggu yaaa...
+          {t("loadingTitle")}
         </p>
-        {subtitle && (
-          <p className="text-[11px] font-semibold text-ink-2">{subtitle}</p>
+        {resolvedSubtitle && (
+          <p className="text-[11px] font-semibold text-ink-2">{resolvedSubtitle}</p>
         )}
       </div>
     );
@@ -47,10 +53,10 @@ export function LoadingScreen({
         </div>
         <div className="space-y-1">
           <p className="font-display text-xl font-black tracking-tight text-ink">
-            Tunggu yaaa...
+            {t("loadingTitle")}
           </p>
-          {subtitle && (
-            <p className="text-xs font-medium text-ink-2">{subtitle}</p>
+          {resolvedSubtitle && (
+            <p className="text-xs font-medium text-ink-2">{resolvedSubtitle}</p>
           )}
         </div>
       </div>

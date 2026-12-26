@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Search, RotateCcw, SlidersHorizontal, ChevronDown } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Search, RotateCcw, SlidersHorizontal, ChevronDown, LayoutGrid, GalleryHorizontalEnd } from "lucide-react";
 import { StandCard, type StandCardData } from "./StandCard";
+import { HorizontalCarousel } from "./HorizontalCarousel";
+import { getLocationMeta } from "@/lib/locations-meta";
 import { useLanguage } from "@/lib/i18n";
 
 interface DiscoverStand extends StandCardData {
@@ -41,6 +43,9 @@ const SYNONYMS: Record<string, string[]> = {
   accessories: ["accessories", "hijab", "gelang", "scrunchie"],
 };
 
+/* Kelipatan 12 (KPK dari 2 kolom HP, 3 kolom tablet, dan 4 kolom desktop) agar baris grid selalu terisi penuh */
+const GRID_BATCH = 12;
+
 export function DiscoverClient({
   stands,
   categories,
@@ -53,7 +58,7 @@ export function DiscoverClient({
 }: {
   stands: DiscoverStand[];
   categories: Array<{ id: string; name: string; slug: string }>;
-  zones: Array<{ id: string; code: string; name: string }>;
+  zones: Array<{ id: string; code: string; name: string; locationId?: string | null }>;
   locations?: Array<{ id: string; slug: string; name: string }>;
   initialQuery?: string;
   initialCategory?: string;
@@ -68,9 +73,22 @@ export function DiscoverClient({
   const [locationSlug, setLocationSlug] = useState(initialLocation);
   const [maxPrice, setMaxPrice] = useState("");
   const [sort, setSort] = useState("code");
+  const [viewMode, setViewMode] = useState<"carousel" | "grid">("carousel");
+  const [visibleGridCount, setVisibleGridCount] = useState(GRID_BATCH);
   const [filterOpen, setFilterOpen] = useState(
     initialCategory !== "all" || initialStatus !== "ALL" || initialLocation !== "ALL"
   );
+
+  useEffect(() => {
+    setVisibleGridCount(GRID_BATCH);
+  }, [q, category, zone, status, locationSlug, maxPrice, sort]);
+
+  const visibleZones = useMemo(() => {
+    if (locationSlug === "ALL") return zones;
+    const loc = locations.find((l) => l.slug === locationSlug);
+    if (!loc) return zones;
+    return zones.filter((z) => z.locationId === loc.id);
+  }, [zones, locations, locationSlug]);
 
   const filtered = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -113,10 +131,31 @@ export function DiscoverClient({
   function resetFilters() {
     setQ(""); setCategory("all"); setZone("ALL"); setStatus("ALL");
     setLocationSlug("ALL"); setMaxPrice(""); setSort("code");
+    setVisibleGridCount(GRID_BATCH);
   }
 
+  // Kelompokkan per kategori untuk tampilan rak carousel ala Shopee saat menampilkan semua kategori
+  const groupedByCategory = useMemo(() => {
+    const groups: Array<{
+      slug: string;
+      name: string;
+      items: DiscoverStand[];
+    }> = [];
+    for (const cat of categories) {
+      const items = filtered.filter((s) => s.category.slug === cat.slug);
+      if (items.length > 0) {
+        groups.push({
+          slug: cat.slug,
+          name: categoryName(cat.slug, cat.name),
+          items,
+        });
+      }
+    }
+    return groups;
+  }, [categories, filtered, categoryName]);
+
   const selectClass =
-    "h-11 px-4 rounded-full border-2 border-line bg-paper-2 text-sm font-bold text-ink focus:outline-none focus:border-leaf w-full";
+    "h-11 pl-4 rounded-full border-2 border-line bg-paper-2 text-sm font-bold text-ink focus:outline-none focus:border-leaf w-full min-w-0 cursor-pointer";
   const chipClass = (active: boolean) =>
     `rounded-full border-2 px-4 py-1.5 text-sm font-bold cursor-pointer transition-colors ${
       active ? "bg-ink text-white border-ink" : "bg-paper-2 border-line hover:border-ink"
@@ -173,20 +212,30 @@ export function DiscoverClient({
               ))}
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
-              <select value={locationSlug} onChange={(e) => setLocationSlug(e.target.value)} className={selectClass} aria-label="Filter kawasan">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              <select
+                id="discover-location-filter"
+                name="location"
+                value={locationSlug}
+                onChange={(e) => {
+                  setLocationSlug(e.target.value);
+                  setZone("ALL");
+                }}
+                className={selectClass}
+                aria-label="Filter kawasan"
+              >
                 <option value="ALL">{t("allAreas")}</option>
                 {locations.map((loc) => (
-                  <option key={loc.id} value={loc.slug}>{loc.name}</option>
+                  <option key={loc.id} value={loc.slug}>{getLocationMeta(loc.slug).shortName}</option>
                 ))}
               </select>
-              <select value={zone} onChange={(e) => setZone(e.target.value)} className={selectClass} aria-label="Filter zona">
+              <select id="discover-zone-filter" name="zone" value={zone} onChange={(e) => setZone(e.target.value)} className={selectClass} aria-label="Filter zona">
                 <option value="ALL">{t("allZones")}</option>
-                {zones.map((z) => (
+                {visibleZones.map((z) => (
                   <option key={z.id} value={z.code}>{z.name.split("–")[0].trim()}</option>
                 ))}
               </select>
-              <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass} aria-label="Filter status">
+              <select id="discover-status-filter" name="status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass} aria-label="Filter status">
                 <option value="ALL">{t("allStatuses")}</option>
                 <option value="OPEN">{t("statusOpen")}</option>
                 <option value="NOT_OPEN_YET">{t("statusNotYet")}</option>
@@ -194,13 +243,13 @@ export function DiscoverClient({
                 <option value="TEMPORARILY_UNAVAILABLE">{t("statusHoliday")}</option>
                 <option value="RELOCATED">{t("statusRelocated")}</option>
               </select>
-              <select value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className={selectClass} aria-label="Filter harga maksimum">
+              <select id="discover-price-filter" name="maxPrice" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className={selectClass} aria-label="Filter harga maksimum">
                 <option value="">{t("allPrices")}</option>
                 <option value="10000">{t("startsUnder", { price: "10.000" })}</option>
                 <option value="15000">{t("startsUnder", { price: "15.000" })}</option>
                 <option value="25000">{t("startsUnder", { price: "25.000" })}</option>
               </select>
-              <select value={sort} onChange={(e) => setSort(e.target.value)} className={`${selectClass} col-span-2 lg:col-span-1`} aria-label="Urutkan hasil">
+              <select id="discover-sort-filter" name="sort" value={sort} onChange={(e) => setSort(e.target.value)} className={`${selectClass} sm:col-span-2 lg:col-span-1`} aria-label="Urutkan hasil">
                 <option value="code">{t("sortCode")}</option>
                 <option value="cheap">{t("sortCheap")}</option>
                 <option value="name">{t("sortName")}</option>
@@ -210,16 +259,52 @@ export function DiscoverClient({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="font-bold text-ink-2" aria-live="polite">
-          {t("foundBooths", { n: filtered.length })}{q.trim() ? t("foundFor", { q: q.trim() }) : ""}
-        </p>
-        {hasFilter && (
-          <button type="button" onClick={resetFilters}
-            className="inline-flex items-center gap-1.5 text-sm font-extrabold text-brick hover:underline cursor-pointer shrink-0">
-            <RotateCcw className="w-4 h-4" /> {t("resetFilter")}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <p className="font-bold text-ink-2" aria-live="polite">
+            {t("foundBooths", { n: filtered.length })}{q.trim() ? t("foundFor", { q: q.trim() }) : ""}
+          </p>
+          {hasFilter && (
+            <button type="button" onClick={resetFilters}
+              className="inline-flex items-center gap-1 text-xs sm:text-sm font-extrabold text-brick hover:underline cursor-pointer shrink-0 whitespace-nowrap">
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" /> {t("resetFilter")}
+            </button>
+          )}
+        </div>
+
+        {/* Toggle Carousel (Shopee-style) vs Grid */}
+        <div
+          className="inline-flex items-center rounded-full border-2 border-ink bg-paper-2 p-0.5 shrink-0"
+          role="group"
+          aria-label="Mode tampilan katalog"
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode("carousel")}
+            aria-pressed={viewMode === "carousel"}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold cursor-pointer transition-colors ${
+              viewMode === "carousel"
+                ? "bg-ink text-white"
+                : "text-ink-2 hover:text-ink"
+            }`}
+          >
+            <GalleryHorizontalEnd className="w-3.5 h-3.5" />
+            <span>Carousel</span>
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            aria-pressed={viewMode === "grid"}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold cursor-pointer transition-colors ${
+              viewMode === "grid"
+                ? "bg-ink text-white"
+                : "text-ink-2 hover:text-ink"
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Grid</span>
+          </button>
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -241,11 +326,80 @@ export function DiscoverClient({
             </button>
           </div>
         </div>
+      ) : viewMode === "carousel" ? (
+        category === "all" && !q.trim() && groupedByCategory.length > 1 ? (
+          /* Rak geser horizontal per kategori ala Shopee — ringkas, tidak panjang ke bawah */
+          <div className="space-y-8">
+            {groupedByCategory.map((group) => (
+              <div key={group.slug} className="space-y-3">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h2 className="font-display font-black text-xl sm:text-2xl tracking-tight text-ink truncate">
+                      {group.name}
+                    </h2>
+                    <span className="rounded-full bg-paper-2 border border-line px-2.5 py-0.5 text-xs font-extrabold text-ink-2 shrink-0 whitespace-nowrap">
+                      {group.items.length} {t("boothUnit")}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategory(group.slug);
+                      setViewMode("grid");
+                      setVisibleGridCount(GRID_BATCH);
+                    }}
+                    className="text-xs sm:text-sm font-extrabold text-brick hover:underline cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    {lang === "en" ? "See all →" : "Lihat semua →"}
+                  </button>
+                </div>
+
+                <HorizontalCarousel ariaLabel={`Booth kategori ${group.name}`}>
+                  {group.items.map((stand) => (
+                    <div
+                      key={stand.code}
+                      className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
+                    >
+                      <StandCard stand={stand} />
+                    </div>
+                  ))}
+                </HorizontalCarousel>
+              </div>
+            ))}
+          </div>
+        ) : (
+          /* 1 rak carousel geser kiri-kanan untuk hasil filter/pencarian */
+          <HorizontalCarousel ariaLabel="Hasil pencarian booth">
+            {filtered.map((stand) => (
+              <div
+                key={stand.code}
+                className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
+              >
+                <StandCard stand={stand} />
+              </div>
+            ))}
+          </HorizontalCarousel>
+        )
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((stand) => (
-            <StandCard key={stand.code} stand={stand} />
-          ))}
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {filtered.slice(0, visibleGridCount).map((stand) => (
+              <StandCard key={stand.code} stand={stand} />
+            ))}
+          </div>
+          {filtered.length > visibleGridCount && (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={() => setVisibleGridCount((n) => n + GRID_BATCH)}
+                className="rounded-full bg-sun text-ink border-2 border-ink px-6 py-2.5 text-sm font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform cursor-pointer"
+              >
+                {lang === "en"
+                  ? `Load more (${filtered.length - visibleGridCount} remaining)`
+                  : `Tampilkan lebih banyak (${filtered.length - visibleGridCount} lagi)`}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

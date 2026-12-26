@@ -50,7 +50,7 @@ export function detectZone(
       continue;
     }
   }
-  // If user is just outside polygon edges, find nearest zone center if within 350m
+  // If user is just outside polygon edges, find nearest zone center if within 80m
   let nearest: ZoneCandidate | null = null;
   let minD = Infinity;
   for (const zone of zones) {
@@ -60,10 +60,10 @@ export function detectZone(
       nearest = zone;
     }
   }
-  return minD <= 350 ? nearest : null;
+  return minD <= 80 ? nearest : null;
 }
 
-// Pedestrian walkway graph across Sunmor UGM (Jl. Lembah UGM -> Jl. Olahraga -> Jl. Notonagoro -> Wisdom Park paths)
+// Pedestrian walkway graph mengikuti garis tengah asli Jl. Lingkar Timur Lembah UGM s.d. Jl. Wirata Utara / Plaza Agro (OSM)
 interface WalkwayNode {
   id: string;
   coord: LatLng;
@@ -71,27 +71,41 @@ interface WalkwayNode {
 }
 
 const WALKWAY_NODES: WalkwayNode[] = [
-  { id: "N1", coord: [-7.7736, 110.3824], neighbors: ["N2"] }, // South Gate (Jl. Agro / Lembah UGM)
-  { id: "N2", coord: [-7.7729, 110.3827], neighbors: ["N1", "N3", "N2W"] }, // Zona A South
-  { id: "N2W", coord: [-7.7728, 110.3821], neighbors: ["N2", "N3W"] }, // Lembah West Sidewalk
-  { id: "N3", coord: [-7.7721, 110.3830], neighbors: ["N2", "N4", "N3W"] }, // Zona A Mid
-  { id: "N3W", coord: [-7.7720, 110.3824], neighbors: ["N2W", "N3", "N4W"] },
-  { id: "N4", coord: [-7.7713, 110.3834], neighbors: ["N3", "N5", "N4W", "N4E"] }, // Zona A/B Junction
-  { id: "N4W", coord: [-7.7712, 110.3828], neighbors: ["N3W", "N4", "N5W"] },
-  { id: "N4E", coord: [-7.7713, 110.3840], neighbors: ["N4", "N5E"] }, // Wisdom Park South Path
-  { id: "N5", coord: [-7.7705, 110.3837], neighbors: ["N4", "N6", "N5W", "N5E"] }, // Zona B Central Hub (near SM-B012)
-  { id: "N5W", coord: [-7.7704, 110.3831], neighbors: ["N4W", "N5", "N6W"] },
-  { id: "N5E", coord: [-7.7705, 110.3843], neighbors: ["N4E", "N5", "N6E"] },
-  { id: "N6", coord: [-7.7697, 110.3840], neighbors: ["N5", "N7", "N6W", "N6E"] }, // Zona B/C Junction
-  { id: "N6W", coord: [-7.7696, 110.3833], neighbors: ["N5W", "N6", "N7W"] }, // Zona C Thrift West
-  { id: "N6E", coord: [-7.7697, 110.3846], neighbors: ["N5E", "N6", "N7E"] },
-  { id: "N7", coord: [-7.7690, 110.3843], neighbors: ["N6", "N8", "N7W", "N7E"] }, // Zona C/D Hub
-  { id: "N7W", coord: [-7.7689, 110.3836], neighbors: ["N6W", "N7", "N8W"] },
-  { id: "N7E", coord: [-7.7690, 110.3849], neighbors: ["N6E", "N7", "N8E"] },
-  { id: "N8", coord: [-7.7683, 110.3847], neighbors: ["N7", "N9", "N8W", "N8E"] }, // Zona D North (Jl. Notonagoro)
-  { id: "N8W", coord: [-7.7683, 110.3840], neighbors: ["N7W", "N8"] },
-  { id: "N8E", coord: [-7.7683, 110.3853], neighbors: ["N7E", "N8", "N9"] },
-  { id: "N9", coord: [-7.7679, 110.3852], neighbors: ["N8", "N8E"] }, // North Gate Sunmor UGM
+  { id: "N1", coord: [-7.772315, 110.381674], neighbors: ["N2"] },
+  { id: "N2", coord: [-7.772372, 110.381958], neighbors: ["N1", "N3"] },
+  { id: "N3", coord: [-7.77243, 110.382242], neighbors: ["N2", "N4"] },
+  { id: "N4", coord: [-7.772488, 110.382526], neighbors: ["N3", "N5"] },
+  { id: "N5", coord: [-7.772332, 110.382725], neighbors: ["N4", "N6"] },
+  { id: "N6", coord: [-7.772055, 110.382802], neighbors: ["N5", "N7"] },
+  { id: "N7", coord: [-7.771814, 110.382956], neighbors: ["N6", "N8"] },
+  { id: "N8", coord: [-7.771581, 110.383125], neighbors: ["N7", "N9"] },
+  { id: "N9", coord: [-7.771333, 110.383267], neighbors: ["N8", "N10"] },
+  { id: "N10", coord: [-7.771052, 110.383249], neighbors: ["N9", "N11"] },
+  { id: "N11", coord: [-7.770775, 110.383171], neighbors: ["N10", "N12"] },
+  { id: "N12", coord: [-7.770494, 110.383206], neighbors: ["N11", "N13"] },
+  { id: "N13", coord: [-7.77023, 110.383317], neighbors: ["N12", "N14"] },
+  { id: "N14", coord: [-7.770039, 110.383509], neighbors: ["N13", "N15"] },
+  { id: "N15", coord: [-7.770094, 110.383789], neighbors: ["N14", "N16"] },
+  { id: "N16", coord: [-7.770184, 110.384064], neighbors: ["N15", "N17"] },
+  { id: "N17", coord: [-7.770272, 110.38434], neighbors: ["N16", "N18"] },
+  { id: "N18", coord: [-7.770327, 110.384622], neighbors: ["N17", "N19"] },
+  { id: "N19", coord: [-7.770306, 110.384911], neighbors: ["N18", "N20"] },
+  { id: "N20", coord: [-7.77028, 110.385197], neighbors: ["N19", "N21"] },
+  { id: "N21", coord: [-7.770377, 110.38547], neighbors: ["N20", "N22"] },
+  { id: "N22", coord: [-7.770475, 110.385742], neighbors: ["N21", "N23"] },
+  { id: "N23", coord: [-7.770573, 110.386015], neighbors: ["N22", "N24"] },
+  { id: "N24", coord: [-7.770665, 110.386289], neighbors: ["N23", "N25"] },
+  { id: "N25", coord: [-7.770693, 110.386572], neighbors: ["N24", "N26"] },
+  { id: "N26", coord: [-7.770511, 110.386779], neighbors: ["N25", "N27"] },
+  { id: "N27", coord: [-7.770239, 110.386871], neighbors: ["N26", "N28"] },
+  { id: "N28", coord: [-7.769967, 110.386963], neighbors: ["N27", "N29"] },
+  { id: "N29", coord: [-7.769695, 110.387055], neighbors: ["N28", "N30"] },
+  { id: "N30", coord: [-7.769422, 110.387147], neighbors: ["N29", "N31"] },
+  { id: "N31", coord: [-7.76915, 110.387239], neighbors: ["N30", "N32"] },
+  { id: "N32", coord: [-7.768878, 110.387331], neighbors: ["N31", "N33"] },
+  { id: "N33", coord: [-7.768606, 110.387423], neighbors: ["N32", "N34"] },
+  { id: "N34", coord: [-7.768333, 110.387515], neighbors: ["N33", "N35"] },
+  { id: "N35", coord: [-7.768076, 110.387638], neighbors: ["N34"] },
 ];
 
 function projectPointOnSegment(p: LatLng, a: LatLng, b: LatLng): LatLng {

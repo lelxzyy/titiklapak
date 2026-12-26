@@ -2,6 +2,7 @@ import { getSessionUser } from "@/lib/auth";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { Shell } from "@/components/Shell";
 import { QuestClient } from "@/components/QuestClient";
+import { T } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -37,15 +38,15 @@ export default async function QuestPage() {
         <div>
           <span className="inline-flex items-center gap-2 text-xs font-extrabold tracking-[0.14em] uppercase text-brick">
             <span className="w-6 h-[3px] rounded-full bg-sun inline-block" />
-            GAMIFIKASI JELAJAH PASAR
+            <T k="questPageEyebrow" />
           </span>
           <h1 className="font-display font-black text-4xl sm:text-5xl tracking-tight text-ink mt-3">
-            Pasar Quest &amp; Stamp Digital.
+            <T k="questPageTitle" />
           </h1>
           <p className="text-ink-2 mt-3 max-w-2xl leading-relaxed">
-            Jelajahi berbagai zona di kawasan pasar, check-in di lapak favorit,
-            kumpulkan stempel digital, dan bagikan kartu{" "}
-            <strong>Penakluk Sunmor</strong> ke Instagram Story!
+            <T k="questPageDesc1" />
+            <strong><T k="questPageDescStrong" /></strong>
+            <T k="questPageDesc2" />
           </p>
         </div>
 
