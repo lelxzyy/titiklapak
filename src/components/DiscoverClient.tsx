@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Search, RotateCcw, SlidersHorizontal, ChevronDown, LayoutGrid, GalleryHorizontalEnd } from "lucide-react";
 import { StandCard, type StandCardData } from "./StandCard";
 import { HorizontalCarousel } from "./HorizontalCarousel";
@@ -79,9 +79,14 @@ export function DiscoverClient({
     initialCategory !== "all" || initialStatus !== "ALL" || initialLocation !== "ALL"
   );
 
-  useEffect(() => {
-    setVisibleGridCount(GRID_BATCH);
-  }, [q, category, zone, status, locationSlug, maxPrice, sort]);
+  const filterKey = `${q}|${category}|${zone}|${status}|${locationSlug}|${maxPrice}|${sort}`;
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  if (prevFilterKey !== filterKey) {
+    setPrevFilterKey(filterKey);
+    if (visibleGridCount !== GRID_BATCH) {
+      setVisibleGridCount(GRID_BATCH);
+    }
+  }
 
   const visibleZones = useMemo(() => {
     if (locationSlug === "ALL") return zones;

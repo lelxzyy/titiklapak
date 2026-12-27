@@ -35,6 +35,7 @@ interface AdminOverview {
     code: string;
     name: string;
     ownerName: string;
+    manualStatus: string;
     isFeatured: boolean;
     isVerified: boolean;
     visitCount: number;
@@ -160,22 +161,67 @@ export default function AdminDashboardPage() {
     code: string,
     payload: { isFeatured?: boolean; isVerified?: boolean; manualStatus?: string }
   ) {
-    const res = await fetch(`/api/stands/${code}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) {
+    const prevData = data;
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            stands: prev.stands.map((s) =>
+              s.code === code ? { ...s, ...payload } : s
+            ),
+          }
+        : prev
+    );
+
+    try {
+      const res = await fetch(`/api/stands/${code}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        setData(prevData);
+        notify(`Gagal memperbarui stand ${code}.`);
+        return;
+      }
+      const json = await res.json();
+      if (json?.stand) {
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                stands: prev.stands.map((s) =>
+                  s.code === code
+                    ? {
+                        ...s,
+                        manualStatus: json.stand.manualStatus,
+                        isFeatured: json.stand.isFeatured,
+                        isVerified: json.stand.isVerified,
+                        computedStatus: json.stand.computedStatus,
+                      }
+                    : s
+                ),
+              }
+            : prev
+        );
+      }
       notify(`Stand ${code} diperbarui.`);
-      await loadOverview();
+    } catch {
+      setData(prevData);
+      notify("Koneksi bermasalah.");
     }
   }
 
   async function deleteStand(code: string) {
+    if (!window.confirm(`Yakin ingin menghapus stand ${code} beserta seluruh produknya?`)) {
+      return;
+    }
     const res = await fetch(`/api/stands/${code}`, { method: "DELETE" });
     if (res.ok) {
       notify(`Stand ${code} dihapus.`);
       await loadOverview();
+    } else {
+      notify(`Gagal menghapus stand ${code}.`);
     }
   }
 
@@ -237,6 +283,16 @@ export default function AdminDashboardPage() {
 
   async function saveBoundary(e: React.FormEvent) {
     e.preventDefault();
+    try {
+      const parsed = JSON.parse(boundaryPoly);
+      if (!Array.isArray(parsed) || parsed.length < 3) {
+        notify("Polygon minimal harus berisi 3 koordinat [lat, lng].");
+        return;
+      }
+    } catch {
+      notify("Format JSON koordinat polygon tidak valid.");
+      return;
+    }
     const res = await fetch("/api/map-boundary", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -245,6 +301,8 @@ export default function AdminDashboardPage() {
     if (res.ok) {
       notify("Batas area Sunmor diperbarui!");
       await loadOverview();
+    } else {
+      notify("Gagal menyimpan batas area.");
     }
   }
 
@@ -280,9 +338,9 @@ export default function AdminDashboardPage() {
 
   return (
     <Shell>
-      <section className="px-5 sm:px-10 py-8 sm:py-10 space-y-8">
+      <section className="py-7 sm:py-10 space-y-6 sm:space-y-8">
         {toast && (
-          <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] editorial-shadow-sm px-4 py-2.5 text-xs font-bold">
+          <div className="fixed bottom-24 md:bottom-6 right-4 z-50 rounded-2xl bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] editorial-shadow-sm px-4 py-2.5 text-xs font-bold">
             {toast}
           </div>
         )}
@@ -412,19 +470,20 @@ export default function AdminDashboardPage() {
                           compact
                         />
                         <select
-                          value={stand.computedStatus.status}
+                          value={stand.manualStatus}
                           onChange={(e) =>
                             toggleStandField(stand.code, {
                               manualStatus: e.target.value,
                             })
                           }
-                          className="rounded border border-[#17352B] bg-[#FBF3DF] px-1.5 py-0.5 text-[10px] font-bold"
+                          aria-label={`Status manual ${stand.code}`}
+                          className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2 py-1 text-[10px] font-bold cursor-pointer"
                         >
                           <option value="OPEN">OPEN</option>
                           <option value="CLOSED">CLOSED</option>
-                          <option value="NOT_OPEN_YET">NOT_OPEN_YET</option>
-                          <option value="TEMPORARILY_UNAVAILABLE">PAUSED</option>
-                          <option value="RELOCATED">RELOCATED</option>
+                          <option value="NOT_OPEN_YET">NOT OPEN YET</option>
+                          <option value="TEMPORARILY_UNAVAILABLE">LIBUR</option>
+                          <option value="RELOCATED">PINDAH</option>
                         </select>
                       </div>
                     </td>
@@ -700,9 +759,9 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
+            <div className="lg:col-span-7 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
               <h2 className="text-base font-black uppercase">
-                Manajemen Zona Sunmor UGM ({data.zones.length})
+                Manajemen Zona Kawasan ({data.zones.length})
               </h2>
               <div className="space-y-3">
                 {data.zones.map((z) => (

@@ -1,14 +1,19 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { StandStatusBadge, StockStatusBadge } from "@/components/StatusBadge";
-import { formatIDR, formatRelativeTime } from "@/lib/stand-status";
-import type { MapStand, MapZone } from "@/components/SunmorMap";
+import {
+  computeStandStatus,
+  formatIDR,
+  formatRelativeTime,
+} from "@/lib/stand-status";
+import type { MapLocation, MapStand, MapZone } from "@/components/SunmorMap";
 import type { LatLng } from "@/lib/sunmor-graph";
+import { getLocationMeta } from "@/lib/locations-meta";
 import {
   Store,
   Plus,
@@ -50,15 +55,16 @@ interface DashboardStand extends MapStand {
 }
 
 const STATUS_OPTIONS = [
-  { value: "OPEN", label: "OPEN NOW", activeClass: "bg-[#17624A] text-[#FFFDF7]" },
-  { value: "CLOSED", label: "CLOSED", activeClass: "bg-[#C7432B] text-[#FFFDF7]" },
-  { value: "NOT_OPEN_YET", label: "NOT OPEN YET", activeClass: "bg-[#F2A81D] text-[#17352B]" },
+  { value: "OPEN", label: "Buka Sekarang (OPEN)", dotColor: "#17624A", pillClass: "bg-[#dff2e4] text-[#11603f] border-[#17624A]" },
+  { value: "CLOSED", label: "Tutup (CLOSED)", dotColor: "#c7432b", pillClass: "bg-[#f6ddd6] text-[#93331f] border-[#c7432b]" },
+  { value: "NOT_OPEN_YET", label: "Belum Buka (NOT OPEN YET)", dotColor: "#d97c06", pillClass: "bg-[#fff0c2] text-[#7a5600] border-[#d97c06]" },
   {
     value: "TEMPORARILY_UNAVAILABLE",
-    label: "TEMP. UNAVAILABLE",
-    activeClass: "bg-[#C7432B] text-[#FFFDF7]",
+    label: "Sedang Libur (TEMP. UNAVAILABLE)",
+    dotColor: "#c7432b",
+    pillClass: "bg-[#f6ddd6] text-[#93331f] border-[#c7432b]",
   },
-  { value: "RELOCATED", label: "RELOCATED", activeClass: "bg-[#F2A81D] text-[#17352B]" },
+  { value: "RELOCATED", label: "Pindah Lokasi (RELOCATED)", dotColor: "#7a4fa3", pillClass: "bg-[#eadff5] text-[#5b3482] border-[#7a4fa3]" },
 ];
 
 export default function MerchantDashboardPage() {
@@ -72,9 +78,17 @@ export default function MerchantDashboardPage() {
   const [stands, setStands] = useState<DashboardStand[]>([]);
   const [selectedCode, setSelectedCode] = useState<string>("");
   const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [locations, setLocations] = useState<MapLocation[]>([]);
   const [zones, setZones] = useState<MapZone[]>([]);
   const [boundaryPoly, setBoundaryPoly] = useState<LatLng[]>([]);
   const [toast, setToast] = useState<string | null>(null);
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const selectedCodeRef = useRef<string>("");
+
+  useEffect(() => {
+    selectedCodeRef.current = selectedCode;
+  }, [selectedCode]);
 
   // Editable stand profile fields
   const [profileForm, setProfileForm] = useState({
@@ -156,6 +170,7 @@ export default function MerchantDashboardPage() {
       const myStands: DashboardStand[] = standsJson.stands ?? [];
       setStands(myStands);
       setCategories(catJson.categories ?? []);
+      setLocations(mapJson.locations ?? []);
       setZones(mapJson.zones ?? []);
       if (mapJson.boundary?.polygonJson) {
         try {
@@ -166,8 +181,9 @@ export default function MerchantDashboardPage() {
       }
 
       if (myStands.length > 0) {
+        const currentSelected = selectedCodeRef.current;
         const target =
-          myStands.find((s) => s.code === selectedCode) ?? myStands[0];
+          myStands.find((s) => s.code === currentSelected) ?? myStands[0];
         setSelectedCode(target.code);
         syncProfileForm(target);
       }
@@ -180,7 +196,7 @@ export default function MerchantDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [router, selectedCode, syncProfileForm]);
+  }, [router, syncProfileForm]);
 
   useEffect(() => {
     loadData();
@@ -188,33 +204,99 @@ export default function MerchantDashboardPage() {
 
   const activeStand = stands.find((s) => s.code === selectedCode) ?? null;
 
-  async function updateStandStatus(nextStatus: string) {
+  async function updateStandStatus(nextStatus: string, noteOverride?: string) {
     if (!activeStand) return;
-    const res = await fetch(`/api/stands/${activeStand.code}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        manualStatus: nextStatus,
-        statusNote: profileForm.statusNote,
-      }),
-    });
-    if (res.ok) {
-      notify(`Status ${activeStand.code} diubah menjadi ${nextStatus}`);
-      await loadData();
+    const targetCode = activeStand.code;
+    const nextNote = noteOverride ?? profileForm.statusNote;
+    const nowIso = new Date().toISOString();
+
+    // Update UI optimistik secara instan (0ms delay)
+    const prevStands = stands;
+    setSavingStatus(true);
+    setStands((prev) =>
+      prev.map((s) => {
+        if (s.code !== targetCode) return s;
+        const optimistic = {
+          ...s,
+          manualStatus: nextStatus,
+          statusNote: nextNote,
+          statusUpdatedAt: nowIso,
+        };
+        return {
+          ...optimistic,
+          computedStatus: computeStandStatus(optimistic),
+        };
+      })
+    );
+
+    try {
+      const res = await fetch(`/api/stands/${targetCode}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          manualStatus: nextStatus,
+          statusNote: nextNote,
+        }),
+      });
+      if (!res.ok) {
+        setStands(prevStands);
+        notify("Gagal memperbarui status stand.");
+        return;
+      }
+      const data = await res.json();
+      if (data?.stand) {
+        setStands((prev) =>
+          prev.map((s) =>
+            s.code === targetCode
+              ? {
+                  ...s,
+                  ...data.stand,
+                  location: data.stand.location ?? s.location,
+                }
+              : s
+          )
+        );
+      }
+      const label =
+        STATUS_OPTIONS.find((o) => o.value === nextStatus)?.label ?? nextStatus;
+      notify(`Status ${targetCode} diperbarui: ${label}`);
+    } catch {
+      setStands(prevStands);
+      notify("Koneksi bermasalah. Gagal memperbarui status.");
+    } finally {
+      setSavingStatus(false);
     }
   }
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
-    if (!activeStand) return;
-    const res = await fetch(`/api/stands/${activeStand.code}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(profileForm),
-    });
-    if (res.ok) {
+    if (!activeStand || savingProfile) return;
+    setSavingProfile(true);
+    try {
+      const res = await fetch(`/api/stands/${activeStand.code}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(profileForm),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data?.error || "Gagal menyimpan profil stand.");
+        return;
+      }
+      if (data?.stand) {
+        setStands((prev) =>
+          prev.map((s) =>
+            s.code === activeStand.code
+              ? { ...s, ...data.stand, location: data.stand.location ?? s.location }
+              : s
+          )
+        );
+      }
       notify("Profil stand & lokasi berhasil disimpan!");
-      await loadData();
+    } catch {
+      notify("Koneksi bermasalah. Gagal menyimpan profil.");
+    } finally {
+      setSavingProfile(false);
     }
   }
 
@@ -222,14 +304,69 @@ export default function MerchantDashboardPage() {
     productId: string,
     payload: { stockQty?: number; stockStatus?: string; price?: number }
   ) {
-    const res = await fetch(`/api/products/${productId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) {
+    if (!activeStand) return;
+    const prevStands = stands;
+    const nowIso = new Date().toISOString();
+
+    // Update stok optimistik agar tombol -1 / +1 / +5 / Habis terasa instan
+    setStands((prev) =>
+      prev.map((s) => {
+        if (s.code !== activeStand.code) return s;
+        return {
+          ...s,
+          products: s.products.map((p) => {
+            if (p.id !== productId) return p;
+            const nextQty =
+              payload.stockQty !== undefined ? Math.max(0, payload.stockQty) : p.stockQty;
+            const nextStatus =
+              payload.stockStatus ??
+              (nextQty === 0
+                ? "SOLD_OUT"
+                : nextQty <= 10
+                ? "LIMITED_STOCK"
+                : "AVAILABLE");
+            return {
+              ...p,
+              stockQty: nextQty,
+              stockStatus: nextStatus,
+              price: payload.price !== undefined ? payload.price : p.price,
+              stockUpdatedAt: nowIso,
+            };
+          }),
+        };
+      })
+    );
+
+    try {
+      const res = await fetch(`/api/products/${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        setStands(prevStands);
+        notify("Gagal memperbarui stok produk.");
+        return;
+      }
+      const data = await res.json();
+      if (data?.product) {
+        setStands((prev) =>
+          prev.map((s) =>
+            s.code !== activeStand.code
+              ? s
+              : {
+                  ...s,
+                  products: s.products.map((p) =>
+                    p.id === productId ? { ...p, ...data.product } : p
+                  ),
+                }
+          )
+        );
+      }
       notify("Stok / harga produk diperbarui!");
-      await loadData();
+    } catch {
+      setStands(prevStands);
+      notify("Koneksi bermasalah. Gagal memperbarui stok.");
     }
   }
 
@@ -244,7 +381,8 @@ export default function MerchantDashboardPage() {
         standId: activeStand.id,
       }),
     });
-    if (res.ok) {
+    const data = await res.json();
+    if (res.ok && data?.product) {
       setShowNewProduct(false);
       setNewProd({
         name: "",
@@ -253,39 +391,100 @@ export default function MerchantDashboardPage() {
         image: activeStand.image,
         stockQty: 25,
       });
+      setStands((prev) =>
+        prev.map((s) =>
+          s.code === activeStand.code
+            ? { ...s, products: [...s.products, data.product] }
+            : s
+        )
+      );
       notify("Produk baru ditambahkan!");
-      await loadData();
+    } else {
+      notify(data?.error || "Gagal menambahkan produk.");
     }
   }
 
-  async function deleteProduct(productId: string) {
-    const res = await fetch(`/api/products/${productId}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
+  async function deleteProduct(productId: string, productName: string) {
+    if (!activeStand) return;
+    if (!window.confirm(`Hapus produk "${productName}" dari menu?`)) return;
+    const prevStands = stands;
+    setStands((prev) =>
+      prev.map((s) =>
+        s.code === activeStand.code
+          ? { ...s, products: s.products.filter((p) => p.id !== productId) }
+          : s
+      )
+    );
+    try {
+      const res = await fetch(`/api/products/${productId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setStands(prevStands);
+        notify("Gagal menghapus produk.");
+        return;
+      }
       notify("Produk dihapus.");
-      await loadData();
+    } catch {
+      setStands(prevStands);
+      notify("Koneksi bermasalah.");
     }
   }
 
   async function createStand(e: React.FormEvent) {
     e.preventDefault();
+    const chosenZone = zones.find((z) => z.id === newStand.zoneId);
     const res = await fetch("/api/stands", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newStand),
+      body: JSON.stringify({
+        ...newStand,
+        ...(chosenZone
+          ? { lat: chosenZone.centerLat, lng: chosenZone.centerLng }
+          : {}),
+      }),
     });
     const data = await res.json();
     if (res.ok) {
       setShowNewStand(false);
       setNewStand({ ...newStand, code: "", name: "", description: "" });
       setSelectedCode(data.stand.code);
+      selectedCodeRef.current = data.stand.code;
       notify(`Stand ${data.stand.code} berhasil dibuat!`);
       await loadData();
     } else {
       notify(data.error || "Gagal membuat stand.");
     }
   }
+
+  // Helper label zona dengan nama kawasan singkat agar pedagang tidak bingung
+  const zoneOptionLabel = (z: MapZone) => {
+    const loc = locations.find((l) => l.id === z.locationId);
+    return loc ? `${z.code} · ${getLocationMeta(loc.slug).shortName}` : z.code;
+  };
+
+  // Boundary & zona yang cocok dengan lokasi stand yang sedang diedit (bukan selalu Sunmor UGM)
+  const activeProfileZone = zones.find((z) => z.id === profileForm.zoneId);
+  const activeLocationObj =
+    locations.find((l) => l.id === activeProfileZone?.locationId) ??
+    locations.find((l) => l.slug === activeStand?.location?.slug) ??
+    null;
+
+  let activeMapBoundary: LatLng[] = boundaryPoly;
+  if (activeLocationObj?.boundaryJson) {
+    try {
+      activeMapBoundary = JSON.parse(activeLocationObj.boundaryJson) as LatLng[];
+    } catch {
+      activeMapBoundary = boundaryPoly;
+    }
+  }
+  const activeMapZones = activeLocationObj
+    ? zones.filter((z) => z.locationId === activeLocationObj.id)
+    : zones;
+
+  const currentStatusMeta =
+    STATUS_OPTIONS.find((o) => o.value === activeStand?.manualStatus) ??
+    STATUS_OPTIONS[0];
 
   if (loading) {
     return (
@@ -297,9 +496,9 @@ export default function MerchantDashboardPage() {
 
   return (
     <Shell>
-      <section className="px-5 sm:px-10 py-8 sm:py-10 space-y-8">
+      <section className="py-7 sm:py-10 space-y-6 sm:space-y-8">
         {toast && (
-          <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] editorial-shadow-sm px-4 py-2.5 text-xs font-bold">
+          <div className="fixed bottom-24 md:bottom-6 right-4 z-50 rounded-2xl bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] editorial-shadow-sm px-4 py-2.5 text-xs font-bold">
             {toast}
           </div>
         )}
@@ -392,11 +591,11 @@ export default function MerchantDashboardPage() {
                 onChange={(e) =>
                   setNewStand({ ...newStand, zoneId: e.target.value })
                 }
-                className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                className="h-10 pl-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
               >
                 {zones.map((z) => (
                   <option key={z.id} value={z.id}>
-                    {z.code}
+                    {zoneOptionLabel(z)}
                   </option>
                 ))}
               </select>
@@ -436,26 +635,26 @@ export default function MerchantDashboardPage() {
         ) : (
           <>
             {/* Quick KPI Row */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="min-w-0 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
                 <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
                   Kode Stand
                 </span>
-                <p className="text-xl font-black text-[#C7432B] mt-0.5">
+                <p className="text-xl font-black text-[#C7432B] mt-0.5 truncate">
                   {activeStand.code}
                 </p>
               </div>
-              <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+              <div className="min-w-0 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
                 <span className="text-[10px] font-bold uppercase text-[#17352B]/65 flex items-center gap-1">
-                  <Eye className="w-3 h-3" /> Kunjungan Halaman
+                  <Eye className="w-3 h-3 shrink-0" /> Kunjungan Halaman
                 </span>
                 <p className="text-xl font-black mt-0.5">
                   {activeStand.visitCount}
                 </p>
               </div>
-              <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+              <div className="min-w-0 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
                 <span className="text-[10px] font-bold uppercase text-[#17352B]/65 flex items-center gap-1">
-                  <Package className="w-3 h-3" /> Produk Aktif
+                  <Package className="w-3 h-3 shrink-0" /> Produk Aktif
                 </span>
                 <p className="text-xl font-black mt-0.5">
                   {
@@ -466,15 +665,15 @@ export default function MerchantDashboardPage() {
                   / {activeStand.products.length}
                 </p>
               </div>
-              <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 flex flex-col justify-between">
+              <div className="min-w-0 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 flex flex-col justify-between">
                 <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
-                  Status Saat Ini
+                  Status di Peta
                 </span>
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <StandStatusBadge status={activeStand.computedStatus.status} />
                   <Link
                     href={`/stands/${activeStand.code}`}
-                    className="text-[10px] font-extrabold uppercase underline flex items-center gap-0.5"
+                    className="text-[10px] font-extrabold uppercase underline flex items-center gap-0.5 shrink-0"
                   >
                     Lihat <ExternalLink className="w-3 h-3" />
                   </Link>
@@ -482,8 +681,8 @@ export default function MerchantDashboardPage() {
               </div>
             </div>
 
-            {/* 1-TAP OPERATIONAL STATUS SWITCHER */}
-            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] editorial-shadow-sm p-5 sm:p-6 space-y-4">
+            {/* DROPDOWN OPERATIONAL STATUS SWITCHER */}
+            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] rounded-2xl editorial-shadow-sm p-5 sm:p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="text-lg font-black uppercase">
@@ -491,56 +690,75 @@ export default function MerchantDashboardPage() {
                   </h2>
                   <p className="text-xs text-[#17352B]/70">
                     Update terakhir: {activeStand.computedStatus.updatedAgo}.
-                    Status manual selalu menjadi acuan utama di peta pengunjung.
+                    Pilih status manual booth — tampilan di peta juga mengikuti jam operasional.
                   </p>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1.5 self-start sm:self-center rounded-full border px-3 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors duration-200 ${currentStatusMeta.pillClass}`}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: currentStatusMeta.dotColor }}
+                  />
+                  {savingStatus ? "Menyimpan..." : currentStatusMeta.label}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+                <div className="md:col-span-4 min-w-0">
+                  <label htmlFor="merchant-status-select" className="sr-only">
+                    Status Operasional Stand
+                  </label>
+                  <select
+                    id="merchant-status-select"
+                    value={activeStand.manualStatus}
+                    onChange={(e) => updateStandStatus(e.target.value)}
+                    className="w-full h-11 pl-4 rounded-full border-2 border-[#17352B] bg-[#FBF3DF] text-xs font-extrabold text-[#17352B] cursor-pointer focus:outline-none focus:border-[#17624A]"
+                  >
+                    {STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="md:col-span-8 flex flex-col sm:flex-row gap-2 min-w-0">
+                  <input
+                    type="text"
+                    value={profileForm.statusNote}
+                    onChange={(e) =>
+                      setProfileForm({ ...profileForm, statusNote: e.target.value })
+                    }
+                    placeholder="Catatan singkat untuk pengunjung (mis. Baru buka, stok penuh!)"
+                    className="flex-1 min-w-0 h-11 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => updateStandStatus(activeStand.manualStatus)}
+                    disabled={savingStatus}
+                    className="h-11 px-5 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer transition-all duration-150 hover:bg-[#17624A] active:scale-95 whitespace-nowrap disabled:opacity-60"
+                  >
+                    Update Catatan
+                  </button>
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {STATUS_OPTIONS.map((opt) => {
-                  const isActive =
-                    activeStand.computedStatus.status === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => updateStandStatus(opt.value)}
-                      className={`rounded-full border-[1.5px] border-[#17352B] px-4 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-transform ${
-                        isActive
-                          ? `${opt.activeClass} scale-105 editorial-shadow-sm`
-                          : "bg-[#FBF3DF] text-[#17352B] hover:bg-[#FFFDF7]"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <input
-                  type="text"
-                  value={profileForm.statusNote}
-                  onChange={(e) =>
-                    setProfileForm({ ...profileForm, statusNote: e.target.value })
-                  }
-                  placeholder="Catatan singkat untuk pengunjung (mis. Baru buka, stok penuh! / Pindah 10m ke utara)"
-                  className="flex-1 h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateStandStatus(activeStand.computedStatus.status)
-                  }
-                  className="h-10 px-5 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
-                >
-                  Update Catatan
-                </button>
-              </div>
+              {activeStand.manualStatus === "OPEN" &&
+                !activeStand.computedStatus.isOpenNow && (
+                  <p className="rounded-xl border border-[#D97C06]/50 bg-[#FFF0C2]/70 px-3.5 py-2 text-xs font-semibold text-[#7A5600]">
+                    Status manual sudah aktif di <strong>Buka Sekarang (OPEN)</strong>, namun
+                    di peta pengunjung saat ini tampil{" "}
+                    <strong>{activeStand.computedStatus.shortLabel}</strong>{" "}
+                    karena sekarang di luar jam jadwal (
+                    {activeStand.computedStatus.scheduleSummary}). Sesuaikan jam
+                    buka di Profil Stand jika buka di luar jadwal.
+                  </p>
+                )}
             </div>
 
             {/* PRODUCTS & STOCK MANAGEMENT */}
-            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 sm:p-6 space-y-5">
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 sm:p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-black uppercase">
@@ -638,7 +856,7 @@ export default function MerchantDashboardPage() {
                 {activeStand.products.map((prod) => (
                   <div
                     key={prod.id}
-                    className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-4 flex flex-col justify-between gap-3"
+                    className="rounded-2xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-4 flex flex-col justify-between gap-3"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -711,7 +929,7 @@ export default function MerchantDashboardPage() {
                         <span>{formatRelativeTime(prod.stockUpdatedAt)}</span>
                         <button
                           type="button"
-                          onClick={() => deleteProduct(prod.id)}
+                          onClick={() => deleteProduct(prod.id, prod.name)}
                           title="Hapus Produk"
                           className="p-1.5 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                         >
@@ -727,9 +945,9 @@ export default function MerchantDashboardPage() {
             {/* STAND PROFILE, HOURS & MAP PIN PICKER */}
             <form
               onSubmit={saveProfile}
-              className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6"
+              className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6"
             >
-              <div className="lg:col-span-6 space-y-4">
+              <div className="min-w-0 lg:col-span-6 space-y-4">
                 <h2 className="text-lg font-black uppercase">
                   Profil Stand &amp; Jam Operasional
                 </h2>
@@ -745,7 +963,7 @@ export default function MerchantDashboardPage() {
                       onChange={(e) =>
                         setProfileForm({ ...profileForm, name: e.target.value })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     />
                   </div>
                   <div>
@@ -761,7 +979,7 @@ export default function MerchantDashboardPage() {
                           ownerName: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     />
                   </div>
                 </div>
@@ -779,11 +997,11 @@ export default function MerchantDashboardPage() {
                         description: e.target.value,
                       })
                     }
-                    className="w-full p-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
+                    className="w-full p-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
                       Hari Buka
@@ -797,7 +1015,8 @@ export default function MerchantDashboardPage() {
                           openDays: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                      placeholder="Sunday / Saturday, Sunday"
+                      className="w-full h-10 px-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     />
                   </div>
                   <div>
@@ -805,7 +1024,7 @@ export default function MerchantDashboardPage() {
                       Jam Buka
                     </label>
                     <input
-                      type="text"
+                      type="time"
                       value={profileForm.openTime}
                       onChange={(e) =>
                         setProfileForm({
@@ -813,7 +1032,7 @@ export default function MerchantDashboardPage() {
                           openTime: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     />
                   </div>
                   <div>
@@ -821,7 +1040,7 @@ export default function MerchantDashboardPage() {
                       Jam Tutup
                     </label>
                     <input
-                      type="text"
+                      type="time"
                       value={profileForm.closeTime}
                       onChange={(e) =>
                         setProfileForm({
@@ -829,12 +1048,12 @@ export default function MerchantDashboardPage() {
                           closeTime: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                      className="w-full h-10 px-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
                       Kategori
@@ -847,7 +1066,7 @@ export default function MerchantDashboardPage() {
                           categoryId: e.target.value,
                         })
                       }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                      className="w-full h-10 pl-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     >
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -858,21 +1077,27 @@ export default function MerchantDashboardPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Zona Sunmor
+                      Zona Kawasan
                     </label>
                     <select
                       value={profileForm.zoneId}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          zoneId: e.target.value,
-                        })
-                      }
-                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                      onChange={(e) => {
+                        const nextZoneId = e.target.value;
+                        const nextZone = zones.find((z) => z.id === nextZoneId);
+                        setProfileForm((p) => ({
+                          ...p,
+                          zoneId: nextZoneId,
+                          ...(nextZone &&
+                          nextZone.locationId !== activeProfileZone?.locationId
+                            ? { lat: nextZone.centerLat, lng: nextZone.centerLng }
+                            : {}),
+                        }));
+                      }}
+                      className="w-full h-10 pl-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     >
                       {zones.map((z) => (
                         <option key={z.id} value={z.id}>
-                          {z.code}
+                          {zoneOptionLabel(z)}
                         </option>
                       ))}
                     </select>
@@ -881,14 +1106,16 @@ export default function MerchantDashboardPage() {
 
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] cursor-pointer"
+                  disabled={savingProfile}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] cursor-pointer disabled:opacity-60"
                 >
-                  <Save className="w-4 h-4" /> Simpan Perubahan Stand
+                  <Save className="w-4 h-4" />{" "}
+                  {savingProfile ? "Menyimpan..." : "Simpan Perubahan Stand"}
                 </button>
               </div>
 
-              <div className="lg:col-span-6 space-y-2.5">
-                <div className="flex items-center justify-between">
+              <div className="min-w-0 lg:col-span-6 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <h3 className="text-sm font-black uppercase flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-[#C7432B]" /> Titik Lokasi Stand
                   </h3>
@@ -897,10 +1124,10 @@ export default function MerchantDashboardPage() {
                     {profileForm.lng.toFixed(5)})
                   </span>
                 </div>
-                <div className="h-[300px] border-[1.5px] border-[#17352B] overflow-hidden">
+                <div className="h-[300px] rounded-2xl border-[1.5px] border-[#17352B] overflow-hidden">
                   <SunmorMap
-                    boundaryPolygon={boundaryPoly}
-                    zones={zones}
+                    boundaryPolygon={activeMapBoundary}
+                    zones={activeMapZones}
                     stands={[
                       {
                         ...activeStand,

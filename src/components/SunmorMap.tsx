@@ -298,10 +298,16 @@ export default function SunmorMap({
         ? `<span style="width:15px;height:15px;border-radius:9999px;background:#17352B;color:#FFFDF7;font-size:9px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;">${stopOrder}</span>`
         : `<span style="width:7px;height:7px;border-radius:9999px;background:${statusColor};border:1px solid #17352B;display:inline-block;"></span>`;
 
+      const safeCode = stand.code
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
       const html = `
         <div style="display:inline-flex;align-items:center;gap:4px;background:${bg};color:${text};border:2px solid #17352B;border-radius:9999px;padding:3px 8px;font-family:Poppins,sans-serif;font-size:10px;font-weight:800;letter-spacing:0.03em;box-shadow:2px 2px 0 #17352B;white-space:nowrap;${scale}">
           ${orderBadge}
-          <span>${stand.code}</span>
+          <span>${safeCode}</span>
         </div>
       `;
 

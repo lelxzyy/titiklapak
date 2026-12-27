@@ -15,7 +15,7 @@ export async function GET(
         category: true,
         zone: true,
         merchant: {
-          select: { id: true, name: true, email: true, isVerified: true },
+          select: { id: true, name: true, isVerified: true },
         },
         products: { orderBy: { createdAt: "asc" } },
       },
@@ -63,6 +63,46 @@ export async function PATCH(
     }
 
     const body = await req.json();
+    const ALLOWED_STATUSES = [
+      "OPEN",
+      "CLOSED",
+      "NOT_OPEN_YET",
+      "TEMPORARILY_UNAVAILABLE",
+      "RELOCATED",
+    ];
+    if (
+      body.manualStatus !== undefined &&
+      !ALLOWED_STATUSES.includes(String(body.manualStatus))
+    ) {
+      return NextResponse.json(
+        { error: "Status operasional tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const nextLat = body.lat !== undefined ? Number(body.lat) : undefined;
+    const nextLng = body.lng !== undefined ? Number(body.lng) : undefined;
+    if (
+      (nextLat !== undefined && (!Number.isFinite(nextLat) || nextLat < -90 || nextLat > 90)) ||
+      (nextLng !== undefined && (!Number.isFinite(nextLng) || nextLng < -180 || nextLng > 180))
+    ) {
+      return NextResponse.json(
+        { error: "Koordinat lokasi tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    let syncedLocationId: string | null | undefined;
+    if (body.zoneId !== undefined && String(body.zoneId) !== existing.zoneId) {
+      const targetZone = await prisma.zone.findUnique({
+        where: { id: String(body.zoneId) },
+        select: { locationId: true },
+      });
+      if (targetZone) {
+        syncedLocationId = targetZone.locationId;
+      }
+    }
+
     const statusChanged =
       body.manualStatus !== undefined &&
       body.manualStatus !== existing.manualStatus;
@@ -86,8 +126,9 @@ export async function PATCH(
           ? { categoryId: String(body.categoryId) }
           : {}),
         ...(body.zoneId !== undefined ? { zoneId: String(body.zoneId) } : {}),
-        ...(body.lat !== undefined ? { lat: Number(body.lat) } : {}),
-        ...(body.lng !== undefined ? { lng: Number(body.lng) } : {}),
+        ...(syncedLocationId !== undefined ? { locationId: syncedLocationId } : {}),
+        ...(nextLat !== undefined ? { lat: nextLat } : {}),
+        ...(nextLng !== undefined ? { lng: nextLng } : {}),
         ...(body.openDays !== undefined
           ? { openDays: String(body.openDays).trim() }
           : {}),
@@ -116,6 +157,7 @@ export async function PATCH(
       include: {
         category: true,
         zone: true,
+        location: true,
         products: { orderBy: { createdAt: "asc" } },
       },
     });

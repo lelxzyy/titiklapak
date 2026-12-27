@@ -32,7 +32,6 @@ import {
 import { getLocationMeta } from "@/lib/locations-meta";
 import { StandStatusBadge } from "./StatusBadge";
 import { BookmarkButton } from "./BookmarkButton";
-import { formatIDR } from "@/lib/stand-status";
 import { useLanguage, localizeRelativeTime } from "@/lib/i18n";
 import { LoadingScreen } from "./LoadingScreen";
 

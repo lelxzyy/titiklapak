@@ -12,7 +12,20 @@ export async function GET() {
   const [stands, products, users, categories, zones, locations, boundary] =
     await Promise.all([
       prisma.stand.findMany({
-        include: { category: true, zone: true, location: true, merchant: true },
+        include: {
+          category: true,
+          zone: true,
+          location: true,
+          merchant: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              role: true,
+              isVerified: true,
+            },
+          },
+        },
         orderBy: { code: "asc" },
       }),
       prisma.product.findMany({

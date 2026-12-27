@@ -71,7 +71,7 @@ export async function GET(req: Request) {
           standCode: s.code,
           standName: s.name,
           zoneCode: s.zone.code,
-          locationName: s.location?.name ?? "Sunmor UGM",
+          locationName: s.location?.name ?? "Sunmor Jogja",
           locationSlug: s.location?.slug ?? "sunmor-ugm",
           categorySlug: cat,
           categoryName: s.category.name,
@@ -129,6 +129,8 @@ export async function GET(req: Request) {
 
     for (const f of foodItems) {
       for (const d of drinkItems) {
+        // Pastikan paket Makanan + Minuman selalu berada di kawasan Sunmor yang sama
+        if (f.locationSlug !== d.locationSlug) continue;
         const total = f.price + d.price;
         if (total <= budget) {
           combos.push({

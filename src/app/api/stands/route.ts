@@ -116,13 +116,16 @@ export async function POST(req: Request) {
     const image = String(body.image ?? "/images/bakso-bakar.jpg").trim();
     const categoryId = String(body.categoryId ?? "").trim();
     const zoneId = String(body.zoneId ?? "").trim();
-    let locationId = body.locationId ? String(body.locationId).trim() : null;
-    if (!locationId && zoneId) {
-      const z = await prisma.zone.findUnique({ where: { id: zoneId } });
-      locationId = z?.locationId ?? null;
-    }
-    const lat = Number(body.lat ?? -7.7705);
-    const lng = Number(body.lng ?? 110.3837);
+    const zoneObj = zoneId
+      ? await prisma.zone.findUnique({ where: { id: zoneId } })
+      : null;
+    const locationId = body.locationId
+      ? String(body.locationId).trim()
+      : zoneObj?.locationId ?? null;
+    const rawLat = body.lat !== undefined ? Number(body.lat) : zoneObj?.centerLat ?? -7.7705;
+    const rawLng = body.lng !== undefined ? Number(body.lng) : zoneObj?.centerLng ?? 110.3837;
+    const lat = Number.isFinite(rawLat) ? rawLat : -7.7705;
+    const lng = Number.isFinite(rawLng) ? rawLng : 110.3837;
     const openDays = String(body.openDays ?? "Sunday").trim();
     const openTime = String(body.openTime ?? "06:00").trim();
     const closeTime = String(body.closeTime ?? "11:30").trim();
@@ -130,6 +133,16 @@ export async function POST(req: Request) {
     if (!code || !name || !categoryId || !zoneId) {
       return NextResponse.json(
         { error: "Stand code, name, category, and zone are required." },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[A-Z0-9-]{3,16}$/.test(code)) {
+      return NextResponse.json(
+        {
+          error:
+            "Kode stand hanya boleh berisi huruf, angka, dan tanda hubung (3–16 karakter, mis. SM-B099).",
+        },
         { status: 400 }
       );
     }
@@ -147,7 +160,7 @@ export async function POST(req: Request) {
         code,
         name,
         ownerName,
-        description: description || "UMKM lokal pilihan di kawasan Sunmor UGM.",
+        description: description || "UMKM lokal pilihan di kawasan Sunmor Jogja.",
         image,
         categoryId,
         zoneId,
