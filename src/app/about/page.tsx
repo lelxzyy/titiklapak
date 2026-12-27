@@ -59,8 +59,8 @@ export default function AboutPage() {
           <h2 className="font-display font-black text-3xl tracking-tight mt-2 mb-6">
             <T k="evidenceTitle" />
           </h2>
-          <div className="grid md:grid-cols-3 gap-5">
-            <article className="bg-paper-2 border-2 border-line rounded-3xl p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <article className="min-w-0 bg-paper-2 border-2 border-line rounded-3xl p-5 sm:p-6">
               <ClipboardCheck className="w-7 h-7 text-brick mb-3" />
               <p className="font-display font-black text-3xl"><T k="respondents" /></p>
               <h3 className="font-extrabold mt-1"><T k="surveyTitle" /></h3>
@@ -71,7 +71,7 @@ export default function AboutPage() {
                 <T k="fillAfterSurvey" />
               </span>
             </article>
-            <article className="bg-paper-2 border-2 border-line rounded-3xl p-6">
+            <article className="min-w-0 bg-paper-2 border-2 border-line rounded-3xl p-5 sm:p-6">
               <MessagesSquare className="w-7 h-7 text-leaf mb-3" />
               <p className="font-display font-black text-3xl">“…”</p>
               <h3 className="font-extrabold mt-1"><T k="visitorVoice" /></h3>
@@ -82,7 +82,7 @@ export default function AboutPage() {
                 <T k="fillAfterInterview" />
               </span>
             </article>
-            <article className="bg-paper-2 border-2 border-line rounded-3xl p-6">
+            <article className="min-w-0 bg-paper-2 border-2 border-line rounded-3xl p-5 sm:p-6">
               <Store className="w-7 h-7 text-zone-d mb-3" />
               <p className="font-display font-black text-3xl">“…”</p>
               <h3 className="font-extrabold mt-1"><T k="merchantVoice" /></h3>
@@ -108,9 +108,9 @@ export default function AboutPage() {
           <h2 className="font-display font-black text-3xl tracking-tight mt-2 mb-6">
             <T k="howTitle" />
           </h2>
-          <div className="grid md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {STEPS.map((s) => (
-              <article key={s.titleKey} className="bg-card border-2 border-ink rounded-3xl p-6 shadow-[0_4px_0_rgba(23,53,43,0.85)]">
+              <article key={s.titleKey} className="min-w-0 bg-card border-2 border-ink rounded-3xl p-5 sm:p-6 shadow-[0_4px_0_rgba(23,53,43,0.85)]">
                 <div className={`w-11 h-11 rounded-full border-2 border-ink flex items-center justify-center ${s.color}`}>
                   <s.icon className="w-5 h-5" />
                 </div>

@@ -225,8 +225,8 @@ export function QuestClient({
   return (
     <div className="space-y-8">
       {/* Progress & Badge Banner */}
-      <div className="bg-card border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <div className="lg:col-span-7 space-y-3">
+      <div className="bg-card border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div className="min-w-0 lg:col-span-7 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border-2 border-ink px-3.5 py-1 text-[11px] font-black uppercase tracking-wider whitespace-nowrap ${
@@ -272,7 +272,7 @@ export function QuestClient({
         </div>
 
         {/* Shareable Card Preview + Download Button */}
-        <div className="lg:col-span-5 bg-leaf border-2 border-ink rounded-2xl p-4 shadow-[0_3px_0_#17352b] space-y-3">
+        <div className="min-w-0 lg:col-span-5 bg-leaf border-2 border-ink rounded-2xl p-4 shadow-[0_3px_0_#17352b] space-y-3">
           <div className="bg-paper border-2 border-ink rounded-xl p-4 text-center space-y-1.5">
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-ink-2">
               TITIK LAPAK · IG STORY CARD
@@ -311,7 +311,7 @@ export function QuestClient({
           return (
             <div
               key={zone.id}
-              className={`border-2 border-ink rounded-2xl p-5 flex flex-col justify-between gap-4 transition-all ${
+              className={`min-w-0 border-2 border-ink rounded-2xl p-5 flex flex-col justify-between gap-4 transition-all ${
                 stamp
                   ? "bg-card shadow-[0_3px_0_#17352b]"
                   : "bg-paper-2 opacity-90"

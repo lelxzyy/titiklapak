@@ -74,7 +74,7 @@ export default async function StandDetailPage({
         {/* Main Stand Card — sudut membulat natural (rounded-3xl luar, rounded-2xl dalam, rounded-xl konten) */}
         <section className="grid grid-cols-1 lg:grid-cols-12 bg-[#FFFDF7] border-2 border-[#17352B] rounded-3xl overflow-hidden shadow-[0_6px_0_rgba(23,53,43,0.85)]">
           {/* Left: Stand Photo with Radiating Doodle Lines */}
-          <div className="lg:col-span-5 bg-[#FBF3DF] p-7 sm:p-10 flex items-center justify-center relative border-b-2 lg:border-b-0 lg:border-r-2 border-[#17352B] overflow-hidden">
+          <div className="min-w-0 lg:col-span-5 bg-[#FBF3DF] p-7 sm:p-10 flex items-center justify-center relative border-b-2 lg:border-b-0 lg:border-r-2 border-[#17352B] overflow-hidden">
             <SunburstRadiate className="w-72 h-72 sm:w-80 sm:h-80 text-[#17352B]/25 absolute pointer-events-none" />
             <div className="relative z-10 w-60 h-72 sm:w-72 sm:h-80 rounded-2xl border-2 border-[#17352B] bg-[#FFFDF7] p-2.5 shadow-[4px_4px_0_#17352B]">
               <img
@@ -89,7 +89,7 @@ export default async function StandDetailPage({
           </div>
 
           {/* Right: Stand Info & Actions */}
-          <div className="lg:col-span-7 bg-[#FFFDF7] p-5 sm:p-8 lg:p-9 flex flex-col justify-between gap-6">
+          <div className="min-w-0 lg:col-span-7 bg-[#FFFDF7] p-5 sm:p-8 lg:p-9 flex flex-col justify-between gap-6">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <StandStatusBadge status={computed.status} />

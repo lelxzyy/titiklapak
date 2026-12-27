@@ -43,7 +43,7 @@ export function ChatbotWidget() {
 
   // Launcher dock position: snapped side + vertical bottom offset
   const [side, setSide] = useState<"left" | "right">("right");
-  const [bottomOffset, setBottomOffset] = useState<number>(96);
+  const [bottomOffset, setBottomOffset] = useState<number>(110);
   const [draggingLauncher, setDraggingLauncher] = useState(false);
   const [launcherDragPos, setLauncherDragPos] = useState<{
     x: number;

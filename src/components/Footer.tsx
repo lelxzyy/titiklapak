@@ -49,7 +49,7 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t border-white/15">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 pb-24 md:pb-4 text-xs text-[#c9d8cd] flex flex-col sm:flex-row justify-between gap-2">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 pb-28 md:pb-4 text-xs text-[#c9d8cd] flex flex-col sm:flex-row justify-between gap-2">
           <span>{t("footerCopyright")}</span>
           <span>{t("footerHonest")}</span>
         </div>

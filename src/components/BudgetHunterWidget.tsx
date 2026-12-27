@@ -169,7 +169,7 @@ export function BudgetHunterWidget({
   const isEmpty = mode === "combo" ? combos.length === 0 : items.length === 0;
 
   return (
-    <div className="bg-card border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-6 sm:p-8 space-y-5">
+    <div className="min-w-0 bg-card border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-5 sm:p-8 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="space-y-1.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-leaf text-white px-3 py-0.5 text-[11px] font-black uppercase tracking-wider">
@@ -320,7 +320,7 @@ export function BudgetHunterWidget({
           {combos.slice(0, 3).map((combo) => (
             <div
               key={combo.id}
-              className="border-2 border-ink rounded-2xl bg-paper p-4 flex flex-col justify-between gap-3"
+              className="min-w-0 border-2 border-ink rounded-2xl bg-paper p-4 flex flex-col justify-between gap-3"
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -421,7 +421,7 @@ export function BudgetHunterWidget({
           {items.slice(0, 6).map((item) => (
             <div
               key={item.id}
-              className="border-2 border-ink rounded-2xl bg-paper p-4 flex flex-col justify-between gap-3"
+              className="min-w-0 border-2 border-ink rounded-2xl bg-paper p-4 flex flex-col justify-between gap-3"
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">

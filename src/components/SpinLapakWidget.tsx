@@ -64,7 +64,7 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
   }
 
   return (
-    <div className="bg-card border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-6 sm:p-7 flex flex-col justify-between gap-5 h-full">
+    <div className="min-w-0 bg-card border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-5 sm:p-7 flex flex-col justify-between gap-5 h-full">
       <div className="space-y-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-sun text-ink px-3 py-0.5 text-[11px] font-black uppercase tracking-wider">
           <Dices className="w-3.5 h-3.5" />{" "}

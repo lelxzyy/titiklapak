@@ -339,7 +339,7 @@ export default async function HomePage() {
       )}
 
       {/* STATUS BUKA SESUAI JADWAL */}
-      <section className="bg-paper-2 border-2 border-line rounded-3xl p-6 sm:p-8 mb-12">
+      <section className="bg-paper-2 border-2 border-line rounded-3xl p-5 sm:p-8 mb-12 min-w-0">
         <Eyebrow><T k="openStatusEyebrow" /></Eyebrow>
         <h2 className="font-display font-black text-3xl sm:text-4xl tracking-tight mt-2 mb-2">
           {openNowStands.length > 0 ? (
@@ -355,12 +355,12 @@ export default async function HomePage() {
       </section>
 
       {/* PLAYFUL DISCOVERY: SPIN THE LAPAK + PASAR QUEST + BUDGET HUNTER */}
-      <section className="py-4 pb-12 space-y-6">
+      <section className="py-4 pb-12 space-y-6 min-w-0">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          <div className="lg:col-span-6">
+          <div className="min-w-0 lg:col-span-6">
             <SpinLapakWidget stands={enrichedStands} />
           </div>
-          <div className="lg:col-span-6 bg-leaf text-white border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-6 sm:p-8 flex flex-col justify-between gap-5">
+          <div className="min-w-0 lg:col-span-6 bg-leaf text-white border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-5 sm:p-8 flex flex-col justify-between gap-5">
             <div className="space-y-3">
               <span className="inline-block rounded-full border-2 border-ink bg-sun text-ink px-3 py-0.5 text-[11px] font-black uppercase tracking-wider">
                 <T k="questBannerBadge" />
@@ -395,8 +395,8 @@ export default async function HomePage() {
         <p className="text-ink-2 max-w-3xl mb-7">
           <T k="problemDesc" />
         </p>
-        <div className="grid md:grid-cols-3 gap-5">
-          <article className="bg-paper-2 border-2 border-line rounded-3xl p-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <article className="min-w-0 bg-paper-2 border-2 border-line rounded-3xl p-5 sm:p-6">
             <ClipboardCheck className="w-7 h-7 text-brick mb-3" />
             <p className="font-display font-black text-3xl"><T k="respondents" /></p>
             <h3 className="font-extrabold mt-1"><T k="surveyTitle" /></h3>
@@ -407,7 +407,7 @@ export default async function HomePage() {
               <T k="fillAfterSurvey" />
             </span>
           </article>
-          <article className="bg-paper-2 border-2 border-line rounded-3xl p-6">
+          <article className="min-w-0 bg-paper-2 border-2 border-line rounded-3xl p-5 sm:p-6">
             <MessagesSquare className="w-7 h-7 text-leaf mb-3" />
             <p className="font-display font-black text-3xl">“…”</p>
             <h3 className="font-extrabold mt-1"><T k="visitorVoice" /></h3>
@@ -418,7 +418,7 @@ export default async function HomePage() {
               <T k="fillAfterInterview" />
             </span>
           </article>
-          <article className="bg-paper-2 border-2 border-line rounded-3xl p-6">
+          <article className="min-w-0 bg-paper-2 border-2 border-line rounded-3xl p-5 sm:p-6">
             <Store className="w-7 h-7 text-zone-d mb-3" />
             <p className="font-display font-black text-3xl">“…”</p>
             <h3 className="font-extrabold mt-1"><T k="merchantVoice" /></h3>
@@ -441,29 +441,29 @@ export default async function HomePage() {
       </section>
 
       {/* PEDAGANG + RINGKASAN 6 KAWASAN AKTIF */}
-      <section className="grid lg:grid-cols-5 gap-5 pb-14">
-        <div className="lg:col-span-3 bg-leaf text-white rounded-3xl p-7 sm:p-9">
+      <section className="grid grid-cols-1 lg:grid-cols-5 gap-5 pb-14 min-w-0">
+        <div className="min-w-0 lg:col-span-3 bg-leaf text-white rounded-3xl p-5 sm:p-8 lg:p-9">
           <p className="text-xs font-extrabold tracking-[0.14em] uppercase text-[#ffe9b8]">
             <T k="forMerchants" />
           </p>
-          <h2 className="font-display font-black text-3xl sm:text-4xl tracking-tight mt-2">
+          <h2 className="font-display font-black text-2xl sm:text-4xl tracking-tight mt-2 leading-tight">
             <T k="merchantCtaTitle" />
           </h2>
-          <ol className="mt-5 space-y-3 text-white/90">
+          <ol className="mt-4 sm:mt-5 space-y-2.5 sm:space-y-3 text-sm sm:text-base text-white/90">
             <li><T k="merchantStep1" /></li>
             <li><T k="merchantStep2" /></li>
             <li><T k="merchantStep3" /></li>
           </ol>
-          <p className="text-white/80 text-sm mt-4"><T k="freePilot" /></p>
+          <p className="text-white/80 text-xs sm:text-sm mt-4"><T k="freePilot" /></p>
           <Link
             href="/register"
-            className="inline-flex items-center gap-2 mt-6 rounded-full bg-sun text-ink border-2 border-ink px-7 py-3.5 font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform"
+            className="inline-flex items-center gap-2 mt-5 sm:mt-6 rounded-full bg-sun text-ink border-2 border-ink px-6 sm:px-7 py-3 sm:py-3.5 text-sm sm:text-base font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform whitespace-nowrap"
           >
-            <Store className="w-4 h-4" /> <T k="registerBooth" />
+            <Store className="w-4 h-4 shrink-0" /> <T k="registerBooth" />
           </Link>
         </div>
 
-        <div className="lg:col-span-2 bg-card border-2 border-ink rounded-3xl p-7 shadow-[0_4px_0_rgba(23,53,43,0.85)]">
+        <div className="min-w-0 lg:col-span-2 bg-card border-2 border-ink rounded-3xl p-5 sm:p-7 shadow-[0_4px_0_rgba(23,53,43,0.85)]">
           <Eyebrow><T k="roadmapEyebrow" /></Eyebrow>
           <h2 className="font-display font-black text-2xl tracking-tight mt-2">
             <T k="roadmapTitle" />
@@ -477,11 +477,11 @@ export default async function HomePage() {
               return (
                 <li
                   key={loc.id}
-                  className="flex items-center justify-between gap-2 border-b-2 border-dashed border-line pb-2.5 last:border-b-0 last:pb-0"
+                  className="flex items-center justify-between gap-2 min-w-0 border-b-2 border-dashed border-line pb-2.5 last:border-b-0 last:pb-0"
                 >
                   <Link
                     href={`/map?location=${encodeURIComponent(loc.slug)}`}
-                    className="min-w-0 hover:text-brick transition-colors"
+                    className="min-w-0 flex-1 hover:text-brick transition-colors"
                   >
                     <span className="block font-extrabold text-sm truncate">{meta.shortName}</span>
                     <span className="block text-[11px] font-semibold text-ink-2 truncate">

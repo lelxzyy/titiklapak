@@ -60,9 +60,8 @@ export function Navbar() {
   const [authReady, setAuthReady] = useState(false);
   const bottomNavRef = useRef<HTMLElement | null>(null);
   const bottomItemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
-  const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
-    left: 0,
-    width: 0,
+  const [indicator, setIndicator] = useState<{ centerX: number; ready: boolean }>({
+    centerX: 0,
     ready: false,
   });
   const [jumpKey, setJumpKey] = useState(0);
@@ -187,8 +186,7 @@ export function Navbar() {
       const el = bottomItemRefs.current[activeBottomIdx];
       if (!el) return;
       setIndicator({
-        left: el.offsetLeft,
-        width: el.offsetWidth,
+        centerX: el.offsetLeft + el.offsetWidth / 2,
         ready: true,
       });
     };
@@ -201,10 +199,9 @@ export function Navbar() {
     return () => ro.disconnect();
   }, [activeBottomIdx, lang, authReady, user]);
 
-  const bottomClass = (active: boolean) =>
-    `relative z-10 flex flex-col items-center justify-center gap-0.5 min-w-[66px] h-[52px] px-3 pb-1 rounded-full text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 select-none ${
-      active ? "text-sun" : "text-white/80 hover:text-white"
-    }`;
+  const activeBottomItem =
+    activeBottomIdx >= 0 ? bottomItems[activeBottomIdx] : null;
+  const ActivePinIcon = activeBottomItem?.icon ?? null;
 
 
   const authActions = !authReady ? (
@@ -498,97 +495,169 @@ export function Navbar() {
         </div>
       </header>
 
-      {/* Navigasi bawah khusus HP dengan motion spring elastis, tap ripple, & icon lift */}
+      {/* Navigasi bawah khusus HP: dock ramping ke tengah (liquid notch) + indikator pin lokasi */}
       <nav
         ref={bottomNavRef}
-        className="animate-nav-bar-in md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 bg-ink/95 backdrop-blur-md text-white rounded-full px-2.5 py-1.5 flex items-center gap-1 shadow-[0_14px_34px_rgba(15,38,31,0.38)] border border-white/15"
+        className="animate-nav-bar-in md:hidden fixed bottom-2.5 inset-x-7 max-w-[300px] mx-auto z-50 h-[62px] select-none"
+        style={{
+          filter: "drop-shadow(0 12px 24px rgba(23, 53, 43, 0.24))",
+        }}
         aria-label="Navigasi bawah"
       >
-        {/* Pill latar aktif yang meluncur dengan spring overshoot + elastic stretch */}
-        <span
+        {/* Lapisan latar bar dengan lekukan cekung transparan (liquid cutout) yang meluncur halus */}
+        <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-1.5 bottom-1.5 transition-[left,width,opacity] duration-[380ms] ease-[cubic-bezier(0.34,1.45,0.64,1)]"
-          style={{
-            left: indicator.left,
-            width: indicator.width,
-            opacity: indicator.ready ? 1 : 0,
-          }}
+          className="pointer-events-none absolute inset-0 rounded-[22px] overflow-hidden"
         >
-          <span
-            key={jumpKey}
-            className={`block w-full h-full rounded-full bg-white/14 border border-sun/55 shadow-[0_0_16px_rgba(242,168,29,0.24)] ${
-              jumpKey > 0 ? "animate-nav-pill-stretch" : ""
-            }`}
-          />
-        </span>
-
-        {/* Titik aktif yang meluncur sedikit tertinggal (layered spring trail) + efek burst */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-[5px] -translate-x-1/2 transition-[left,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1.65,0.36,1)]"
-          style={{
-            left: indicator.left + indicator.width / 2,
-            opacity: indicator.ready ? 1 : 0,
-          }}
-        >
-          <span key={jumpKey} className="relative grid place-items-center w-2 h-2">
-            {jumpKey > 0 && (
-              <span className="animate-nav-dot-burst absolute inset-0 rounded-full bg-sun/75" />
-            )}
-            <span
-              className="absolute inset-0 rounded-full bg-sun/55 animate-ping"
-              style={{ animationDuration: "1.6s" }}
-            />
-            <span className="animate-nav-dot-jump relative inline-flex h-1.5 w-1.5 rounded-full bg-sun shadow-[0_0_10px_rgba(242,168,29,0.98)]" />
-          </span>
-        </span>
-
-        {bottomItems.map((item, idx) => {
-          const Icon = item.icon;
-          const isCurrent = activeBottomIdx === idx;
-          return (
-            <Link
-              key={item.href}
-              ref={(el) => {
-                bottomItemRefs.current[idx] = el;
+          {indicator.ready ? (
+            <svg
+              width="2000"
+              height="62"
+              viewBox="0 0 2000 62"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="absolute top-0 left-0 max-w-none w-[2000px] h-[62px] will-change-transform transition-transform duration-[420ms] ease-[cubic-bezier(0.34,1.28,0.64,1)]"
+              style={{
+                transform: `translate3d(${indicator.centerX - 1000}px, 0, 0)`,
               }}
-              href={item.href}
-              onClick={() => {
-                if (activeBottomIdx !== idx) {
-                  setPendingBottomIdx(idx);
-                } else {
-                  setJumpKey((k) => k + 1);
-                }
-              }}
-              className={bottomClass(isCurrent)}
             >
-              {isCurrent && jumpKey > 0 && (
-                <span
-                  key={`ripple-${jumpKey}`}
-                  aria-hidden="true"
-                  className="animate-nav-tap-ripple pointer-events-none absolute inset-1 rounded-full border border-sun/65 bg-sun/15"
-                />
-              )}
-              <Icon
-                key={isCurrent ? `active-${jumpKey}` : "idle"}
-                className={`w-[18px] h-[18px] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                  isCurrent
-                    ? jumpKey > 0
-                      ? "animate-nav-icon-hop"
-                      : "-translate-y-0.5 scale-110"
-                    : "translate-y-0 scale-100"
-                }`}
+              {/* Tubuh bar putih hangat dengan cekungan kurva S-Bézier simetris di pusat x=1000 */}
+              <path
+                d="M 0 0 L 963 0 C 976 0 977 32 1000 32 C 1023 32 1024 0 1037 0 L 2000 0 L 2000 62 L 0 62 Z"
+                fill="#fffdf7"
               />
-              <span
-                className={`whitespace-nowrap leading-none transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                  isCurrent ? "-translate-y-[1px] font-bold" : "translate-y-0"
-                }`}
+              {/* Garis tepi halus yang ikut melengkung masuk ke lekukan */}
+              <path
+                d="M 0 0.75 L 963 0.75 C 976 0.75 977 32.75 1000 32.75 C 1023 32.75 1024 0.75 1037 0.75 L 2000 0.75"
+                stroke="#17352b"
+                strokeOpacity="0.16"
+                strokeWidth="1.5"
+              />
+            </svg>
+          ) : (
+            <div className="w-full h-full bg-[#fffdf7] border border-ink/15 rounded-[22px]" />
+          )}
+        </div>
+
+        {/* Indikator aktif berbentuk PIN LOKASI yang meluncur & memantul di atas lekukan */}
+        {indicator.ready && ActivePinIcon && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-[25px] left-0 z-20 will-change-transform transition-transform duration-[420ms] ease-[cubic-bezier(0.34,1.28,0.64,1)]"
+            style={{
+              transform: `translate3d(${indicator.centerX - 24}px, 0, 0)`,
+            }}
+          >
+            <div
+              key={jumpKey}
+              className={`relative w-[48px] h-[54px] ${
+                jumpKey > 0 ? "animate-nav-pin-drop" : ""
+              }`}
+              style={{
+                filter: "drop-shadow(0 7px 14px rgba(199, 67, 43, 0.34))",
+              }}
+            >
+              {/* Denyut halus di kepala pin saat berpindah halaman */}
+              {jumpKey > 0 && (
+                <span className="animate-nav-pin-pulse absolute top-[4px] left-[4px] w-[40px] h-[40px] rounded-full bg-brick/35" />
+              )}
+
+              {/* Bentuk Pin Lokasi (Teardrop Map Pin khas TitikLapak) */}
+              <svg
+                viewBox="0 0 56 64"
+                className="w-full h-full overflow-visible"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
               >
-                {item.label}
+                <defs>
+                  <linearGradient
+                    id="titiklapak-nav-pin-grad"
+                    x1="10"
+                    y1="4"
+                    x2="46"
+                    y2="58"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0%" stopColor="#e55a3b" />
+                    <stop offset="55%" stopColor="#c7432b" />
+                    <stop offset="100%" stopColor="#a3301c" />
+                  </linearGradient>
+                </defs>
+                {/* Halo putih hangat agar pin kontras di atas peta maupun halaman krem */}
+                <path
+                  d="M 28 2 C 13.6 2 2 13.6 2 28 C 2 41.8 17.2 53.6 25.2 61.1 C 26.8 62.5 29.2 62.5 30.8 61.1 C 38.8 53.6 54 41.8 54 28 C 54 13.6 42.4 2 28 2 Z"
+                  fill="url(#titiklapak-nav-pin-grad)"
+                  stroke="#fffdf7"
+                  strokeWidth="3.2"
+                  strokeLinejoin="round"
+                />
+                {/* Kilau halus 3D di sudut kiri atas kepala pin */}
+                <path
+                  d="M 13 21 C 14.5 14 20.5 9.5 27.5 9.5"
+                  stroke="rgba(255,255,255,0.34)"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+
+              {/* Ikon halaman aktif tepat di tengah kepala pin */}
+              <span className="absolute inset-x-0 top-[3px] h-[39px] flex items-center justify-center text-white">
+                <ActivePinIcon
+                  className={`w-[20px] h-[20px] stroke-[2.25] ${
+                    jumpKey > 0 ? "animate-nav-pin-icon" : ""
+                  }`}
+                />
               </span>
-            </Link>
-          );
-        })}
+            </div>
+          </div>
+        )}
+
+        {/* 4 Tab menu merata (grid-cols-4) — stabil untuk ID & EN */}
+        <div className="relative z-10 grid grid-cols-4 h-full">
+          {bottomItems.map((item, idx) => {
+            const Icon = item.icon;
+            const isCurrent = activeBottomIdx === idx;
+            return (
+              <Link
+                key={item.href}
+                ref={(el) => {
+                  bottomItemRefs.current[idx] = el;
+                }}
+                href={item.href}
+                onClick={() => {
+                  if (activeBottomIdx !== idx) {
+                    setPendingBottomIdx(idx);
+                  } else {
+                    setJumpKey((k) => k + 1);
+                  }
+                }}
+                className="relative flex flex-col items-center justify-end pb-[8px] h-full active:scale-95 transition-transform"
+              >
+                {/* Ikon saat tidak aktif (melayang hilang ke atas saat diambil alih oleh Pin Lokasi) */}
+                <span
+                  className={`absolute top-[12px] left-1/2 -translate-x-1/2 transition-all duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] ${
+                    isCurrent
+                      ? "opacity-0 -translate-y-4 scale-75 pointer-events-none"
+                      : "opacity-100 translate-y-0 scale-100 text-ink/70"
+                  }`}
+                >
+                  <Icon className="w-[20px] h-[20px] stroke-[1.9]" />
+                </span>
+
+                {/* Label tab — tepat di bawah lekukan saat aktif */}
+                <span
+                  className={`text-[11px] leading-none whitespace-nowrap transition-all duration-300 ${
+                    isCurrent
+                      ? "text-ink font-extrabold tracking-tight"
+                      : "text-ink/65 font-medium"
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
       </nav>
     </>
   );

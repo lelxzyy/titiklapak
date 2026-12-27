@@ -1285,7 +1285,7 @@ export function MapExplorerClient({
 
         {/* MOBILE & TABLET BOTTOM SHEET FOR SELECTED STAND */}
         {selectedStand && (
-          <div className="lg:hidden fixed bottom-[4.75rem] md:bottom-4 left-2.5 right-2.5 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-full md:max-w-lg z-40 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] shadow-[0_16px_40px_rgba(23,53,43,0.3)] p-3 space-y-2">
+          <div className="lg:hidden fixed bottom-[6rem] md:bottom-4 left-2.5 right-2.5 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-full md:max-w-lg z-40 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] shadow-[0_16px_40px_rgba(23,53,43,0.3)] p-3 space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">

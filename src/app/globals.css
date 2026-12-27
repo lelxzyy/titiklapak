@@ -95,57 +95,37 @@ select {
 }
 .user-gps-pulse { animation: pulseRing 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
 
-@keyframes navDotJump {
-  0% { transform: translateY(0) scale(0.8); }
-  30% { transform: translateY(-13px) scale(1.55); }
-  62% { transform: translateY(2px) scale(0.82); }
-  84% { transform: translateY(-2.5px) scale(1.12); }
+@keyframes navPinDrop {
+  0% { transform: translateY(-10px) scale(0.86); }
+  45% { transform: translateY(3px) scale(1.07, 0.94); }
+  74% { transform: translateY(-2px) scale(0.98, 1.03); }
   100% { transform: translateY(0) scale(1); }
 }
 
-@keyframes navDotBurst {
-  0% { transform: scale(0.6); opacity: 0.95; }
-  100% { transform: scale(3.4); opacity: 0; }
+@keyframes navPinIconPop {
+  0% { transform: scale(0.55) rotate(-10deg); opacity: 0.4; }
+  55% { transform: scale(1.16) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 
-@keyframes navIconHop {
-  0% { transform: translateY(0) scale(0.88) rotate(0deg); }
-  35% { transform: translateY(-6px) scale(1.24) rotate(-8deg); }
-  68% { transform: translateY(1px) scale(0.95) rotate(4deg); }
-  100% { transform: translateY(-1.5px) scale(1.08) rotate(0deg); }
-}
-
-@keyframes navPillStretch {
-  0% { transform: scaleX(0.86) scaleY(1.08); }
-  45% { transform: scaleX(1.12) scaleY(0.92); }
-  78% { transform: scaleX(0.97) scaleY(1.03); }
-  100% { transform: scaleX(1) scaleY(1); }
-}
-
-@keyframes navTapRipple {
-  0% { transform: scale(0.45); opacity: 0.65; }
-  100% { transform: scale(1.55); opacity: 0; }
+@keyframes navPinPulse {
+  0% { transform: scale(0.75); opacity: 0.55; }
+  100% { transform: scale(1.65); opacity: 0; }
 }
 
 @keyframes navBarFloatIn {
-  0% { transform: translateY(18px) scale(0.94); opacity: 0; }
+  0% { transform: translateY(20px) scale(0.95); opacity: 0; }
   100% { transform: translateY(0) scale(1); opacity: 1; }
 }
 
-.animate-nav-dot-jump {
-  animation: navDotJump 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+.animate-nav-pin-drop {
+  animation: navPinDrop 440ms cubic-bezier(0.34, 1.5, 0.64, 1) both;
 }
-.animate-nav-dot-burst {
-  animation: navDotBurst 420ms ease-out forwards;
+.animate-nav-pin-icon {
+  animation: navPinIconPop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
-.animate-nav-icon-hop {
-  animation: navIconHop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-.animate-nav-pill-stretch {
-  animation: navPillStretch 380ms cubic-bezier(0.34, 1.45, 0.64, 1) both;
-}
-.animate-nav-tap-ripple {
-  animation: navTapRipple 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.animate-nav-pin-pulse {
+  animation: navPinPulse 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .animate-nav-bar-in {
   animation: navBarFloatIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -154,11 +134,9 @@ select {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .user-gps-pulse,
-  .animate-nav-dot-jump,
-  .animate-nav-dot-burst,
-  .animate-nav-icon-hop,
-  .animate-nav-pill-stretch,
-  .animate-nav-tap-ripple,
+  .animate-nav-pin-drop,
+  .animate-nav-pin-icon,
+  .animate-nav-pin-pulse,
   .animate-nav-bar-in { animation: none; }
 }
 
@@ -167,18 +145,18 @@ select {
 .editorial-shadow { box-shadow: 4px 4px 0 #17352b; }
 .editorial-shadow-sm { box-shadow: 2.5px 2.5px 0 #17352b; }
 
-/* Kontrol Leaflet di HP & Tablet: rapi, tidak bertabrakan dengan bottom nav / bottom sheet */
+/* Kontrol Leaflet di HP & Tablet: rapi, tidak bertabrakan dengan bottom nav pin / bottom sheet */
 @media (max-width: 767px) {
   .leaflet-control-zoom {
     margin-right: 0.65rem !important;
-    margin-bottom: 5.5rem !important;
+    margin-bottom: 6.2rem !important;
     transition: margin-bottom 0.2s ease;
   }
   .map-sheet-open .leaflet-control-zoom {
-    margin-bottom: 15.25rem !important;
+    margin-bottom: 16rem !important;
   }
   .leaflet-control-attribution {
-    margin-bottom: 4.65rem !important;
+    margin-bottom: 5rem !important;
     font-size: 9px;
     background: rgba(255, 253, 247, 0.85) !important;
   }
