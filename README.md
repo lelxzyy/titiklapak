@@ -27,7 +27,7 @@
 - **Akun & Autentikasi (`/login`, `/register`, `/account`):** Autentikasi berbasis JWT HTTP-only cookie (`jose`) dengan Password Hashing (`crypto.scryptSync`), toggle lihat/sembunyikan password, dan Role-Based Access Control (`VISITOR`, `MERCHANT`, `ADMIN`).
 - **Merchant Dashboard (`/merchant`):** Kontrol status operasional 1-klik, pembaruan catatan stand, manajemen produk & stok cepat (`-1`/`+1`/`+5`/`Habis`), editor profil & jam operasional, serta pemilih koordinat peta.
 - **Admin Console (`/admin`):** Ringkasan statistik, monitoring status & verifikasi stand, manajemen akun & role, manajemen kategori & stok produk, serta manajemen kawasan/lokasi pasar, zona, dan poligon batas area.
-
+---
 ---
 
 ## Tech Stack
