@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { ensureLocationsBackfilled, seedDatabase } from "./seed-data";
+import { ensureLocationsBackfilled } from "./seed-data";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -48,12 +48,7 @@ export async function ensureSeeded() {
 
   globalForPrisma.seedPromise = (async () => {
     try {
-      const userCount = await prisma.user.count();
-      if (userCount === 0) {
-        await seedDatabase(prisma, { reset: false });
-      } else {
-        await ensureLocationsBackfilled(prisma);
-      }
+      await ensureLocationsBackfilled(prisma);
     } catch (err) {
       globalForPrisma.seedPromise = undefined;
       console.error("Auto-seed check failed:", err);

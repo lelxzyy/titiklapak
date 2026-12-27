@@ -16,9 +16,20 @@ const BOUNDARIES = {
   denggung: [[-7.717927,110.354572],[-7.717995,110.354774],[-7.718053,110.354903],[-7.718111,110.355033],[-7.71817,110.355164],[-7.718229,110.355294],[-7.718287,110.355425],[-7.718346,110.355555],[-7.718405,110.355685],[-7.718463,110.355816],[-7.718522,110.355946],[-7.718581,110.356076],[-7.718685,110.356256],[-7.718885,110.356215],[-7.719019,110.356162],[-7.719155,110.356108],[-7.719322,110.355995],[-7.719262,110.355793],[-7.719205,110.355662],[-7.719147,110.355531],[-7.71909,110.3554],[-7.719032,110.355269],[-7.718975,110.355138],[-7.718917,110.355007],[-7.71886,110.354876],[-7.718802,110.354745],[-7.718745,110.354615],[-7.718687,110.354483],[-7.718576,110.354304],[-7.718375,110.354356],[-7.718243,110.35441],[-7.718111,110.354464]],
 };
 
+export const MAP_DATA_VERSION_TAG = "[v2.6-osm]";
+const REQUIRED_LOCATION_SLUGS = [
+  "sunmor-ugm",
+  "sunmor-maguwoharjo",
+  "sunmor-ssa-bantul",
+  "cfd-sudirman",
+  "cfd-malioboro",
+  "sunmor-denggung",
+] as const;
+const DEPRECATED_LOCATION_SLUGS = new Set(["alkid-jogja", "pasar-kranggan"]);
+
 export async function seedDatabase(
   prisma: PrismaClient,
-  options: { reset?: boolean } = {}
+  options: { reset?: boolean; preserveUsers?: boolean } = {}
 ) {
   if (options.reset) {
     await prisma.questStamp.deleteMany();
@@ -29,63 +40,79 @@ export async function seedDatabase(
     await prisma.zone.deleteMany();
     await prisma.location.deleteMany();
     await prisma.mapBoundary.deleteMany();
-    await prisma.user.deleteMany();
+    if (!options.preserveUsers) {
+      await prisma.user.deleteMany();
+    }
   }
 
-  // 1. Seed Users
-  await prisma.user.create({
-    data: {
-      name: "Admin TitikLapak Jogja",
-      email: "admin@smartsunmor.id",
-      passwordHash: hashPassword("admin123"),
-      role: "ADMIN",
-      phone: "081123456789",
-      isVerified: true,
-    },
+  // 1. Seed / Ensure Default Users (preserving any existing user accounts)
+  const ensureUser = async (data: {
+    name: string;
+    email: string;
+    password: string;
+    role: string;
+    phone: string;
+    isVerified: boolean;
+  }) => {
+    const existing = await prisma.user.findFirst({
+      where: { email: data.email },
+    });
+    if (existing) return existing;
+    return prisma.user.create({
+      data: {
+        name: data.name,
+        email: data.email,
+        passwordHash: hashPassword(data.password),
+        role: data.role,
+        phone: data.phone,
+        isVerified: data.isVerified,
+      },
+    });
+  };
+
+  await ensureUser({
+    name: "Admin TitikLapak Jogja",
+    email: "admin@smartsunmor.id",
+    password: "admin123",
+    role: "ADMIN",
+    phone: "081123456789",
+    isVerified: true,
   });
 
-  const merchant1 = await prisma.user.create({
-    data: {
-      name: "Cak Gendut",
-      email: "merchant@smartsunmor.id",
-      passwordHash: hashPassword("merchant123"),
-      role: "MERCHANT",
-      phone: "081234567801",
-      isVerified: true,
-    },
+  const merchant1 = await ensureUser({
+    name: "Cak Gendut",
+    email: "merchant@smartsunmor.id",
+    password: "merchant123",
+    role: "MERCHANT",
+    phone: "081234567801",
+    isVerified: true,
   });
 
-  const merchant2 = await prisma.user.create({
-    data: {
-      name: "Mas Bro",
-      email: "merchant2@smartsunmor.id",
-      passwordHash: hashPassword("merchant123"),
-      role: "MERCHANT",
-      phone: "081234567802",
-      isVerified: true,
-    },
+  const merchant2 = await ensureUser({
+    name: "Mas Bro",
+    email: "merchant2@smartsunmor.id",
+    password: "merchant123",
+    role: "MERCHANT",
+    phone: "081234567802",
+    isVerified: true,
   });
 
-  const merchant3 = await prisma.user.create({
-    data: {
-      name: "Mbak Rara",
-      email: "rara@smartsunmor.id",
-      passwordHash: hashPassword("merchant123"),
-      role: "MERCHANT",
-      phone: "081234567803",
-      isVerified: true,
-    },
+  const merchant3 = await ensureUser({
+    name: "Mbak Rara",
+    email: "rara@smartsunmor.id",
+    password: "merchant123",
+    role: "MERCHANT",
+    phone: "081234567803",
+    isVerified: true,
   });
 
-  await prisma.user.create({
-    data: {
-      name: "Naufal Mahasiswa Jogja",
-      email: "visitor@smartsunmor.id",
-      passwordHash: hashPassword("visitor123"),
-      role: "VISITOR",
-      phone: "081234567899",
-      isVerified: true,
-    },
+  await ensureUser({
+    name: "Naufal Mahasiswa Jogja",
+    email: "visitor@smartsunmor.id",
+    password: "visitor123",
+    role: "VISITOR",
+    phone: "081234567899",
+    isVerified: true,
   });
 
   // 2. Seed 6 Active Sunmor & CFD Locations in Yogyakarta (exact OSM road/ring geometries)
@@ -173,10 +200,10 @@ export async function seedDatabase(
     },
   });
 
-  // Legacy MapBoundary record for Sunmor UGM compatibility
+  // Legacy MapBoundary record for Sunmor UGM compatibility + schema version marker
   await prisma.mapBoundary.create({
     data: {
-      name: "Koridor Sunmor UGM — Jl. Lingkar Timur Lembah UGM s.d. Jl. Wirata Utara",
+      name: `Koridor Sunmor UGM — Jl. Lingkar Timur Lembah UGM s.d. Jl. Wirata Utara ${MAP_DATA_VERSION_TAG}`,
       polygonJson: locSunmor.boundaryJson,
     },
   });
@@ -2158,10 +2185,169 @@ export async function seedDatabase(
       });
     }
   }
+
+  await ensureUniqueIndexes(prisma);
+}
+
+async function ensureUniqueIndexes(prisma: PrismaClient) {
+  const indexSpecs: Array<{
+    collection: string;
+    field: string;
+    name: string;
+  }> = [
+    { collection: "Location", field: "slug", name: "Location_slug_key" },
+    { collection: "Zone", field: "code", name: "Zone_code_key" },
+    { collection: "Stand", field: "code", name: "Stand_code_key" },
+    { collection: "Category", field: "slug", name: "Category_slug_key" },
+    { collection: "User", field: "email", name: "User_email_key" },
+  ];
+
+  for (const spec of indexSpecs) {
+    try {
+      await prisma.$runCommandRaw({
+        createIndexes: spec.collection,
+        indexes: [
+          {
+            key: { [spec.field]: 1 },
+            name: spec.name,
+            unique: true,
+          },
+        ],
+      });
+    } catch {
+      // Abaikan jika index sudah ada atau user DB tidak punya izin createIndexes
+    }
+  }
+}
+
+async function isMapDataCurrent(prisma: PrismaClient): Promise<boolean> {
+  const [locations, boundary, zoneCount, standCount] = await Promise.all([
+    prisma.location.findMany({ select: { slug: true, boundaryJson: true } }),
+    prisma.mapBoundary.findFirst({
+      orderBy: { updatedAt: "desc" },
+      select: { name: true },
+    }),
+    prisma.zone.count(),
+    prisma.stand.count(),
+  ]);
+
+  if (locations.length === 0 || zoneCount === 0 || standCount === 0) {
+    return false;
+  }
+
+  const seenSlugs = new Set<string>();
+  for (const loc of locations) {
+    if (DEPRECATED_LOCATION_SLUGS.has(loc.slug)) return false;
+    if (seenSlugs.has(loc.slug)) return false; // ada duplikat lokasi
+    seenSlugs.add(loc.slug);
+  }
+
+  for (const required of REQUIRED_LOCATION_SLUGS) {
+    if (!seenSlugs.has(required)) return false;
+  }
+
+  const ugm = locations.find((l) => l.slug === "sunmor-ugm");
+  if (!ugm) return false;
+  try {
+    const pts = JSON.parse(ugm.boundaryJson) as unknown[];
+    if (!Array.isArray(pts) || pts.length < 50) return false;
+  } catch {
+    return false;
+  }
+
+  if (!boundary?.name?.includes(MAP_DATA_VERSION_TAG)) {
+    return false;
+  }
+
+  return true;
+}
+
+const LOCK_COLLECTION = "_titiklapak_migrations";
+const LOCK_ID = "map-sync-v2.6-osm";
+const LOCK_TTL_MS = 90_000;
+
+async function acquireMigrationLock(
+  prisma: PrismaClient
+): Promise<"acquired" | "busy" | "unsupported"> {
+  const nowMs = Date.now();
+  const staleBeforeMs = nowMs - LOCK_TTL_MS;
+
+  try {
+    const ins = (await prisma.$runCommandRaw({
+      insert: LOCK_COLLECTION,
+      documents: [{ _id: LOCK_ID, status: "running", updatedAtMs: nowMs }],
+    })) as { n?: number; writeErrors?: unknown[] };
+
+    if (ins?.n === 1 && (!ins.writeErrors || ins.writeErrors.length === 0)) {
+      return "acquired";
+    }
+  } catch {
+    // Kemungkinan duplicate key (E11000) — lanjut cek lock lewat findAndModify
+  }
+
+  // Dokumen lock sudah ada — ambil alih secara atomik hanya jika tidak sedang running atau sudah kadaluarsa
+  try {
+    const res = (await prisma.$runCommandRaw({
+      findAndModify: LOCK_COLLECTION,
+      query: {
+        _id: LOCK_ID,
+        $or: [
+          { status: { $ne: "running" } },
+          { updatedAtMs: { $lt: staleBeforeMs } },
+        ],
+      },
+      update: { $set: { status: "running", updatedAtMs: nowMs } },
+      new: true,
+    })) as { value?: unknown };
+
+    return res?.value ? "acquired" : "busy";
+  } catch {
+    return "unsupported";
+  }
+}
+
+async function releaseMigrationLock(
+  prisma: PrismaClient,
+  status: "done" | "failed"
+) {
+  try {
+    await prisma.$runCommandRaw({
+      update: LOCK_COLLECTION,
+      updates: [
+        {
+          q: { _id: LOCK_ID },
+          u: { $set: { status, updatedAtMs: Date.now() } },
+        },
+      ],
+    });
+  } catch {
+    // Abaikan kegagalan update lock
+  }
 }
 
 export async function ensureLocationsBackfilled(prisma: PrismaClient) {
-  const locCount = await prisma.location.count();
-  if (locCount > 0) return;
-  await seedDatabase(prisma, { reset: false });
+  if (await isMapDataCurrent(prisma)) return;
+
+  const lock = await acquireMigrationLock(prisma);
+  if (lock === "busy") {
+    // Request serverless lain sedang menjalankan migrasi — tunggu sebentar hingga selesai
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (await isMapDataCurrent(prisma)) return;
+    }
+    return;
+  }
+
+  try {
+    // Cek ulang setelah mendapat lock (double-checked locking)
+    if (await isMapDataCurrent(prisma)) {
+      if (lock === "acquired") await releaseMigrationLock(prisma, "done");
+      return;
+    }
+    await seedDatabase(prisma, { reset: true, preserveUsers: true });
+    if (lock === "acquired") await releaseMigrationLock(prisma, "done");
+  } catch (err) {
+    if (lock === "acquired") await releaseMigrationLock(prisma, "failed");
+    throw err;
+  }
 }
