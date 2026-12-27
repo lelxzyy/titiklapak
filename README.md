@@ -29,6 +29,7 @@
 - **Admin Console (`/admin`):** Ringkasan statistik, monitoring status & verifikasi stand, manajemen akun & role, manajemen kategori & stok produk, serta manajemen kawasan/lokasi pasar, zona, dan poligon batas area.
 ---
 ---
+---
 
 ## Tech Stack
 
