@@ -19,6 +19,7 @@ import {
   Save,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { useLanguage, type DictKey } from "@/lib/i18n";
 
 interface AdminOverview {
   stats: {
@@ -98,6 +99,7 @@ interface AdminOverview {
 type AdminTab = "stands" | "users" | "categories" | "map";
 
 export default function AdminDashboardPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -181,7 +183,7 @@ export default function AdminDashboardPage() {
       });
       if (!res.ok) {
         setData(prevData);
-        notify(`Gagal memperbarui stand ${code}.`);
+        notify(t("aToastStandUpdateFail", { code }));
         return;
       }
       const json = await res.json();
@@ -205,23 +207,23 @@ export default function AdminDashboardPage() {
             : prev
         );
       }
-      notify(`Stand ${code} diperbarui.`);
+      notify(t("aToastStandUpdated", { code }));
     } catch {
       setData(prevData);
-      notify("Koneksi bermasalah.");
+      notify(t("dConnectionError"));
     }
   }
 
   async function deleteStand(code: string) {
-    if (!window.confirm(`Yakin ingin menghapus stand ${code} beserta seluruh produknya?`)) {
+    if (!window.confirm(t("aConfirmDeleteStand", { code }))) {
       return;
     }
     const res = await fetch(`/api/stands/${code}`, { method: "DELETE" });
     if (res.ok) {
-      notify(`Stand ${code} dihapus.`);
+      notify(t("aToastStandDeleted", { code }));
       await loadOverview();
     } else {
-      notify(`Gagal menghapus stand ${code}.`);
+      notify(t("aToastStandDeleteFail", { code }));
     }
   }
 
@@ -235,7 +237,7 @@ export default function AdminDashboardPage() {
       body: JSON.stringify(payload),
     });
     if (res.ok) {
-      notify("Akun pengguna diperbarui.");
+      notify(t("aToastUserUpdated"));
       await loadOverview();
     }
   }
@@ -253,7 +255,7 @@ export default function AdminDashboardPage() {
         image: "/images/bakso-bakar.jpg",
         accentColor: "#F2A81D",
       });
-      notify("Kategori baru ditambahkan.");
+      notify(t("aToastCategoryAdded"));
       await loadOverview();
     }
   }
@@ -262,10 +264,10 @@ export default function AdminDashboardPage() {
     const res = await fetch(`/api/categories/${id}`, { method: "DELETE" });
     const json = await res.json();
     if (res.ok) {
-      notify("Kategori dihapus.");
+      notify(t("aToastCategoryDeleted"));
       await loadOverview();
     } else {
-      notify(json.error || "Gagal menghapus kategori.");
+      notify(json.error || t("aToastCategoryDeleteFail"));
     }
   }
 
@@ -276,7 +278,7 @@ export default function AdminDashboardPage() {
       body: JSON.stringify({ name, color }),
     });
     if (res.ok) {
-      notify("Zona Sunmor diperbarui.");
+      notify(t("aToastZoneUpdated"));
       await loadOverview();
     }
   }
@@ -286,11 +288,11 @@ export default function AdminDashboardPage() {
     try {
       const parsed = JSON.parse(boundaryPoly);
       if (!Array.isArray(parsed) || parsed.length < 3) {
-        notify("Polygon minimal harus berisi 3 koordinat [lat, lng].");
+        notify(t("aToastPolygonMin"));
         return;
       }
     } catch {
-      notify("Format JSON koordinat polygon tidak valid.");
+      notify(t("aToastPolygonInvalid"));
       return;
     }
     const res = await fetch("/api/map-boundary", {
@@ -299,10 +301,10 @@ export default function AdminDashboardPage() {
       body: JSON.stringify({ name: boundaryName, polygonJson: boundaryPoly }),
     });
     if (res.ok) {
-      notify("Batas area Sunmor diperbarui!");
+      notify(t("aToastBoundarySaved"));
       await loadOverview();
     } else {
-      notify("Gagal menyimpan batas area.");
+      notify(t("aToastBoundaryFail"));
     }
   }
 
@@ -321,17 +323,17 @@ export default function AdminDashboardPage() {
         centerLat: -7.7956,
         centerLng: 110.3695,
       });
-      notify(`Kawasan "${json.location.name}" ditambahkan!`);
+      notify(t("aToastAreaAdded", { name: json.location.name }));
       await loadOverview();
     } else {
-      notify(json.error || "Gagal menambah lokasi.");
+      notify(json.error || t("aToastAreaAddFail"));
     }
   }
 
   if (loading || !data) {
     return (
       <Shell>
-        <LoadingScreen subtitle="Memuat Admin Console..." />
+        <LoadingScreen subtitle={t("aLoading")} />
       </Shell>
     );
   }
@@ -349,17 +351,17 @@ export default function AdminDashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-[1.5px] border-[#17352B] pb-6">
           <div>
             <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#C7432B]">
-              <ShieldCheck className="w-3.5 h-3.5" /> TITIK LAPAK ADMIN CONSOLE
+              <ShieldCheck className="w-3.5 h-3.5" /> {t("aConsole")}
             </span>
             <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight mt-0.5">
-              ECOSYSTEM MONITORING
+              {t("aMonitoring")}
             </h1>
           </div>
           <Link
             href="/map"
             className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] self-start"
           >
-            <MapIcon className="w-4 h-4" /> Buka Peta Live
+            <MapIcon className="w-4 h-4" /> {t("aOpenLiveMap")}
           </Link>
         </div>
 
@@ -367,40 +369,40 @@ export default function AdminDashboardPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
-              Total Stand UMKM
+              {t("aTotalStands")}
             </span>
             <p className="text-2xl font-black mt-0.5">{data.stats.totalStands}</p>
             <span className="text-[11px] font-bold text-[#17624A]">
-              {data.stats.openStands} Buka Sekarang
+              {t("aOpenNow", { n: data.stats.openStands })}
             </span>
           </div>
           <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
-              Total Produk
+              {t("aTotalProducts")}
             </span>
             <p className="text-2xl font-black mt-0.5">{data.stats.totalProducts}</p>
             <span className="text-[11px] font-bold text-[#C7432B]">
-              {data.stats.soldOutProducts} Sold Out
+              {t("aSoldOut", { n: data.stats.soldOutProducts })}
             </span>
           </div>
           <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
-              Pedagang Terdaftar
+              {t("aRegisteredMerchants")}
             </span>
             <p className="text-2xl font-black mt-0.5">{data.stats.totalMerchants}</p>
             <span className="text-[11px] font-bold text-[#17352B]/70">
-              {data.stats.unverifiedStands} Stand Perlu Verifikasi
+              {t("aNeedVerification", { n: data.stats.unverifiedStands })}
             </span>
           </div>
           <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
-              Total Kunjungan Stand
+              {t("aTotalVisits")}
             </span>
             <p className="text-2xl font-black text-[#C7432B] mt-0.5">
               {data.stats.totalVisits}
             </p>
             <span className="text-[11px] font-bold text-[#17352B]/70">
-              Minggu Ini
+              {t("aThisWeek")}
             </span>
           </div>
         </div>
@@ -408,18 +410,18 @@ export default function AdminDashboardPage() {
         {/* Navigation Tabs */}
         <div className="flex flex-wrap gap-2">
           {[
-            { id: "stands", label: "Stands & Status", icon: Store },
-            { id: "users", label: "Merchants & Users", icon: Users },
-            { id: "categories", label: "Categories & Stock", icon: Tag },
-            { id: "map", label: "Zones & Map Area", icon: MapIcon },
-          ].map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
+            { id: "stands", labelKey: "aTabStands" as DictKey, icon: Store },
+            { id: "users", labelKey: "aTabUsers" as DictKey, icon: Users },
+            { id: "categories", labelKey: "aTabCategories" as DictKey, icon: Tag },
+            { id: "map", labelKey: "aTabMap" as DictKey, icon: MapIcon },
+          ].map((tabItem) => {
+            const Icon = tabItem.icon;
+            const active = tab === tabItem.id;
             return (
               <button
-                key={t.id}
+                key={tabItem.id}
                 type="button"
-                onClick={() => setTab(t.id as AdminTab)}
+                onClick={() => setTab(tabItem.id as AdminTab)}
                 className={`inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#17352B] px-5 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
                   active
                     ? "bg-[#C7432B] text-[#FFFDF7]"
@@ -427,7 +429,7 @@ export default function AdminDashboardPage() {
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                {t.label}
+                {t(tabItem.labelKey)}
               </button>
             );
           })}
@@ -439,13 +441,13 @@ export default function AdminDashboardPage() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
-                  <th className="p-3">Kode</th>
-                  <th className="p-3">Nama Stand</th>
-                  <th className="p-3">Zona</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Featured</th>
-                  <th className="p-3">Verified</th>
-                  <th className="p-3 text-right">Aksi</th>
+                  <th className="p-3">{t("aColCode")}</th>
+                  <th className="p-3">{t("aColStandName")}</th>
+                  <th className="p-3">{t("aColZone")}</th>
+                  <th className="p-3">{t("aColStatus")}</th>
+                  <th className="p-3">{t("aColFeatured")}</th>
+                  <th className="p-3">{t("aColVerified")}</th>
+                  <th className="p-3 text-right">{t("aColAction")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#17352B]/15">
@@ -476,14 +478,14 @@ export default function AdminDashboardPage() {
                               manualStatus: e.target.value,
                             })
                           }
-                          aria-label={`Status manual ${stand.code}`}
+                          aria-label={t("aManualStatus", { code: stand.code })}
                           className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2 py-1 text-[10px] font-bold cursor-pointer"
                         >
-                          <option value="OPEN">OPEN</option>
-                          <option value="CLOSED">CLOSED</option>
-                          <option value="NOT_OPEN_YET">NOT OPEN YET</option>
-                          <option value="TEMPORARILY_UNAVAILABLE">LIBUR</option>
-                          <option value="RELOCATED">PINDAH</option>
+                          <option value="OPEN">{t("aOptOpen")}</option>
+                          <option value="CLOSED">{t("aOptClosed")}</option>
+                          <option value="NOT_OPEN_YET">{t("aOptNotOpenYet")}</option>
+                          <option value="TEMPORARILY_UNAVAILABLE">{t("aOptHoliday")}</option>
+                          <option value="RELOCATED">{t("aOptRelocated")}</option>
                         </select>
                       </div>
                     </td>
@@ -502,7 +504,7 @@ export default function AdminDashboardPage() {
                         }`}
                       >
                         <Star className="w-3 h-3" />
-                        {stand.isFeatured ? "Featured" : "Regular"}
+                        {stand.isFeatured ? t("aFeatured") : t("aRegular")}
                       </button>
                     </td>
                     <td className="p-3">
@@ -520,7 +522,7 @@ export default function AdminDashboardPage() {
                         }`}
                       >
                         <CheckCircle className="w-3 h-3" />
-                        {stand.isVerified ? "Verified" : "Pending"}
+                        {stand.isVerified ? t("aVerified") : t("aPending")}
                       </button>
                     </td>
                     <td className="p-3 text-right">
@@ -545,11 +547,11 @@ export default function AdminDashboardPage() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
-                  <th className="p-3">Nama</th>
-                  <th className="p-3">Email</th>
-                  <th className="p-3">Role</th>
-                  <th className="p-3">Stand</th>
-                  <th className="p-3">Verifikasi Pedagang</th>
+                  <th className="p-3">{t("aColName")}</th>
+                  <th className="p-3">{t("aColEmail")}</th>
+                  <th className="p-3">{t("aColRole")}</th>
+                  <th className="p-3">{t("aColStand")}</th>
+                  <th className="p-3">{t("aColMerchantVerification")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#17352B]/15">
@@ -572,7 +574,7 @@ export default function AdminDashboardPage() {
                         <option value="ADMIN">ADMIN</option>
                       </select>
                     </td>
-                    <td className="p-3 font-bold">{u._count.stands} Stand</td>
+                    <td className="p-3 font-bold">{u._count.stands} {t("dStandWord")}</td>
                     <td className="p-3">
                       <button
                         type="button"
@@ -585,7 +587,7 @@ export default function AdminDashboardPage() {
                             : "bg-[#F2A81D] text-[#17352B]"
                         }`}
                       >
-                        {u.isVerified ? "Verified" : "Verify Now"}
+                        {u.isVerified ? t("aVerified") : t("aVerifyNow")}
                       </button>
                     </td>
                   </tr>
@@ -600,7 +602,7 @@ export default function AdminDashboardPage() {
           <div className="space-y-6">
             <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
               <h2 className="text-base font-black uppercase">
-                Manajemen Kategori ({data.categories.length})
+                {t("aCategoryMgmt", { n: data.categories.length })}
               </h2>
               <form
                 onSubmit={createCategory}
@@ -609,7 +611,7 @@ export default function AdminDashboardPage() {
                 <input
                   type="text"
                   required
-                  placeholder="Nama Kategori Baru"
+                  placeholder={t("aNewCategoryPlaceholder")}
                   value={newCat.name}
                   onChange={(e) =>
                     setNewCat({ ...newCat, name: e.target.value })
@@ -620,7 +622,7 @@ export default function AdminDashboardPage() {
                   type="submit"
                   className="inline-flex items-center gap-1.5 h-10 px-5 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Tambah Kategori
+                  <Plus className="w-3.5 h-3.5" /> {t("aAddCategory")}
                 </button>
               </form>
 
@@ -633,7 +635,7 @@ export default function AdminDashboardPage() {
                     <div>
                       <p className="text-xs font-black uppercase">{c.name}</p>
                       <p className="text-[10px] font-semibold text-[#17352B]/65">
-                        {c._count.stands} Stand
+                        {c._count.stands} {t("dStandWord")}
                       </p>
                     </div>
                     {c._count.stands === 0 && (
@@ -652,7 +654,7 @@ export default function AdminDashboardPage() {
 
             <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-3">
               <h2 className="text-base font-black uppercase">
-                Monitoring Stok Produk ({data.products.length})
+                {t("aProductStockMonitoring", { n: data.products.length })}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {data.products.slice(0, 18).map((p) => (
@@ -682,7 +684,7 @@ export default function AdminDashboardPage() {
           <div className="space-y-6">
             <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
               <h2 className="text-base font-black uppercase">
-                Kawasan / Lokasi Pasar ({data.locations?.length ?? 0})
+                {t("aAreas", { n: data.locations?.length ?? 0 })}
               </h2>
               <form
                 onSubmit={createLocation}
@@ -691,7 +693,7 @@ export default function AdminDashboardPage() {
                 <input
                   type="text"
                   required
-                  placeholder="Nama Kawasan (mis. CFD Sudirman)"
+                  placeholder={t("aAreaNamePlaceholder")}
                   value={newLoc.name}
                   onChange={(e) =>
                     setNewLoc({ ...newLoc, name: e.target.value })
@@ -701,7 +703,7 @@ export default function AdminDashboardPage() {
                 <input
                   type="text"
                   required
-                  placeholder="Kota"
+                  placeholder={t("aCity")}
                   value={newLoc.city}
                   onChange={(e) =>
                     setNewLoc({ ...newLoc, city: e.target.value })
@@ -712,7 +714,7 @@ export default function AdminDashboardPage() {
                   type="number"
                   step="any"
                   required
-                  placeholder="Center Lat"
+                  placeholder={t("aCenterLat")}
                   value={newLoc.centerLat}
                   onChange={(e) =>
                     setNewLoc({ ...newLoc, centerLat: Number(e.target.value) })
@@ -723,7 +725,7 @@ export default function AdminDashboardPage() {
                   type="number"
                   step="any"
                   required
-                  placeholder="Center Lng"
+                  placeholder={t("aCenterLng")}
                   value={newLoc.centerLng}
                   onChange={(e) =>
                     setNewLoc({ ...newLoc, centerLng: Number(e.target.value) })
@@ -734,7 +736,7 @@ export default function AdminDashboardPage() {
                   type="submit"
                   className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-xs font-extrabold uppercase cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Tambah Lokasi
+                  <Plus className="w-3.5 h-3.5" /> {t("aAddLocation")}
                 </button>
               </form>
 
@@ -751,7 +753,7 @@ export default function AdminDashboardPage() {
                       {loc.name}
                     </p>
                     <p className="text-[11px] font-semibold text-[#17352B]/70 mt-1">
-                      {loc._count.zones} Zona · {loc._count.stands} Stand
+                      {t("aZoneStandCount", { zones: loc._count.zones, stands: loc._count.stands })}
                     </p>
                   </div>
                 ))}
@@ -761,7 +763,7 @@ export default function AdminDashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
               <h2 className="text-base font-black uppercase">
-                Manajemen Zona Kawasan ({data.zones.length})
+                {t("aZoneMgmt", { n: data.zones.length })}
               </h2>
               <div className="space-y-3">
                 {data.zones.map((z) => (
@@ -775,11 +777,11 @@ export default function AdminDashboardPage() {
               className="lg:col-span-5 bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4"
             >
               <h2 className="text-base font-black uppercase">
-                Batas Kawasan Resmi Sunmor
+                {t("aBoundaryTitle")}
               </h2>
               <div>
                 <label className="block text-[10px] font-bold uppercase mb-1">
-                  Nama Kawasan
+                  {t("aAreaName")}
                 </label>
                 <input
                   type="text"
@@ -790,7 +792,7 @@ export default function AdminDashboardPage() {
               </div>
               <div>
                 <label className="block text-[10px] font-bold uppercase mb-1">
-                  Koordinat Polygon Batas Area (JSON [lat, lng][])
+                  {t("aPolygonCoords")}
                 </label>
                 <textarea
                   rows={7}
@@ -803,7 +805,7 @@ export default function AdminDashboardPage() {
                 type="submit"
                 className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-5 py-2.5 text-xs font-extrabold uppercase cursor-pointer hover:bg-[#C7432B]"
               >
-                <Save className="w-4 h-4" /> Simpan Batas Area
+                <Save className="w-4 h-4" /> {t("aSaveBoundary")}
               </button>
             </form>
             </div>
@@ -821,6 +823,7 @@ function ZoneEditorRow({
   zone: AdminOverview["zones"][number];
   onSave: (id: string, name: string, color: string) => void;
 }) {
+  const { t } = useLanguage();
   const [name, setName] = useState(zone.name);
   const [color, setColor] = useState(zone.color);
 
@@ -828,7 +831,7 @@ function ZoneEditorRow({
     <div className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3.5 space-y-2">
       <div className="flex items-center justify-between text-xs font-black">
         <span>{zone.code}</span>
-        <span>{zone._count.stands} Stand</span>
+        <span>{zone._count.stands} {t("dStandWord")}</span>
       </div>
       <div className="flex flex-col sm:flex-row gap-2">
         <input
@@ -848,7 +851,7 @@ function ZoneEditorRow({
           onClick={() => onSave(zone.id, name, color)}
           className="h-9 px-4 rounded-full border border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-[11px] font-extrabold uppercase cursor-pointer"
         >
-          Simpan
+          {t("dSave")}
         </button>
       </div>
     </div>

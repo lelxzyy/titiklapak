@@ -6,6 +6,12 @@ import {
   TOKEN_COOKIE_NAME,
   SessionUser,
 } from "@/lib/auth";
+import {
+  clearRateLimit,
+  getClientIp,
+  isRateLimited,
+  recordRateLimitHit,
+} from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
@@ -13,6 +19,15 @@ export async function POST(req: Request) {
     const body = await req.json();
     const email = String(body.email ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
+
+    // Batasi percobaan login gagal: maks 10 per 15 menit per IP + email.
+    const rateKey = `login:${getClientIp(req)}:${email}`;
+    if (isRateLimited(rateKey, 10)) {
+      return NextResponse.json(
+        { error: "Too many login attempts. Try again in 15 minutes." },
+        { status: 429 }
+      );
+    }
 
     if (!email || !password) {
       return NextResponse.json(
@@ -23,6 +38,7 @@ export async function POST(req: Request) {
 
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user || !verifyPassword(password, user.passwordHash)) {
+      recordRateLimitHit(rateKey, 15 * 60 * 1000);
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
@@ -37,10 +53,12 @@ export async function POST(req: Request) {
       isVerified: user.isVerified,
     };
 
+    clearRateLimit(rateKey);
     const token = await signToken(sessionUser);
     const res = NextResponse.json({ user: sessionUser });
     res.cookies.set(TOKEN_COOKIE_NAME, token, {
       httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,

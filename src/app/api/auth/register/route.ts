@@ -57,6 +57,7 @@ export async function POST(req: Request) {
     const res = NextResponse.json({ user: sessionUser }, { status: 201 });
     res.cookies.set(TOKEN_COOKIE_NAME, token, {
       httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,

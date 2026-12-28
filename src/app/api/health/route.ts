@@ -1,25 +1,21 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 
+/**
+ * Health check publik: hanya status ok/degraded.
+ * Detail internal (jumlah data, pesan error DB) tidak ditampilkan
+ * agar tidak membocorkan isi database ke publik.
+ */
 export async function GET() {
-  const hasDbUrl = Boolean(process.env.DATABASE_URL || process.env.MONGODB_URI);
   try {
     await ensureSeeded();
-    const [users, stands, categories] = await Promise.all([
-      prisma.user.count(),
-      prisma.stand.count(),
-      prisma.category.count(),
-    ]);
-    return NextResponse.json({
-      ok: true,
-      hasDbUrl,
-      counts: { users, stands, categories },
-    });
+    await prisma.stand.count();
+    return NextResponse.json({ ok: true, status: "ok" });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown DB error";
+    console.error("GET /api/health error:", err);
     return NextResponse.json(
-      { ok: false, hasDbUrl, error: message },
-      { status: 500 }
+      { ok: false, status: "degraded" },
+      { status: 503 }
     );
   }
 }

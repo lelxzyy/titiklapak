@@ -25,6 +25,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { useLanguage, type DictKey } from "@/lib/i18n";
 
 const SunmorMap = dynamic(() => import("@/components/SunmorMap"), {
   ssr: false,
@@ -55,19 +56,20 @@ interface DashboardStand extends MapStand {
 }
 
 const STATUS_OPTIONS = [
-  { value: "OPEN", label: "Buka Sekarang (OPEN)", dotColor: "#17624A", pillClass: "bg-[#dff2e4] text-[#11603f] border-[#17624A]" },
-  { value: "CLOSED", label: "Tutup (CLOSED)", dotColor: "#c7432b", pillClass: "bg-[#f6ddd6] text-[#93331f] border-[#c7432b]" },
-  { value: "NOT_OPEN_YET", label: "Belum Buka (NOT OPEN YET)", dotColor: "#d97c06", pillClass: "bg-[#fff0c2] text-[#7a5600] border-[#d97c06]" },
+  { value: "OPEN", labelKey: "mStatusOpen" as DictKey, dotColor: "#17624A", pillClass: "bg-[#dff2e4] text-[#11603f] border-[#17624A]" },
+  { value: "CLOSED", labelKey: "mStatusClosed" as DictKey, dotColor: "#c7432b", pillClass: "bg-[#f6ddd6] text-[#93331f] border-[#c7432b]" },
+  { value: "NOT_OPEN_YET", labelKey: "mStatusNotOpenYet" as DictKey, dotColor: "#d97c06", pillClass: "bg-[#fff0c2] text-[#7a5600] border-[#d97c06]" },
   {
     value: "TEMPORARILY_UNAVAILABLE",
-    label: "Sedang Libur (TEMP. UNAVAILABLE)",
+    labelKey: "mStatusHoliday" as DictKey,
     dotColor: "#c7432b",
     pillClass: "bg-[#f6ddd6] text-[#93331f] border-[#c7432b]",
   },
-  { value: "RELOCATED", label: "Pindah Lokasi (RELOCATED)", dotColor: "#7a4fa3", pillClass: "bg-[#eadff5] text-[#5b3482] border-[#7a4fa3]" },
+  { value: "RELOCATED", labelKey: "mStatusRelocated" as DictKey, dotColor: "#7a4fa3", pillClass: "bg-[#eadff5] text-[#5b3482] border-[#7a4fa3]" },
 ];
 
 export default function MerchantDashboardPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<{
@@ -240,7 +242,7 @@ export default function MerchantDashboardPage() {
       });
       if (!res.ok) {
         setStands(prevStands);
-        notify("Gagal memperbarui status stand.");
+        notify(t("mToastStatusFail"));
         return;
       }
       const data = await res.json();
@@ -258,11 +260,11 @@ export default function MerchantDashboardPage() {
         );
       }
       const label =
-        STATUS_OPTIONS.find((o) => o.value === nextStatus)?.label ?? nextStatus;
-      notify(`Status ${targetCode} diperbarui: ${label}`);
+        STATUS_OPTIONS.find((o) => o.value === nextStatus)?.labelKey;
+      notify(t("mToastStatusOk", { code: targetCode, label: label ? t(label) : nextStatus }));
     } catch {
       setStands(prevStands);
-      notify("Koneksi bermasalah. Gagal memperbarui status.");
+      notify(t("mToastStatusConn"));
     } finally {
       setSavingStatus(false);
     }
@@ -280,7 +282,7 @@ export default function MerchantDashboardPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        notify(data?.error || "Gagal menyimpan profil stand.");
+        notify(data?.error || t("mToastProfileFail"));
         return;
       }
       if (data?.stand) {
@@ -292,9 +294,9 @@ export default function MerchantDashboardPage() {
           )
         );
       }
-      notify("Profil stand & lokasi berhasil disimpan!");
+      notify(t("mToastProfileOk"));
     } catch {
-      notify("Koneksi bermasalah. Gagal menyimpan profil.");
+      notify(t("mToastProfileConn"));
     } finally {
       setSavingProfile(false);
     }
@@ -345,7 +347,7 @@ export default function MerchantDashboardPage() {
       });
       if (!res.ok) {
         setStands(prevStands);
-        notify("Gagal memperbarui stok produk.");
+        notify(t("mToastStockFail"));
         return;
       }
       const data = await res.json();
@@ -363,10 +365,10 @@ export default function MerchantDashboardPage() {
           )
         );
       }
-      notify("Stok / harga produk diperbarui!");
+      notify(t("mToastStockOk"));
     } catch {
       setStands(prevStands);
-      notify("Koneksi bermasalah. Gagal memperbarui stok.");
+      notify(t("mToastStockConn"));
     }
   }
 
@@ -398,15 +400,15 @@ export default function MerchantDashboardPage() {
             : s
         )
       );
-      notify("Produk baru ditambahkan!");
+      notify(t("mToastProductAdded"));
     } else {
-      notify(data?.error || "Gagal menambahkan produk.");
+      notify(data?.error || t("mToastProductAddFail"));
     }
   }
 
   async function deleteProduct(productId: string, productName: string) {
     if (!activeStand) return;
-    if (!window.confirm(`Hapus produk "${productName}" dari menu?`)) return;
+    if (!window.confirm(t("mConfirmDeleteProduct", { name: productName }))) return;
     const prevStands = stands;
     setStands((prev) =>
       prev.map((s) =>
@@ -421,13 +423,13 @@ export default function MerchantDashboardPage() {
       });
       if (!res.ok) {
         setStands(prevStands);
-        notify("Gagal menghapus produk.");
+        notify(t("mToastProductDeleteFail"));
         return;
       }
-      notify("Produk dihapus.");
+      notify(t("mToastProductDeleted"));
     } catch {
       setStands(prevStands);
-      notify("Koneksi bermasalah.");
+      notify(t("dConnectionError"));
     }
   }
 
@@ -450,10 +452,10 @@ export default function MerchantDashboardPage() {
       setNewStand({ ...newStand, code: "", name: "", description: "" });
       setSelectedCode(data.stand.code);
       selectedCodeRef.current = data.stand.code;
-      notify(`Stand ${data.stand.code} berhasil dibuat!`);
+      notify(t("mToastStandCreated", { code: data.stand.code }));
       await loadData();
     } else {
-      notify(data.error || "Gagal membuat stand.");
+      notify(data.error || t("mToastStandCreateFail"));
     }
   }
 
@@ -489,7 +491,7 @@ export default function MerchantDashboardPage() {
   if (loading) {
     return (
       <Shell>
-        <LoadingScreen subtitle="Memuat Dashboard Lapak..." />
+        <LoadingScreen subtitle={t("mLoading")} />
       </Shell>
     );
   }
@@ -507,10 +509,10 @@ export default function MerchantDashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-[1.5px] border-[#17352B] pb-6">
           <div>
             <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#C7432B]">
-              MERCHANT CONTROL PANEL
+              {t("mPanel")}
             </span>
             <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight">
-              HALO, {user?.name}!
+              {t("mHello", { name: user?.name ?? "" })}
             </h1>
           </div>
 
@@ -538,7 +540,7 @@ export default function MerchantDashboardPage() {
               onClick={() => setShowNewStand((v) => !v)}
               className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> Stand Baru
+              <Plus className="w-3.5 h-3.5" /> {t("mNewStand")}
             </button>
           </div>
         </div>
@@ -550,13 +552,13 @@ export default function MerchantDashboardPage() {
             className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 editorial-shadow-sm space-y-4"
           >
             <h2 className="text-base font-black uppercase">
-              Daftarkan Stand UMKM Baru
+              {t("mRegisterNewStand")}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <input
                 type="text"
                 required
-                placeholder="Kode Stand (mis. SM-B099)"
+                placeholder={t("mStandCodePlaceholder")}
                 value={newStand.code}
                 onChange={(e) =>
                   setNewStand({ ...newStand, code: e.target.value })
@@ -566,7 +568,7 @@ export default function MerchantDashboardPage() {
               <input
                 type="text"
                 required
-                placeholder="Nama Usaha"
+                placeholder={t("mBusinessName")}
                 value={newStand.name}
                 onChange={(e) =>
                   setNewStand({ ...newStand, name: e.target.value })
@@ -605,14 +607,14 @@ export default function MerchantDashboardPage() {
                 type="submit"
                 className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-5 py-2 text-xs font-extrabold uppercase cursor-pointer"
               >
-                Simpan Stand Baru
+                {t("mSaveNewStand")}
               </button>
               <button
                 type="button"
                 onClick={() => setShowNewStand(false)}
                 className="rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-4 py-2 text-xs font-bold uppercase cursor-pointer"
               >
-                Batal
+                {t("dCancel")}
               </button>
             </div>
           </form>
@@ -622,14 +624,14 @@ export default function MerchantDashboardPage() {
           <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-10 text-center space-y-3">
             <Store className="w-8 h-8 mx-auto text-[#C7432B]" />
             <p className="text-lg font-black uppercase">
-              Anda belum memiliki stand terdaftar
+              {t("mNoStand")}
             </p>
             <button
               type="button"
               onClick={() => setShowNewStand(true)}
               className="rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] px-6 py-2.5 text-xs font-extrabold uppercase cursor-pointer"
             >
-              + Buat Stand Pertama
+              {t("mCreateFirstStand")}
             </button>
           </div>
         ) : (
@@ -638,7 +640,7 @@ export default function MerchantDashboardPage() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               <div className="min-w-0 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
                 <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
-                  Kode Stand
+                  {t("mStandCode")}
                 </span>
                 <p className="text-xl font-black text-[#C7432B] mt-0.5 truncate">
                   {activeStand.code}
@@ -646,7 +648,7 @@ export default function MerchantDashboardPage() {
               </div>
               <div className="min-w-0 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
                 <span className="text-[10px] font-bold uppercase text-[#17352B]/65 flex items-center gap-1">
-                  <Eye className="w-3 h-3 shrink-0" /> Kunjungan Halaman
+                  <Eye className="w-3 h-3 shrink-0" /> {t("mPageVisits")}
                 </span>
                 <p className="text-xl font-black mt-0.5">
                   {activeStand.visitCount}
@@ -654,7 +656,7 @@ export default function MerchantDashboardPage() {
               </div>
               <div className="min-w-0 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
                 <span className="text-[10px] font-bold uppercase text-[#17352B]/65 flex items-center gap-1">
-                  <Package className="w-3 h-3 shrink-0" /> Produk Aktif
+                  <Package className="w-3 h-3 shrink-0" /> {t("mActiveProducts")}
                 </span>
                 <p className="text-xl font-black mt-0.5">
                   {
@@ -667,7 +669,7 @@ export default function MerchantDashboardPage() {
               </div>
               <div className="min-w-0 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 flex flex-col justify-between">
                 <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
-                  Status di Peta
+                  {t("mMapStatus")}
                 </span>
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <StandStatusBadge status={activeStand.computedStatus.status} />
@@ -675,7 +677,7 @@ export default function MerchantDashboardPage() {
                     href={`/stands/${activeStand.code}`}
                     className="text-[10px] font-extrabold uppercase underline flex items-center gap-0.5 shrink-0"
                   >
-                    Lihat <ExternalLink className="w-3 h-3" />
+                    {t("mView")} <ExternalLink className="w-3 h-3" />
                   </Link>
                 </div>
               </div>
@@ -686,11 +688,10 @@ export default function MerchantDashboardPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="text-lg font-black uppercase">
-                    Kontrol Status Operasional Stand
+                    {t("mStatusControl")}
                   </h2>
                   <p className="text-xs text-[#17352B]/70">
-                    Update terakhir: {activeStand.computedStatus.updatedAgo}.
-                    Pilih status manual booth — tampilan di peta juga mengikuti jam operasional.
+                    {t("mLastUpdate", { ago: activeStand.computedStatus.updatedAgo })}
                   </p>
                 </div>
                 <span
@@ -700,14 +701,14 @@ export default function MerchantDashboardPage() {
                     className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: currentStatusMeta.dotColor }}
                   />
-                  {savingStatus ? "Menyimpan..." : currentStatusMeta.label}
+                  {savingStatus ? t("dSaving") : t(currentStatusMeta.labelKey)}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
                 <div className="md:col-span-4 min-w-0">
                   <label htmlFor="merchant-status-select" className="sr-only">
-                    Status Operasional Stand
+                    {t("mOperatingStatus")}
                   </label>
                   <select
                     id="merchant-status-select"
@@ -717,7 +718,7 @@ export default function MerchantDashboardPage() {
                   >
                     {STATUS_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
-                        {opt.label}
+                        {t(opt.labelKey)}
                       </option>
                     ))}
                   </select>
@@ -730,7 +731,7 @@ export default function MerchantDashboardPage() {
                     onChange={(e) =>
                       setProfileForm({ ...profileForm, statusNote: e.target.value })
                     }
-                    placeholder="Catatan singkat untuk pengunjung (mis. Baru buka, stok penuh!)"
+                    placeholder={t("mNotePlaceholder")}
                     className="flex-1 min-w-0 h-11 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
                   />
                   <button
@@ -739,7 +740,7 @@ export default function MerchantDashboardPage() {
                     disabled={savingStatus}
                     className="h-11 px-5 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer transition-all duration-150 hover:bg-[#17624A] active:scale-95 whitespace-nowrap disabled:opacity-60"
                   >
-                    Update Catatan
+                    {t("mUpdateNote")}
                   </button>
                 </div>
               </div>
@@ -747,12 +748,11 @@ export default function MerchantDashboardPage() {
               {activeStand.manualStatus === "OPEN" &&
                 !activeStand.computedStatus.isOpenNow && (
                   <p className="rounded-xl border border-[#D97C06]/50 bg-[#FFF0C2]/70 px-3.5 py-2 text-xs font-semibold text-[#7A5600]">
-                    Status manual sudah aktif di <strong>Buka Sekarang (OPEN)</strong>, namun
-                    di peta pengunjung saat ini tampil{" "}
-                    <strong>{activeStand.computedStatus.shortLabel}</strong>{" "}
-                    karena sekarang di luar jam jadwal (
-                    {activeStand.computedStatus.scheduleSummary}). Sesuaikan jam
-                    buka di Profil Stand jika buka di luar jadwal.
+                    {t("mOpenOutsideSchedule", {
+                      status: t("mStatusOpen"),
+                      shown: activeStand.computedStatus.shortLabel,
+                      schedule: activeStand.computedStatus.scheduleSummary,
+                    })}
                   </p>
                 )}
             </div>
@@ -762,11 +762,10 @@ export default function MerchantDashboardPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-black uppercase">
-                    Manajemen Produk &amp; Stok ({activeStand.products.length})
+                    {t("mProductsStock", { n: activeStand.products.length })}
                   </h2>
                   <p className="text-xs text-[#17352B]/70">
-                    Sesuaikan harga dan stok dengan cepat selama berjualan di
-                    Sunmor.
+                    {t("mProductsStockDesc")}
                   </p>
                 </div>
                 <button
@@ -774,7 +773,7 @@ export default function MerchantDashboardPage() {
                   onClick={() => setShowNewProduct((v) => !v)}
                   className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-4 py-2 text-xs font-extrabold uppercase cursor-pointer self-start"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Tambah Produk
+                  <Plus className="w-3.5 h-3.5" /> {t("mAddProduct")}
                 </button>
               </div>
 
@@ -785,7 +784,7 @@ export default function MerchantDashboardPage() {
                 >
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Nama Produk
+                      {t("mProductName")}
                     </label>
                     <input
                       type="text"
@@ -799,7 +798,7 @@ export default function MerchantDashboardPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Harga (IDR)
+                      {t("mPriceIdr")}
                     </label>
                     <input
                       type="number"
@@ -814,7 +813,7 @@ export default function MerchantDashboardPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Stok Awal
+                      {t("mInitialStock")}
                     </label>
                     <input
                       type="number"
@@ -832,7 +831,7 @@ export default function MerchantDashboardPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Deskripsi Singkat
+                      {t("mShortDesc")}
                     </label>
                     <input
                       type="text"
@@ -847,7 +846,7 @@ export default function MerchantDashboardPage() {
                     type="submit"
                     className="h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
                   >
-                    Simpan Produk
+                    {t("mSaveProduct")}
                   </button>
                 </form>
               )}
@@ -921,7 +920,7 @@ export default function MerchantDashboardPage() {
                           }
                           className="px-2.5 h-7 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[10px] font-extrabold uppercase cursor-pointer"
                         >
-                          Habis
+                          {t("mSoldOutBtn")}
                         </button>
                       </div>
 
@@ -930,7 +929,7 @@ export default function MerchantDashboardPage() {
                         <button
                           type="button"
                           onClick={() => deleteProduct(prod.id, prod.name)}
-                          title="Hapus Produk"
+                          title={t("mDeleteProduct")}
                           className="p-1.5 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -949,13 +948,13 @@ export default function MerchantDashboardPage() {
             >
               <div className="min-w-0 lg:col-span-6 space-y-4">
                 <h2 className="text-lg font-black uppercase">
-                  Profil Stand &amp; Jam Operasional
+                  {t("mProfileHours")}
                 </h2>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Nama Stand
+                      {t("mStandName")}
                     </label>
                     <input
                       type="text"
@@ -968,7 +967,7 @@ export default function MerchantDashboardPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Nama Pemilik
+                      {t("mOwnerName")}
                     </label>
                     <input
                       type="text"
@@ -986,7 +985,7 @@ export default function MerchantDashboardPage() {
 
                 <div>
                   <label className="block text-[10px] font-bold uppercase mb-1">
-                    Deskripsi Usaha
+                    {t("mBusinessDesc")}
                   </label>
                   <textarea
                     rows={3}
@@ -1004,7 +1003,7 @@ export default function MerchantDashboardPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Hari Buka
+                      {t("mOpenDays")}
                     </label>
                     <input
                       type="text"
@@ -1021,7 +1020,7 @@ export default function MerchantDashboardPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Jam Buka
+                      {t("mOpenTime")}
                     </label>
                     <input
                       type="time"
@@ -1037,7 +1036,7 @@ export default function MerchantDashboardPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Jam Tutup
+                      {t("mCloseTime")}
                     </label>
                     <input
                       type="time"
@@ -1056,7 +1055,7 @@ export default function MerchantDashboardPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Kategori
+                      {t("mCategory")}
                     </label>
                     <select
                       value={profileForm.categoryId}
@@ -1077,7 +1076,7 @@ export default function MerchantDashboardPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase mb-1">
-                      Zona Kawasan
+                      {t("mAreaZone")}
                     </label>
                     <select
                       value={profileForm.zoneId}
@@ -1110,18 +1109,17 @@ export default function MerchantDashboardPage() {
                   className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] cursor-pointer disabled:opacity-60"
                 >
                   <Save className="w-4 h-4" />{" "}
-                  {savingProfile ? "Menyimpan..." : "Simpan Perubahan Stand"}
+                  {savingProfile ? t("dSaving") : t("mSaveStandChanges")}
                 </button>
               </div>
 
               <div className="min-w-0 lg:col-span-6 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <h3 className="text-sm font-black uppercase flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-[#C7432B]" /> Titik Lokasi Stand
+                    <MapPin className="w-4 h-4 text-[#C7432B]" /> {t("mStandLocation")}
                   </h3>
                   <span className="text-[11px] font-bold text-[#17352B]/70">
-                    Klik peta untuk pindahkan pin ({profileForm.lat.toFixed(5)},{" "}
-                    {profileForm.lng.toFixed(5)})
+                    {t("mClickMapPin", { lat: profileForm.lat.toFixed(5), lng: profileForm.lng.toFixed(5) })}
                   </span>
                 </div>
                 <div className="h-[300px] rounded-2xl border-[1.5px] border-[#17352B] overflow-hidden">

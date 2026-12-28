@@ -12,10 +12,27 @@ const poppins = Poppins({
   display: "swap",
 });
 
+const SITE_TITLE = "TitikLapak — Peta Booth UMKM Sunmor Yogyakarta";
+const SITE_DESCRIPTION =
+  "Temukan booth UMKM di 6 kawasan Sunmor Yogyakarta (UGM, Stadion Maguwoharjo, SSA Bantul, Jl. Jenderal Sudirman, Malioboro, dan Denggung) lengkap dengan kode stand, peta zona jalan, dan rute jalan kaki.";
+
 export const metadata: Metadata = {
-  title: "TitikLapak — Peta Booth UMKM Sunmor Yogyakarta",
-  description:
-    "Temukan booth UMKM di 6 kawasan Sunmor Yogyakarta (UGM, Stadion Maguwoharjo, SSA Bantul, Jl. Jenderal Sudirman, Malioboro, dan Denggung) lengkap dengan kode stand, peta zona jalan, dan rute jalan kaki.",
+  metadataBase: new URL("https://titiklapak.com"),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "https://titiklapak.com",
+    siteName: "TitikLapak",
+    locale: "id_ID",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({
