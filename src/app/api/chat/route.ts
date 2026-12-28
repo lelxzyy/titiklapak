@@ -12,34 +12,60 @@ interface IncomingMessage {
   text: string;
 }
 
+interface StandSummary {
+  code: string;
+  name: string;
+  categoryName: string;
+  locationName: string;
+  zoneCode: string;
+  status: string;
+  statusReason: string;
+  statusNote: string | null;
+  openDays: string;
+  openTime: string;
+  closeTime: string;
+  products: Array<{
+    name: string;
+    price: number;
+    stockQty: number;
+    stockStatus: string;
+  }>;
+}
+
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
+
+function formatStockLabel(
+  stockStatus: string,
+  stockQty: number,
+  lang: "id" | "en"
+): string {
+  if (stockStatus === "SOLD_OUT" || stockQty <= 0) {
+    return lang === "en" ? "SOLD OUT (0 left)" : "HABIS (stok 0)";
+  }
+  if (stockStatus === "LIMITED_STOCK") {
+    return lang === "en"
+      ? `LIMITED (${stockQty} left)`
+      : `TERBATAS (sisa ${stockQty})`;
+  }
+  return lang === "en"
+    ? `AVAILABLE (${stockQty} left)`
+    : `TERSEDIA (stok ${stockQty})`;
+}
 
 function buildSmartFallback(
   query: string,
   lang: "id" | "en",
-  stands: Array<{
-    code: string;
-    name: string;
-    categoryName: string;
-    locationName: string;
-    zoneCode: string;
-    status: string;
-    products: Array<{ name: string; price: number }>;
-  }>
+  stands: StandSummary[]
 ): string {
   const q = query.toLowerCase();
+  const asksHours = /(jam|buka|tutup|hari|jadwal|hours|open|close|schedule)/.test(q);
+  const asksStock = /(stok|stock|sisa|habis|tersedia|available|ready|masih ada)/.test(q);
 
-  if (/(peta|zona|map|zone|rute|route)/.test(q)) {
+  if (/(peta|zona|map|zone|rute|route)/.test(q) && !asksHours && !asksStock) {
     return lang === "en"
       ? "Open Zone Map (/map), select an area from the dropdown, then tap a stand marker (like SM-A001 or SM-B012) to view details and get a walking route."
       : "Buka menu Peta Zona (/map), pilih kawasan di dropdown, lalu ketuk marker kode stand (misalnya SM-A001 atau SM-B012) untuk melihat detail dan rute jalan kakinya.";
-  }
-
-  if (/(jam|buka|tutup|hours|open|close|minggu|sunday)/.test(q)) {
-    return lang === "en"
-      ? "Jogja Sunmor markets generally open Sundays 06:00–12:00 WIB (Sudirman 06:00–09:00, Maguwoharjo & Denggung 06:00–10:00, and Malioboro Sat & Sun 05:00–09:00 WIB)."
-      : "Sunmor Jogja umumnya buka setiap Minggu pukul 06.00–12.00 WIB (Jl. Sudirman 06.00–09.00, Maguwoharjo & Denggung 06.00–10.00, sedangkan Malioboro buka Sabtu & Minggu 05.00–09.00 WIB).";
   }
 
   if (/(daftar|register|jualan|pedagang|merchant)/.test(q)) {
@@ -48,10 +74,16 @@ function buildSmartFallback(
       : "Klik Daftarkan Booth (/register), isi data usaha & produkmu, lalu tim akan memverifikasi sebelum booth tampil di katalog dan peta.";
   }
 
+  const stopWords = new Set([
+    "jam", "berapa", "buka", "tutup", "stok", "stock", "sisa", "ada", "masih",
+    "yang", "apa", "saja", "di", "ke", "dari", "dan", "atau", "hari", "ini",
+    "open", "close", "hours", "what", "time", "available", "the", "for", "booth", "stand",
+  ]);
+
   const words = q
     .replace(/[^a-z0-9\s-]/gi, " ")
     .split(/\s+/)
-    .filter((w) => w.length >= 3);
+    .filter((w) => w.length >= 2 && !stopWords.has(w));
 
   if (words.length > 0) {
     const matches = stands
@@ -61,27 +93,78 @@ function buildSmartFallback(
           .join(" ")}`.toLowerCase();
         return words.some((w) => hay.includes(w));
       })
-      .slice(0, 3);
+      .slice(0, 4);
 
     if (matches.length > 0) {
       const list = matches
         .map((s) => {
-          const sample = s.products[0]
-            ? ` (${s.products[0].name} ${formatIDR(s.products[0].price)})`
-            : "";
-          return `• ${s.code} – ${s.name} [${s.locationName}, Zona ${s.zoneCode}, ${s.status}]${sample}`;
+          const matchingProds = s.products.filter((p) =>
+            words.some((w) => p.name.toLowerCase().includes(w))
+          );
+          const prodsToShow =
+            matchingProds.length > 0 ? matchingProds : s.products.slice(0, 2);
+          const prodText = prodsToShow
+            .map(
+              (p) =>
+                `${p.name} (${formatIDR(p.price)} — ${formatStockLabel(
+                  p.stockStatus,
+                  p.stockQty,
+                  lang
+                )})`
+            )
+            .join(", ");
+
+          return `• ${s.code} – ${s.name} [${s.locationName}, Zona ${s.zoneCode}]\n  Status: ${s.status} | ${s.openDays} ${s.openTime}–${s.closeTime} WIB${
+            prodText ? `\n  Menu/Stok: ${prodText}` : ""
+          }`;
         })
         .join("\n");
 
       return lang === "en"
-        ? `Here are matching booths I found:\n${list}\n\nOpen Booth Catalog (/discover) or Zone Map (/map) for full details!`
-        : `Ini beberapa booth yang cocok:\n${list}\n\nCek Katalog Booth (/discover) atau Peta Zona (/map) untuk detail dan rutenya ya!`;
+        ? `Live database info:\n${list}`
+        : `Info langsung dari database:\n${list}`;
     }
   }
 
+  if (asksHours) {
+    const byLocation = new Map<string, Set<string>>();
+    for (const s of stands) {
+      if (!byLocation.has(s.locationName)) {
+        byLocation.set(s.locationName, new Set());
+      }
+      byLocation.get(s.locationName)!.add(`${s.openDays} ${s.openTime}–${s.closeTime} WIB`);
+    }
+    const scheduleLines = Array.from(byLocation.entries())
+      .map(([loc, times]) => `• ${loc}: ${Array.from(times).slice(0, 2).join(" / ")}`)
+      .join("\n");
+
+    return lang === "en"
+      ? `Booth opening hours from database:\n${scheduleLines}`
+      : `Jadwal buka booth dari database:\n${scheduleLines}`;
+  }
+
+  if (asksStock) {
+    const openWithStock = stands
+      .filter((s) => s.products.some((p) => p.stockQty > 0 && p.stockStatus !== "SOLD_OUT"))
+      .slice(0, 4)
+      .map((s) => {
+        const p = s.products.find((item) => item.stockQty > 0) ?? s.products[0];
+        return `• ${s.code} – ${s.name}: ${p.name} (${formatStockLabel(
+          p.stockStatus,
+          p.stockQty,
+          lang
+        )})`;
+      })
+      .join("\n");
+
+    return lang === "en"
+      ? `Sample live stock from database:\n${openWithStock}\n\nMention a specific menu or stand code to check exact stock!`
+      : `Contoh stok tersedia di database:\n${openWithStock}\n\nSebutkan nama menu atau kode stand untuk cek stok tepatnya ya!`;
+  }
+
   return lang === "en"
-    ? "I can help you find booths, menus, prices, opening hours, and walking routes across 6 Jogja Sunmor areas. Try asking about a food/drink, stand code, or budget!"
-    : "Aku bisa bantu cari booth, menu, harga, jam buka, dan rute jalan kaki di 6 kawasan Sunmor Jogja. Coba tanya nama makanan/minuman, kode stand, atau budget kamu ya!";
+    ? "I can check live booth stock, prices, opening hours, and walking routes from the database across all 6 Jogja Sunmor areas. Ask me about any menu, stand code, or schedule!"
+    : "Aku bisa cek stok, harga, jam buka, dan rute booth langsung dari database lintas 6 kawasan Sunmor Jogja. Coba tanya nama menu, kode stand, atau jadwal bukanya ya!";
 }
 
 export async function POST(req: Request) {
@@ -142,7 +225,7 @@ export async function POST(req: Request) {
     }),
   ]);
 
-  const standsSummary = rawStands.map((s) => {
+  const standsSummary: StandSummary[] = rawStands.map((s) => {
     const computed = computeStandStatus(s);
     return {
       code: s.code,
@@ -151,11 +234,15 @@ export async function POST(req: Request) {
       locationName: s.location?.name ?? "Sunmor UGM",
       zoneCode: s.zone.code,
       status: computed.status,
+      statusReason: computed.label,
+      statusNote: s.statusNote,
+      openDays: s.openDays,
       openTime: s.openTime,
       closeTime: s.closeTime,
-      products: s.products.slice(0, 4).map((p) => ({
+      products: s.products.map((p) => ({
         name: p.name,
         price: p.price,
+        stockQty: p.stockQty,
         stockStatus: p.stockStatus,
       })),
     };
@@ -174,38 +261,45 @@ export async function POST(req: Request) {
     .join("\n");
 
   const standContext = standsSummary
-    .slice(0, 45)
     .map((s) => {
       const prods = s.products
-        .map((p) => `${p.name} ${formatIDR(p.price)} [${p.stockStatus}]`)
+        .map(
+          (p) =>
+            `${p.name} ${formatIDR(p.price)} (${p.stockStatus}, stok=${p.stockQty})`
+        )
         .join(", ");
-      return `${s.code} | ${s.name} | ${s.categoryName} | ${s.locationName} (Zona ${s.zoneCode}) | ${s.status} (${s.openTime}-${s.closeTime}) | Menu: ${prods || "-"}`;
+      const note = s.statusNote ? ` | Catatan: ${s.statusNote}` : "";
+      return `${s.code} | ${s.name} | ${s.categoryName} | ${s.locationName} (Zona ${s.zoneCode}) | Status: ${s.status} (${s.statusReason}) | Buka: ${s.openDays} ${s.openTime}-${s.closeTime}${note} | Produk: ${prods || "-"}`;
     })
     .join("\n");
 
   const systemPrompt =
     lang === "en"
-      ? `You are Titi AI, the friendly and concise assistant for TitikLapak (Jogja Sunmor UMKM Marketplace & Interactive Walking Map).
-Rules:
-- Reply in natural, friendly English. Keep answers concise (2-5 short sentences or clean bullet points).
-- ONLY cite stand codes, booth names, prices, statuses, and locations present in the LIVE DATA below. Never invent stand codes or prices.
-- When helpful, mention TitikLapak features: Booth Catalog (/discover), Zone Map (/map), Budget Hunter Mode, Quest (/quest), or Register Booth (/register).
+      ? `You are Titi AI, the friendly assistant for TitikLapak (Jogja Sunmor UMKM Marketplace & Interactive Walking Map).
+Strict Rules:
+- Reply in natural, concise English (2-6 short lines or bullet points).
+- Answer STRICTLY from the LIVE DATABASE DATA below. Never guess or invent stand codes, prices, stock quantities, or opening hours.
+- When asked about STOCK, state the exact product name, stock status (AVAILABLE/LIMITED_STOCK/SOLD_OUT), and exact stockQty number from the database.
+- When asked about OPENING HOURS or OPEN/CLOSED status, state the exact openDays, openTime-closeTime, current Status, and reason/note from the database.
+- If a requested item or booth is not in the database, clearly say it was not found and suggest checking Booth Catalog (/discover) or Zone Map (/map).
 
 LIVE LOCATIONS:
 ${locationContext}
 
-LIVE BOOTHS:
+LIVE BOOTHS & PRODUCTS (ALL):
 ${standContext}`
-      : `Kamu adalah Titi AI, asisten ramah dan ringkas untuk TitikLapak (Platform Marketplace UMKM & Peta Rute Jalan Kaki Sunmor Jogja).
-Aturan:
-- Jawab dalam bahasa Indonesia yang ramah, santai, dan ringkas (2-5 kalimat atau poin singkat).
-- HANYA sebutkan kode stand, nama booth, harga, status, dan lokasi yang ada di DATA LIVE di bawah ini. Jangan pernah mengarang kode stand atau harga.
-- Jika relevan, arahkan pengguna ke fitur TitikLapak: Katalog Booth (/discover), Peta Zona (/map), Mode Budget Hunter, Quest (/quest), atau Daftarkan Booth (/register).
+      : `Kamu adalah Titi AI, asisten ramah untuk TitikLapak (Platform Marketplace UMKM & Peta Rute Jalan Kaki Sunmor Jogja).
+Aturan Ketat:
+- Jawab dalam bahasa Indonesia yang ramah, jelas, dan ringkas (2-6 baris atau poin singkat).
+- Jawab HANYA berdasarkan DATA DATABASE LIVE di bawah ini. Jangan pernah mengarang kode stand, harga, jumlah stok, atau jam buka.
+- Jika pengguna tanya STOK atau ketersediaan produk, sebutkan nama produk, status stok (AVAILABLE/LIMITED_STOCK/SOLD_OUT), dan angka stok persis (` + "`stok=...`" + `) dari database.
+- Jika pengguna tanya JAM BUKA, jadwal hari buka, atau status buka/tutup, sebutkan ` + "`openDays`" + `, jam ` + "`openTime-closeTime`" + `, Status saat ini, dan catatan/alasannya dari database.
+- Jika produk/booth yang dicari tidak ada di data, sampaikan dengan jujur lalu sarankan cek Katalog Booth (/discover) atau Peta Zona (/map).
 
 DATA KAWASAN LIVE:
 ${locationContext}
 
-DATA BOOTH LIVE:
+DATA BOOTH & PRODUK LIVE (LENGKAP):
 ${standContext}`;
 
   const model = process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
@@ -219,8 +313,8 @@ ${standContext}`;
       },
       body: JSON.stringify({
         model,
-        temperature: 0.4,
-        max_tokens: 450,
+        temperature: 0.25,
+        max_tokens: 550,
         messages: [
           { role: "system", content: systemPrompt },
           ...messages.map((m) => ({
