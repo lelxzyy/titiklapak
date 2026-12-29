@@ -113,7 +113,7 @@ export function ChatbotWidget() {
         "Halo! Aku Titi. Aku bisa bantu cari booth, menu, zona, dan jam buka di 6 kawasan Sunmor Jogja. Lagi pengen cari apa pagi ini?",
       placeholder: "Tanya booth atau menu…",
       disclaimer:
-        "Tampilan awal — model AI-nya menyusul. Jawaban saat ini masih contoh, tetap cek detail booth-nya ya.",
+        "Didukung Groq AI dengan data booth live — tetap cek status & harga terbaru sebelum berkunjung.",
       openLabel: "Tanya Titi",
       closeLabel: "Tutup chat",
       sleepLabel: "Istirahatkan Titi ke pinggir",
@@ -145,7 +145,7 @@ export function ChatbotWidget() {
         "Hi! I'm Titi. I can help you find booths, menus, zones, and opening hours across all 6 Jogja Sunmor areas. What are you looking for?",
       placeholder: "Ask about booths or menus…",
       disclaimer:
-        "Early UI — the AI model comes next. Replies are samples for now, please double-check booth details.",
+        "Powered by Groq AI with live booth data — please double-check status & prices before visiting.",
       openLabel: "Ask Titi",
       closeLabel: "Close chat",
       sleepLabel: "Tuck Titi to the side",
@@ -189,17 +189,29 @@ export function ChatbotWidget() {
     return copy.replies.fallback;
   }
 
-  function send(raw: string) {
+  async function send(raw: string) {
     const text = raw.trim();
     if (!text || typing) return;
     resetIdleTimer();
-    setMessages((m) => [...m, { role: "user", text }]);
+    const nextMessages: ChatMessage[] = [...messages, { role: "user", text }];
+    setMessages(nextMessages);
     setInput("");
     setTyping(true);
-    window.setTimeout(() => {
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: nextMessages.slice(-10), lang }),
+      });
+      const data = (await res.json()) as { reply?: string; error?: string };
+      const replyText =
+        data.reply || data.error || replyFor(text);
+      setMessages((m) => [...m, { role: "assistant", text: replyText }]);
+    } catch {
       setMessages((m) => [...m, { role: "assistant", text: replyFor(text) }]);
+    } finally {
       setTyping(false);
-    }, 750);
+    }
   }
 
   // Launcher pointer drag handlers

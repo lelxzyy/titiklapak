@@ -102,7 +102,8 @@ Kalau tidak punya MongoDB lokal, jalankan MongoDB lokal bawaan proyek
 ```bash
 npm run db:local
 ```
-
+--
+-------
 Lalu jalankan dev server:
 
 ```bash
