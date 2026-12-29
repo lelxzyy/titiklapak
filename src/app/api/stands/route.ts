@@ -2,6 +2,14 @@ import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { computeStandStatus } from "@/lib/stand-status";
+import { computeNextStandCode, getZoneCodePrefix } from "@/lib/stand-code";
+import {
+  asStrictString,
+  isSafeImageUrl,
+  isValidObjectId,
+  parseSafeJsonObject,
+  validateOperatingHours,
+} from "@/lib/validators";
 
 export async function GET(req: Request) {
   try {
@@ -103,82 +111,150 @@ export async function POST(req: Request) {
   try {
     const user = await requireRole(["MERCHANT", "ADMIN"]);
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Silakan masuk terlebih dahulu." },
+        { status: 401 }
+      );
     }
 
-    const body = await req.json();
-    const code = String(body.code ?? "")
-      .trim()
-      .toUpperCase();
-    const name = String(body.name ?? "").trim();
-    const ownerName = String(body.ownerName ?? user.name).trim();
-    const description = String(body.description ?? "").trim();
-    const image = String(body.image ?? "/images/bakso-bakar.jpg").trim();
-    const categoryId = String(body.categoryId ?? "").trim();
-    const zoneId = String(body.zoneId ?? "").trim();
-    const zoneObj = zoneId
-      ? await prisma.zone.findUnique({ where: { id: zoneId } })
-      : null;
+    const parsed = await parseSafeJsonObject(req, 12_288);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.data;
+    const name = (asStrictString(body.name) ?? "").trim();
+    const ownerName = (asStrictString(body.ownerName) ?? user.name).trim();
+    const description = (asStrictString(body.description) ?? "").trim();
+    const image = (asStrictString(body.image) ?? "/images/bakso-bakar.jpg").trim();
+    const categoryId = (asStrictString(body.categoryId) ?? "").trim();
+    const zoneId = (asStrictString(body.zoneId) ?? "").trim();
+
+    if (!name || !categoryId || !zoneId) {
+      return NextResponse.json(
+        { error: "Nama booth, kategori, dan zona wajib diisi." },
+        { status: 400 }
+      );
+    }
+    if (!isValidObjectId(categoryId) || !isValidObjectId(zoneId)) {
+      return NextResponse.json(
+        { error: "ID kategori atau zona tidak valid." },
+        { status: 400 }
+      );
+    }
+    if (name.length < 2 || name.length > 80) {
+      return NextResponse.json(
+        { error: "Nama booth harus 2–80 karakter." },
+        { status: 400 }
+      );
+    }
+    if (ownerName.length < 2 || ownerName.length > 80) {
+      return NextResponse.json(
+        { error: "Nama pemilik harus 2–80 karakter." },
+        { status: 400 }
+      );
+    }
+    if (description.length > 600) {
+      return NextResponse.json(
+        { error: "Deskripsi usaha maksimal 600 karakter." },
+        { status: 400 }
+      );
+    }
+    if (!isSafeImageUrl(image)) {
+      return NextResponse.json(
+        { error: "URL foto booth tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const zoneObj = await prisma.zone.findUnique({ where: { id: zoneId } });
+    if (!zoneObj) {
+      return NextResponse.json(
+        { error: "Zona kawasan tidak ditemukan." },
+        { status: 400 }
+      );
+    }
+
     const locationId = body.locationId
       ? String(body.locationId).trim()
-      : zoneObj?.locationId ?? null;
-    const rawLat = body.lat !== undefined ? Number(body.lat) : zoneObj?.centerLat ?? -7.7705;
-    const rawLng = body.lng !== undefined ? Number(body.lng) : zoneObj?.centerLng ?? 110.3837;
+      : zoneObj.locationId ?? null;
+    const rawLat =
+      body.lat !== undefined ? Number(body.lat) : zoneObj.centerLat ?? -7.7705;
+    const rawLng =
+      body.lng !== undefined ? Number(body.lng) : zoneObj.centerLng ?? 110.3837;
     const lat = Number.isFinite(rawLat) ? rawLat : -7.7705;
     const lng = Number.isFinite(rawLng) ? rawLng : 110.3837;
-    const openDays = String(body.openDays ?? "Sunday").trim();
+    const openDays = String(body.openDays ?? "Sunday").trim().slice(0, 60);
     const openTime = String(body.openTime ?? "06:00").trim();
     const closeTime = String(body.closeTime ?? "11:30").trim();
-
-    if (!code || !name || !categoryId || !zoneId) {
-      return NextResponse.json(
-        { error: "Stand code, name, category, and zone are required." },
-        { status: 400 }
-      );
+    const hoursCheck = validateOperatingHours(openTime, closeTime);
+    if (!hoursCheck.valid) {
+      return NextResponse.json({ error: hoursCheck.error }, { status: 400 });
     }
 
-    if (!/^[A-Z0-9-]{3,16}$/.test(code)) {
-      return NextResponse.json(
-        {
-          error:
-            "Kode stand hanya boleh berisi huruf, angka, dan tanda hubung (3–16 karakter, mis. SM-B099).",
-        },
-        { status: 400 }
-      );
-    }
-
-    const exists = await prisma.stand.findUnique({ where: { code } });
-    if (exists) {
-      return NextResponse.json(
-        { error: `Stand code ${code} already exists.` },
-        { status: 409 }
-      );
-    }
-
-    const created = await prisma.stand.create({
-      data: {
-        code,
-        name,
-        ownerName,
-        description: description || "UMKM lokal pilihan di kawasan Sunmor Jogja.",
-        image,
-        categoryId,
-        zoneId,
-        ...(locationId ? { locationId } : {}),
-        merchantId: user.role === "MERCHANT" ? user.id : body.merchantId || user.id,
-        lat,
-        lng,
-        openDays,
-        openTime,
-        closeTime,
-        manualStatus: "OPEN",
-        statusNote: "Baru terdaftar di Titik Lapak.",
-        statusUpdatedAt: new Date(),
-        isFeatured: user.role === "ADMIN" ? Boolean(body.isFeatured) : false,
-        isVerified: user.role === "ADMIN" ? true : user.isVerified,
-      },
-      include: { category: true, zone: true, products: true },
+    // Auto-generate kode stand unik sesuai zona (tanpa input manual dari pedagang)
+    const { prefix } = getZoneCodePrefix(zoneObj.code);
+    const samePrefixStands = await prisma.stand.findMany({
+      where: { code: { startsWith: prefix } },
+      select: { code: true },
     });
+    const existingCodes = samePrefixStands.map((s) => s.code);
+
+    let created = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const generatedCode = computeNextStandCode(
+        zoneObj.code,
+        existingCodes,
+        attempt
+      );
+      try {
+        created = await prisma.stand.create({
+          data: {
+            code: generatedCode,
+            name,
+            ownerName,
+            description:
+              description || "UMKM lokal pilihan di kawasan Sunmor Jogja.",
+            image,
+            categoryId,
+            zoneId,
+            ...(locationId ? { locationId } : {}),
+            merchantId:
+              user.role === "MERCHANT"
+                ? user.id
+                : typeof body.merchantId === "string" &&
+                  isValidObjectId(body.merchantId)
+                ? body.merchantId
+                : user.id,
+            lat,
+            lng,
+            openDays,
+            openTime,
+            closeTime,
+            manualStatus: "OPEN",
+            statusNote: "Baru terdaftar di Titik Lapak.",
+            statusUpdatedAt: new Date(),
+            isFeatured: user.role === "ADMIN" ? Boolean(body.isFeatured) : false,
+            isVerified: user.role === "ADMIN" ? true : user.isVerified,
+          },
+          include: { category: true, zone: true, products: true },
+        });
+        break;
+      } catch (createErr: unknown) {
+        const prismaErr = createErr as { code?: string };
+        if (prismaErr?.code === "P2002") {
+          existingCodes.push(generatedCode);
+          continue;
+        }
+        throw createErr;
+      }
+    }
+
+    if (!created) {
+      return NextResponse.json(
+        { error: "Gagal menghasilkan kode stand unik. Silakan coba lagi." },
+        { status: 503 }
+      );
+    }
 
     return NextResponse.json(
       { stand: { ...created, computedStatus: computeStandStatus(created) } },

@@ -2,6 +2,23 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { computeStandStatus } from "@/lib/stand-status";
+import {
+  haversineMeters,
+  isSafeImageUrl,
+  isValidObjectId,
+  parseSafeJsonObject,
+  validateOperatingHours,
+} from "@/lib/validators";
+
+const ALLOWED_STATUSES = [
+  "OPEN",
+  "CLOSED",
+  "NOT_OPEN_YET",
+  "TEMPORARILY_UNAVAILABLE",
+  "RELOCATED",
+];
+
+const MAX_ZONE_DRIFT_METERS = 1500;
 
 export async function GET(
   _req: Request,
@@ -14,6 +31,7 @@ export async function GET(
       include: {
         category: true,
         zone: true,
+        location: true,
         merchant: {
           select: { id: true, name: true, isVerified: true },
         },
@@ -22,7 +40,10 @@ export async function GET(
     });
 
     if (!stand) {
-      return NextResponse.json({ error: "Stand not found." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Booth tidak ditemukan." },
+        { status: 404 }
+      );
     }
 
     return NextResponse.json({
@@ -34,7 +55,7 @@ export async function GET(
   } catch (err) {
     console.error("GET /api/stands/[code] error:", err);
     return NextResponse.json(
-      { error: "Failed to fetch stand." },
+      { error: "Gagal memuat detail booth." },
       { status: 500 }
     );
   }
@@ -47,29 +68,56 @@ export async function PATCH(
   try {
     const user = await requireRole(["MERCHANT", "ADMIN"]);
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Silakan masuk terlebih dahulu." },
+        { status: 401 }
+      );
     }
 
     const { code } = await context.params;
     const existing = await prisma.stand.findUnique({
       where: { code: code.toUpperCase() },
+      include: { zone: true },
     });
     if (!existing) {
-      return NextResponse.json({ error: "Stand not found." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Booth tidak ditemukan." },
+        { status: 404 }
+      );
     }
 
     if (user.role === "MERCHANT" && existing.merchantId !== user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json(
+        { error: "Anda tidak memiliki izin mengubah booth ini." },
+        { status: 403 }
+      );
     }
 
-    const body = await req.json();
-    const ALLOWED_STATUSES = [
-      "OPEN",
-      "CLOSED",
-      "NOT_OPEN_YET",
-      "TEMPORARILY_UNAVAILABLE",
-      "RELOCATED",
-    ];
+    const parsed = await parseSafeJsonObject(req, 12_288);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.data;
+
+    if (
+      body.categoryId !== undefined &&
+      (typeof body.categoryId !== "string" || !isValidObjectId(body.categoryId))
+    ) {
+      return NextResponse.json(
+        { error: "ID kategori tidak valid." },
+        { status: 400 }
+      );
+    }
+    if (
+      body.zoneId !== undefined &&
+      (typeof body.zoneId !== "string" || !isValidObjectId(body.zoneId))
+    ) {
+      return NextResponse.json(
+        { error: "ID zona tidak valid." },
+        { status: 400 }
+      );
+    }
+
     if (
       body.manualStatus !== undefined &&
       !ALLOWED_STATUSES.includes(String(body.manualStatus))
@@ -80,11 +128,125 @@ export async function PATCH(
       );
     }
 
+    const nextName =
+      body.name !== undefined ? String(body.name).trim() : undefined;
+    if (nextName !== undefined && (nextName.length < 2 || nextName.length > 80)) {
+      return NextResponse.json(
+        { error: "Nama booth harus 2–80 karakter." },
+        { status: 400 }
+      );
+    }
+
+    const nextOwnerName =
+      body.ownerName !== undefined ? String(body.ownerName).trim() : undefined;
+    if (
+      nextOwnerName !== undefined &&
+      (nextOwnerName.length < 2 || nextOwnerName.length > 80)
+    ) {
+      return NextResponse.json(
+        { error: "Nama pemilik harus 2–80 karakter." },
+        { status: 400 }
+      );
+    }
+
+    const nextDescription =
+      body.description !== undefined
+        ? String(body.description).trim()
+        : undefined;
+    if (nextDescription !== undefined && nextDescription.length > 600) {
+      return NextResponse.json(
+        { error: "Deskripsi usaha maksimal 600 karakter." },
+        { status: 400 }
+      );
+    }
+
+    const nextStatusNote =
+      body.statusNote !== undefined
+        ? body.statusNote
+          ? String(body.statusNote).trim()
+          : null
+        : undefined;
+    if (nextStatusNote && nextStatusNote.length > 200) {
+      return NextResponse.json(
+        { error: "Catatan singkat maksimal 200 karakter." },
+        { status: 400 }
+      );
+    }
+
+    const nextImage =
+      body.image !== undefined ? String(body.image).trim() : undefined;
+    if (nextImage !== undefined && !isSafeImageUrl(nextImage)) {
+      return NextResponse.json(
+        { error: "URL foto tidak valid. Gunakan path lokal atau tautan HTTPS." },
+        { status: 400 }
+      );
+    }
+
+    const nextOpenDays =
+      body.openDays !== undefined ? String(body.openDays).trim() : undefined;
+    if (
+      nextOpenDays !== undefined &&
+      (nextOpenDays.length < 3 || nextOpenDays.length > 60)
+    ) {
+      return NextResponse.json(
+        { error: "Format hari buka tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const nextOpenTime =
+      body.openTime !== undefined ? String(body.openTime).trim() : existing.openTime;
+    const nextCloseTime =
+      body.closeTime !== undefined
+        ? String(body.closeTime).trim()
+        : existing.closeTime;
+    if (body.openTime !== undefined || body.closeTime !== undefined) {
+      const hoursCheck = validateOperatingHours(nextOpenTime, nextCloseTime);
+      if (!hoursCheck.valid) {
+        return NextResponse.json({ error: hoursCheck.error }, { status: 400 });
+      }
+    }
+
+    // Validasi zona & sinkronisasi kawasan agar booth tidak salah pindah kawasan
+    let targetZone = existing.zone;
+    let syncedLocationId: string | null | undefined;
+    if (body.zoneId !== undefined && String(body.zoneId) !== existing.zoneId) {
+      const foundZone = await prisma.zone.findUnique({
+        where: { id: String(body.zoneId) },
+      });
+      if (!foundZone) {
+        return NextResponse.json(
+          { error: "Zona kawasan tidak ditemukan." },
+          { status: 400 }
+        );
+      }
+      // Pedagang hanya boleh berpindah antar-zona di kawasan Sunmor yang sama;
+      // pemindahan lintas kawasan hanya melalui Admin agar kode & lokasi tetap sinkron.
+      if (
+        user.role === "MERCHANT" &&
+        existing.locationId &&
+        foundZone.locationId &&
+        foundZone.locationId !== existing.locationId
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Pemindahan booth ke kawasan Sunmor lain hanya bisa dilakukan melalui Admin agar kode stand tetap sesuai kawasan.",
+          },
+          { status: 400 }
+        );
+      }
+      targetZone = foundZone;
+      syncedLocationId = foundZone.locationId;
+    }
+
     const nextLat = body.lat !== undefined ? Number(body.lat) : undefined;
     const nextLng = body.lng !== undefined ? Number(body.lng) : undefined;
     if (
-      (nextLat !== undefined && (!Number.isFinite(nextLat) || nextLat < -90 || nextLat > 90)) ||
-      (nextLng !== undefined && (!Number.isFinite(nextLng) || nextLng < -180 || nextLng > 180))
+      (nextLat !== undefined &&
+        (!Number.isFinite(nextLat) || nextLat < -90 || nextLat > 90)) ||
+      (nextLng !== undefined &&
+        (!Number.isFinite(nextLng) || nextLng < -180 || nextLng > 180))
     ) {
       return NextResponse.json(
         { error: "Koordinat lokasi tidak valid." },
@@ -92,14 +254,27 @@ export async function PATCH(
       );
     }
 
-    let syncedLocationId: string | null | undefined;
-    if (body.zoneId !== undefined && String(body.zoneId) !== existing.zoneId) {
-      const targetZone = await prisma.zone.findUnique({
-        where: { id: String(body.zoneId) },
-        select: { locationId: true },
-      });
-      if (targetZone) {
-        syncedLocationId = targetZone.locationId;
+    // Cegah pin koordinat nyasar ke kawasan lain (maks. 1,5 km dari pusat zona)
+    const effectiveLat = nextLat ?? existing.lat;
+    const effectiveLng = nextLng ?? existing.lng;
+    if (
+      (nextLat !== undefined || nextLng !== undefined || body.zoneId !== undefined) &&
+      targetZone
+    ) {
+      const driftMeters = haversineMeters(
+        effectiveLat,
+        effectiveLng,
+        targetZone.centerLat,
+        targetZone.centerLng
+      );
+      if (driftMeters > MAX_ZONE_DRIFT_METERS) {
+        return NextResponse.json(
+          {
+            error:
+              "Titik pin berada terlalu jauh di luar koridor zona kawasan. Letakkan pin di sepanjang koridor zona yang dipilih.",
+          },
+          { status: 400 }
+        );
       }
     }
 
@@ -107,43 +282,33 @@ export async function PATCH(
       body.manualStatus !== undefined &&
       body.manualStatus !== existing.manualStatus;
     const noteChanged =
-      body.statusNote !== undefined && body.statusNote !== existing.statusNote;
+      nextStatusNote !== undefined && nextStatusNote !== existing.statusNote;
 
     const updated = await prisma.stand.update({
       where: { id: existing.id },
       data: {
-        ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
-        ...(body.ownerName !== undefined
-          ? { ownerName: String(body.ownerName).trim() }
+        ...(nextName !== undefined ? { name: nextName } : {}),
+        ...(nextOwnerName !== undefined ? { ownerName: nextOwnerName } : {}),
+        ...(nextDescription !== undefined
+          ? { description: nextDescription }
           : {}),
-        ...(body.description !== undefined
-          ? { description: String(body.description).trim() }
-          : {}),
-        ...(body.image !== undefined
-          ? { image: String(body.image).trim() }
-          : {}),
+        ...(nextImage !== undefined ? { image: nextImage } : {}),
         ...(body.categoryId !== undefined
           ? { categoryId: String(body.categoryId) }
           : {}),
         ...(body.zoneId !== undefined ? { zoneId: String(body.zoneId) } : {}),
-        ...(syncedLocationId !== undefined ? { locationId: syncedLocationId } : {}),
+        ...(syncedLocationId !== undefined
+          ? { locationId: syncedLocationId }
+          : {}),
         ...(nextLat !== undefined ? { lat: nextLat } : {}),
         ...(nextLng !== undefined ? { lng: nextLng } : {}),
-        ...(body.openDays !== undefined
-          ? { openDays: String(body.openDays).trim() }
-          : {}),
-        ...(body.openTime !== undefined
-          ? { openTime: String(body.openTime).trim() }
-          : {}),
-        ...(body.closeTime !== undefined
-          ? { closeTime: String(body.closeTime).trim() }
-          : {}),
+        ...(nextOpenDays !== undefined ? { openDays: nextOpenDays } : {}),
+        ...(body.openTime !== undefined ? { openTime: nextOpenTime } : {}),
+        ...(body.closeTime !== undefined ? { closeTime: nextCloseTime } : {}),
         ...(body.manualStatus !== undefined
           ? { manualStatus: String(body.manualStatus) }
           : {}),
-        ...(body.statusNote !== undefined
-          ? { statusNote: body.statusNote ? String(body.statusNote) : null }
-          : {}),
+        ...(nextStatusNote !== undefined ? { statusNote: nextStatusNote } : {}),
         ...(statusChanged || noteChanged
           ? { statusUpdatedAt: new Date() }
           : {}),
@@ -171,7 +336,7 @@ export async function PATCH(
   } catch (err) {
     console.error("PATCH /api/stands/[code] error:", err);
     return NextResponse.json(
-      { error: "Failed to update stand." },
+      { error: "Gagal memperbarui data booth." },
       { status: 500 }
     );
   }
@@ -184,7 +349,10 @@ export async function DELETE(
   try {
     const user = await requireRole(["ADMIN"]);
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Akses ditolak. Khusus Admin." },
+        { status: 401 }
+      );
     }
     const { code } = await context.params;
     await prisma.stand.delete({ where: { code: code.toUpperCase() } });
@@ -192,7 +360,7 @@ export async function DELETE(
   } catch (err) {
     console.error("DELETE /api/stands/[code] error:", err);
     return NextResponse.json(
-      { error: "Failed to delete stand." },
+      { error: "Gagal menghapus booth." },
       { status: 500 }
     );
   }

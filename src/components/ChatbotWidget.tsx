@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/lib/i18n";
 import {
@@ -17,6 +18,7 @@ import {
   ChevronRight,
   GripHorizontal,
   Moon,
+  Wallet,
 } from "lucide-react";
 
 interface ChatMessage {
@@ -27,6 +29,119 @@ interface ChatMessage {
 const LAUNCHER_IDLE_MS = 4500;
 const PANEL_IDLE_MS = 20000;
 
+const ROUTE_LABELS: Record<string, { id: string; en: string }> = {
+  "/map": { id: "Peta Zona", en: "Zone Map" },
+  "/discover": { id: "Katalog Booth", en: "Booth Catalog" },
+  "/quest": { id: "Pasar Quest", en: "Pasar Quest" },
+  "/register": { id: "Daftar Booth", en: "Register Booth" },
+  "/saved": { id: "Tersimpan", en: "Saved" },
+};
+
+/**
+ * Render aman (tanpa dangerouslySetInnerHTML) untuk pesan Titi:
+ * - Mendukung **bold**, line-break rapi, bullet points,
+ * - Otomatis mengubah kode stand (SM-B012, DNG-A01, dll.) dan rute (/map, /discover, /quest)
+ *   menjadi pil/tautan yang bisa langsung diklik!
+ */
+function renderInlineTokens(
+  segment: string,
+  lang: "id" | "en",
+  onNavigate: () => void,
+  keyPrefix: string
+): React.ReactNode[] {
+  const tokenRx =
+    /(\*\*[^*]+\*\*|\b(?:SM|MGW|SSA|SDR|MLB|DNG)-[A-Z0-9]+\b|\/(?:map|discover|quest|register|saved)\b)/gi;
+  const parts = segment.split(tokenRx);
+
+  return parts.map((part, idx) => {
+    const key = `${keyPrefix}-${idx}`;
+    if (!part) return null;
+
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      const inner = part.slice(2, -2);
+      return (
+        <strong key={key} className="font-semibold text-ink">
+          {renderInlineTokens(inner, lang, onNavigate, `${key}-b`)}
+        </strong>
+      );
+    }
+
+    if (/^(?:SM|MGW|SSA|SDR|MLB|DNG)-[A-Z0-9]+$/i.test(part)) {
+      const code = part.toUpperCase();
+      return (
+        <Link
+          key={key}
+          href={`/stands/${code}`}
+          onClick={onNavigate}
+          className="inline-flex items-center rounded-full border border-ink/80 bg-paper px-2 py-0.5 text-[11px] font-bold text-brick hover:bg-sun hover:text-ink transition-colors mx-0.5 align-baseline"
+        >
+          {code}
+        </Link>
+      );
+    }
+
+    const lowerRoute = part.toLowerCase();
+    if (ROUTE_LABELS[lowerRoute]) {
+      return (
+        <Link
+          key={key}
+          href={lowerRoute}
+          onClick={onNavigate}
+          className="inline-flex items-center rounded-full bg-leaf/12 text-leaf hover:bg-leaf hover:text-white px-2 py-0.5 text-[11.5px] font-semibold transition-colors mx-0.5 align-baseline"
+        >
+          {ROUTE_LABELS[lowerRoute][lang]} →
+        </Link>
+      );
+    }
+
+    return <React.Fragment key={key}>{part}</React.Fragment>;
+  });
+}
+
+function RichAssistantMessage({
+  text,
+  lang,
+  onNavigate,
+}: {
+  text: string;
+  lang: "id" | "en";
+  onNavigate: () => void;
+}) {
+  const lines = text.split("\n");
+  return (
+    <div className="space-y-1.5 text-[13.5px] leading-relaxed text-ink">
+      {lines.map((rawLine, i) => {
+        const line = rawLine.trim();
+        if (!line) return <div key={i} className="h-0.5" />;
+
+        if (/^[•\-*]\s+/.test(line)) {
+          const content = line.replace(/^[•\-*]\s+/, "");
+          return (
+            <div key={i} className="flex items-start gap-2 pl-0.5">
+              <span className="mt-2 w-1.5 h-1.5 rounded-full bg-brick shrink-0" />
+              <div className="min-w-0 flex-1 break-words">
+                {renderInlineTokens(content, lang, onNavigate, `l${i}`)}
+              </div>
+            </div>
+          );
+        }
+
+        const isIndentedSub = /^\s{2,}/.test(rawLine);
+        return (
+          <p
+            key={i}
+            className={`break-words ${
+              isIndentedSub ? "pl-3.5 text-[12.5px] text-ink-2" : ""
+            }`}
+          >
+            {renderInlineTokens(line, lang, onNavigate, `p${i}`)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Tampilan chatbot AI floating yang fleksibel (draggable) & auto-sleep/tuck.
  */
@@ -34,16 +149,19 @@ export function ChatbotWidget() {
   const { lang } = useLanguage();
   const pathname = usePathname();
   const isMapPage = pathname?.startsWith("/map") ?? false;
+  const isAuthPage =
+    pathname?.startsWith("/login") || pathname?.startsWith("/register") || false;
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
-  const [tucked, setTucked] = useState(false);
+  // Default ringkas di pinggir agar tidak menutupi tombol aksi di HP (Daftar / Klaim Stempel)
+  const [tucked, setTucked] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Launcher dock position: snapped side + vertical bottom offset
   const [side, setSide] = useState<"left" | "right">("right");
-  const [bottomOffset, setBottomOffset] = useState<number>(110);
+  const [bottomOffset, setBottomOffset] = useState<number>(136);
   const [draggingLauncher, setDraggingLauncher] = useState(false);
   const [launcherDragPos, setLauncherDragPos] = useState<{
     x: number;
@@ -110,64 +228,48 @@ export function ChatbotWidget() {
       badge: "Asisten Jogja",
       subtitle: "Geser untuk pindah posisi",
       greeting:
-        "Halo! Aku Titi. Aku bisa bantu cari booth, menu, zona, dan jam buka di 6 kawasan Sunmor Jogja. Lagi pengen cari apa pagi ini?",
-      placeholder: "Tanya booth atau menu…",
+        "Halo! ☀️ Aku **Titi**, teman jalanmu di **6 kawasan Sunmor Jogja**.\n\nTanya aja soal menu, harga, stok live, jadwal buka, atau rute ke booth favoritmu!",
+      placeholder: "Tanya booth, menu, atau jadwal…",
       disclaimer:
-        "Didukung Groq AI dengan data booth live — tetap cek status & harga terbaru sebelum berkunjung.",
+        "Khusus info TitikLapak & Sunmor Jogja dengan data live — cek kembali status sebelum berkunjung.",
       openLabel: "Tanya Titi",
       closeLabel: "Tutup chat",
       sleepLabel: "Istirahatkan Titi ke pinggir",
       sendLabel: "Kirim",
       attachLabel: "Lampirkan gambar (segera)",
       quick: [
-        { icon: Search, label: "Cari booth kopi", prompt: "Booth kopi di mana?" },
-        { icon: MapPin, label: "Lihat peta zona", prompt: "Gimana cara lihat peta zona?" },
+        { icon: Search, label: "Cari kopi / es teh", prompt: "Cari booth es teh atau kopi dong!" },
+        { icon: Wallet, label: "Budget 20rb", prompt: "Rekomendasi jajan budget 20 ribu" },
         { icon: Clock, label: "Jam buka Sunmor", prompt: "Sunmor buka jam berapa?" },
-        { icon: Store, label: "Daftarkan booth", prompt: "Cara daftarkan booth gimana?" },
+        { icon: MapPin, label: "Peta & rute", prompt: "Gimana cara pakai peta zona & rute?" },
+        { icon: Store, label: "Daftar booth", prompt: "Cara daftarkan booth UMKM gimana?" },
       ],
-      replies: {
-        coffee:
-          "Untuk kopi, buka Katalog Booth lalu cari “kopi” — hasilnya bisa difilter per kawasan, zona, dan status buka.",
-        map: "Buka menu Peta Zona, pilih kawasan di dropdown atas, lalu ketuk marker kode stand (misalnya SM-B012 atau MGW-C01) untuk lihat detail dan estimasi rute jalan kakinya.",
-        hours:
-          "Sunmor Jogja umumnya buka setiap Minggu pukul 06.00–12.00 WIB (Jl. Sudirman 06.00–09.00, Maguwoharjo & Denggung 06.00–10.00, sedangkan Malioboro buka Sabtu & Minggu 05.00–09.00 WIB).",
-        register:
-          "Klik tombol Daftarkan Booth, isi data booth, lalu tim akan verifikasi di lokasi sebelum booth tampil di katalog dan peta.",
-        fallback:
-          "Pertanyaan bagus! Model AI-ku masih disiapkan, jadi jawaban ini masih contoh. Sementara itu, coba cari lewat Katalog Booth atau Peta Zona lintas 6 kawasan Sunmor Jogja.",
-      },
+      offlineFallback:
+        "Maaf, koneksiku lagi agak lambat nih. Coba langsung cek /discover atau /map dulu ya!",
     },
     en: {
       name: "Titi AI",
       badge: "Jogja Assistant",
       subtitle: "Drag header to move",
       greeting:
-        "Hi! I'm Titi. I can help you find booths, menus, zones, and opening hours across all 6 Jogja Sunmor areas. What are you looking for?",
-      placeholder: "Ask about booths or menus…",
+        "Hi! ☀️ I'm **Titi**, your local buddy across **Jogja's 6 Sunmor areas**.\n\nAsk me about menus, prices, live stock, opening hours, or walking routes!",
+      placeholder: "Ask about booths, menus, or hours…",
       disclaimer:
-        "Powered by Groq AI with live booth data — please double-check status & prices before visiting.",
+        "Dedicated to TitikLapak & Jogja Sunmor live info — double-check status before visiting.",
       openLabel: "Ask Titi",
       closeLabel: "Close chat",
       sleepLabel: "Tuck Titi to the side",
       sendLabel: "Send",
       attachLabel: "Attach an image (coming soon)",
       quick: [
-        { icon: Search, label: "Find coffee booths", prompt: "Where are the coffee booths?" },
-        { icon: MapPin, label: "View zone map", prompt: "How do I view the zone map?" },
+        { icon: Search, label: "Find drinks", prompt: "Where can I find coffee or iced tea?" },
+        { icon: Wallet, label: "Rp 20k budget", prompt: "Recommend snacks under Rp 20.000" },
         { icon: Clock, label: "Sunmor hours", prompt: "What time does Sunmor open?" },
-        { icon: Store, label: "Register a booth", prompt: "How do I register a booth?" },
+        { icon: MapPin, label: "Map & routes", prompt: "How do I use the zone map and routes?" },
+        { icon: Store, label: "Register booth", prompt: "How do I register an MSME booth?" },
       ],
-      replies: {
-        coffee:
-          "For coffee, open the Booth Catalog and search “coffee” — you can filter by area, zone, and opening status.",
-        map: "Open the Zone Map menu, pick an area in the top dropdown, then tap a stand-code marker (like SM-B012 or MGW-C01) to see details and a walking route estimate.",
-        hours:
-          "Jogja Sunmor markets generally open Sundays 06:00–12:00 WIB (Sudirman 06:00–09:00, Maguwoharjo & Denggung 06:00–10:00, and Malioboro Sat & Sun 05:00–09:00 WIB).",
-        register:
-          "Tap Register Booth, fill in your booth details, and our team will verify it on site before it appears in the catalog and map.",
-        fallback:
-          "Good question! My AI model is still being prepared, so this reply is a sample. Meanwhile, explore the Booth Catalog or Zone Map across all 6 Jogja Sunmor areas.",
-      },
+      offlineFallback:
+        "Sorry, my connection is a bit slow right now. Feel free to browse /discover or /map directly!",
     },
   }[lang];
 
@@ -177,17 +279,6 @@ export function ChatbotWidget() {
       behavior: "smooth",
     });
   }, [messages, typing, open]);
-
-  function replyFor(text: string): string {
-    const q = text.toLowerCase();
-    if (/(kopi|coffee|ngopi)/.test(q)) return copy.replies.coffee;
-    if (/(peta|zona|map|zone|rute|route)/.test(q)) return copy.replies.map;
-    if (/(jam|buka|tutup|hours|open|close|minggu|sunday)/.test(q))
-      return copy.replies.hours;
-    if (/(daftar|register|jualan|pedagang|merchant)/.test(q))
-      return copy.replies.register;
-    return copy.replies.fallback;
-  }
 
   async function send(raw: string) {
     const text = raw.trim();
@@ -201,14 +292,16 @@ export function ChatbotWidget() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: nextMessages.slice(-10), lang }),
+        body: JSON.stringify({ messages: nextMessages.slice(-8), lang }),
       });
       const data = (await res.json()) as { reply?: string; error?: string };
-      const replyText =
-        data.reply || data.error || replyFor(text);
+      const replyText = data.reply || data.error || copy.offlineFallback;
       setMessages((m) => [...m, { role: "assistant", text: replyText }]);
     } catch {
-      setMessages((m) => [...m, { role: "assistant", text: replyFor(text) }]);
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", text: copy.offlineFallback },
+      ]);
     } finally {
       setTyping(false);
     }
@@ -272,7 +365,6 @@ export function ChatbotWidget() {
     setDraggingLauncher(false);
     setLauncherDragPos(null);
 
-    // Tap/click behavior
     if (tucked) {
       setTucked(false);
       resetIdleTimer();
@@ -320,6 +412,12 @@ export function ChatbotWidget() {
     resetIdleTimer();
   }
 
+  const handleCloseOnNav = () => setOpen(false);
+
+  if (isAuthPage) {
+    return null;
+  }
+
   return (
     <>
       {open && (
@@ -331,8 +429,8 @@ export function ChatbotWidget() {
           style={{
             position: "fixed",
             zIndex: 70,
-            width: "min(360px, calc(100vw - 24px))",
-            height: "min(500px, calc(100dvh - 168px))",
+            width: "min(380px, calc(100vw - 24px))",
+            height: "min(530px, calc(100dvh - 160px))",
             borderRadius: 28,
             backgroundColor: "#fffaf0",
             ...(panelPos
@@ -399,15 +497,16 @@ export function ChatbotWidget() {
           </header>
 
           {/* Quick actions */}
-          <div className="px-4 pt-3 flex flex-wrap gap-1.5">
+          <div className="px-3.5 pt-2.5 pb-1 flex flex-wrap gap-1.5">
             {copy.quick.map((item) => (
               <button
                 key={item.label}
                 type="button"
                 onClick={() => send(item.prompt)}
-                className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-3 py-1.5 text-xs font-semibold hover:border-ink transition-colors cursor-pointer"
+                disabled={typing}
+                className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-2.5 py-1 text-[11.5px] font-semibold hover:border-ink hover:bg-paper transition-colors cursor-pointer disabled:opacity-60"
               >
-                <item.icon className="w-3.5 h-3.5 text-brick" />
+                <item.icon className="w-3 h-3 text-brick shrink-0" />
                 {item.label}
               </button>
             ))}
@@ -416,13 +515,13 @@ export function ChatbotWidget() {
           {/* Messages */}
           <div
             ref={scrollRef}
-            className="flex-1 overflow-y-auto px-4 py-4 space-y-3"
+            className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3"
             style={{ minHeight: 0 }}
           >
             {[{ role: "assistant" as const, text: copy.greeting }, ...messages].map(
               (msg, i) =>
                 msg.role === "assistant" ? (
-                  <div key={i} className="flex items-start gap-2.5 max-w-[92%]">
+                  <div key={i} className="flex items-start gap-2 max-w-[94%]">
                     <span className="grid place-items-center w-8 h-8 rounded-full border-[1.5px] border-ink bg-[#f7e3b3] overflow-hidden shrink-0 mt-0.5">
                       <Image
                         src="/titiklapak-logo-teal.png"
@@ -432,20 +531,24 @@ export function ChatbotWidget() {
                         style={{ width: 24, height: 24, objectFit: "contain" }}
                       />
                     </span>
-                    <p className="min-w-0 break-words rounded-2xl rounded-tl-md border-[1.5px] border-line bg-card px-3.5 py-2.5 text-sm leading-relaxed shadow-[0_2px_0_rgba(23,53,43,0.12)]">
-                      {msg.text}
-                    </p>
+                    <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border-[1.5px] border-line bg-card px-3.5 py-2.5 shadow-[0_2px_0_rgba(23,53,43,0.1)]">
+                      <RichAssistantMessage
+                        text={msg.text}
+                        lang={lang}
+                        onNavigate={handleCloseOnNav}
+                      />
+                    </div>
                   </div>
                 ) : (
                   <div key={i} className="flex justify-end">
-                    <p className="max-w-[85%] min-w-0 break-words rounded-2xl rounded-tr-md border-[1.5px] border-ink bg-leaf text-white px-3.5 py-2.5 text-sm leading-relaxed">
+                    <p className="max-w-[85%] min-w-0 break-words whitespace-pre-line rounded-2xl rounded-tr-md border-[1.5px] border-ink bg-leaf text-white px-3.5 py-2 text-[13.5px] leading-relaxed">
                       {msg.text}
                     </p>
                   </div>
                 )
             )}
             {typing && (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <span className="grid place-items-center w-8 h-8 rounded-full border-[1.5px] border-ink bg-[#f7e3b3] overflow-hidden shrink-0">
                   <Image
                     src="/titiklapak-logo-teal.png"
@@ -465,7 +568,7 @@ export function ChatbotWidget() {
           </div>
 
           {/* Input */}
-          <div className="px-4 pb-3 pt-1 bg-[#fffaf0]">
+          <div className="px-3.5 pb-3 pt-1.5 bg-[#fffaf0] border-t border-line/60">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -477,12 +580,13 @@ export function ChatbotWidget() {
                 type="button"
                 title={copy.attachLabel}
                 aria-label={copy.attachLabel}
-                className="grid place-items-center w-11 h-11 rounded-2xl border-[1.5px] border-line bg-card text-ink-2 shrink-0 cursor-not-allowed opacity-70"
+                className="grid place-items-center w-10 h-10 rounded-2xl border-[1.5px] border-line bg-card text-ink-2 shrink-0 cursor-not-allowed opacity-70"
               >
-                <ImagePlus className="w-5 h-5" />
+                <ImagePlus className="w-4.5 h-4.5" />
               </button>
               <input
                 type="text"
+                maxLength={500}
                 value={input}
                 onChange={(e) => {
                   setInput(e.target.value);
@@ -490,18 +594,18 @@ export function ChatbotWidget() {
                 }}
                 placeholder={copy.placeholder}
                 aria-label={copy.placeholder}
-                className="flex-1 min-w-0 h-11 px-4 rounded-full border-[1.5px] border-line bg-card text-sm font-medium focus:outline-none focus:border-leaf"
+                className="flex-1 min-w-0 h-10 px-3.5 rounded-full border-[1.5px] border-line bg-card text-sm font-medium focus:outline-none focus:border-leaf"
               />
               <button
                 type="submit"
                 aria-label={copy.sendLabel}
                 disabled={!input.trim() || typing}
-                className="grid place-items-center w-11 h-11 rounded-2xl border-2 border-ink bg-brick text-white shadow-[0_2px_0_#17352b] hover:-translate-y-px transition-transform disabled:opacity-50 disabled:translate-y-0 cursor-pointer shrink-0"
+                className="grid place-items-center w-10 h-10 rounded-2xl border-2 border-ink bg-brick text-white shadow-[0_2px_0_#17352b] hover:-translate-y-px transition-transform disabled:opacity-50 disabled:translate-y-0 cursor-pointer shrink-0"
               >
-                <Send className="w-4.5 h-4.5" />
+                <Send className="w-4 h-4" />
               </button>
             </form>
-            <p className="text-[11px] font-medium text-ink-2 text-center leading-snug mt-2.5 px-2">
+            <p className="text-[10.5px] font-medium text-ink-2 text-center leading-snug mt-2 px-1">
               {copy.disclaimer}
             </p>
           </div>
@@ -570,7 +674,7 @@ export function ChatbotWidget() {
         </button>
       )}
 
-      {/* Desktop: Tombol bulat seperti awal (bisa digeser & auto-sleep redup) */}
+      {/* Desktop: Tombol bulat (bisa digeser & auto-sleep redup) */}
       <button
         type="button"
         aria-label={open ? copy.closeLabel : copy.openLabel}

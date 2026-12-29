@@ -1,36 +1,80 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
+import {
+  asStrictString,
+  isSafeImageUrl,
+  isValidHexColor,
+  parseSafeJsonObject,
+} from "@/lib/validators";
 
 export async function GET() {
-  const categories = await prisma.category.findMany({
-    include: {
-      _count: { select: { stands: true } },
-    },
-    orderBy: { name: "asc" },
-  });
-  return NextResponse.json({ categories });
+  try {
+    const categories = await prisma.category.findMany({
+      include: {
+        _count: { select: { stands: true } },
+      },
+      orderBy: { name: "asc" },
+    });
+    return NextResponse.json({ categories });
+  } catch (err) {
+    console.error("GET /api/categories error:", err);
+    return NextResponse.json(
+      { error: "Gagal memuat daftar kategori." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(req: Request) {
   try {
     const user = await requireRole(["ADMIN"]);
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Akses ditolak. Khusus Admin." },
+        { status: 401 }
+      );
     }
-    const body = await req.json();
-    const name = String(body.name ?? "").trim();
-    const slug = String(body.slug ?? name)
+
+    const parsed = await parseSafeJsonObject(req, 4_096);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.data;
+    const name = (asStrictString(body.name) ?? "").trim();
+    const rawSlug = asStrictString(body.slug) ?? name;
+    const slug = rawSlug
       .trim()
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-");
-    const image = String(body.image ?? "/images/bakso-bakar.jpg").trim();
-    const accentColor = String(body.accentColor ?? "#F2A81D").trim();
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const image = (asStrictString(body.image) ?? "/images/bakso-bakar.jpg").trim();
+    const accentColor = (asStrictString(body.accentColor) ?? "#F2A81D").trim();
 
-    if (!name || !slug) {
+    if (name.length < 2 || name.length > 50 || !slug) {
       return NextResponse.json(
-        { error: "Category name is required." },
+        { error: "Nama kategori wajib 2–50 karakter." },
         { status: 400 }
+      );
+    }
+    if (!isSafeImageUrl(image)) {
+      return NextResponse.json(
+        { error: "URL gambar kategori tidak valid." },
+        { status: 400 }
+      );
+    }
+    if (!isValidHexColor(accentColor)) {
+      return NextResponse.json(
+        { error: "Warna kategori harus format hex (mis. #F2A81D)." },
+        { status: 400 }
+      );
+    }
+
+    const exists = await prisma.category.findUnique({ where: { slug } });
+    if (exists) {
+      return NextResponse.json(
+        { error: `Kategori "${name}" sudah ada.` },
+        { status: 409 }
       );
     }
 
@@ -41,7 +85,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("POST /api/categories error:", err);
     return NextResponse.json(
-      { error: "Failed to create category." },
+      { error: "Gagal menambahkan kategori." },
       { status: 500 }
     );
   }

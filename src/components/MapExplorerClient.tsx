@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Search,
   Navigation,
@@ -30,6 +31,7 @@ import {
   type LatLng,
 } from "@/lib/sunmor-graph";
 import { getLocationMeta } from "@/lib/locations-meta";
+import { safeImageSrc } from "@/lib/validators";
 import { StandStatusBadge } from "./StatusBadge";
 import { BookmarkButton } from "./BookmarkButton";
 import { useLanguage, localizeRelativeTime } from "@/lib/i18n";
@@ -174,20 +176,27 @@ export function MapExplorerClient({
   const watchIdRef = useRef<number | null>(null);
   const hasCenteredLiveGpsRef = useRef(false);
 
-  // Multi-stop "Titik Rute Jajan" state (2-4 stops)
+  // Multi-stop "Titik Rute Jajan" state (2-4 stops dalam 1 kawasan yang sama)
   const initialStops = useMemo(() => {
     const out: MapStand[] = [];
+    let firstSlug: string | null = null;
     for (const c of initialStopCodes) {
       const found = stands.find((s) => s.code.toUpperCase() === c.toUpperCase());
-      if (found && !out.some((x) => x.code === found.code)) {
-        out.push(found);
+      if (!found || out.some((x) => x.code === found.code)) continue;
+      const slug = found.location?.slug ?? null;
+      if (!firstSlug) {
+        firstSlug = slug;
+      } else if (slug && slug !== firstSlug) {
+        continue;
       }
+      out.push(found);
     }
     return out.slice(0, 4);
   }, [initialStopCodes, stands]);
 
   const [crawlStops, setCrawlStops] = useState<MapStand[]>(initialStops);
   const [crawlActive, setCrawlActive] = useState(false);
+  const [crawlNotice, setCrawlNotice] = useState<string | null>(null);
   const [crawlLegs, setCrawlLegs] = useState<
     Array<{
       order: number;
@@ -198,6 +207,11 @@ export function MapExplorerClient({
     }>
   >([]);
   const autoStartedStopsRef = useRef(false);
+
+  // Kawasan yang dikunci oleh rute aktif (mencegah rute multi-stop nyasar lintas kawasan Sunmor)
+  const crawlLocationSlug = useMemo(() => {
+    return crawlStops[0]?.location?.slug ?? null;
+  }, [crawlStops]);
 
   const routeStopOrder = useMemo(() => {
     const map: Record<string, number> = {};
@@ -227,15 +241,17 @@ export function MapExplorerClient({
     return zones.filter((z) => z.locationId === activeLocationObj.id);
   }, [zones, selectedLocation, activeLocationObj]);
 
-  // Filter stands
+  // Filter stands (selalu sesuai kawasan aktif & terkunci ke kawasan rute saat mode multi-stop aktif)
+  const effectiveLocationFilter =
+    selectedLocation !== "all"
+      ? selectedLocation
+      : crawlLocationSlug ?? "all";
+
   const filteredStands = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return stands.filter((s) => {
-      if (
-        selectedLocation !== "all" &&
-        s.location &&
-        s.location.slug !== selectedLocation
-      ) {
+      const standLocSlug = s.location?.slug ?? "";
+      if (effectiveLocationFilter !== "all" && standLocSlug !== effectiveLocationFilter) {
         return false;
       }
       if (selectedCategory !== "all" && s.category.slug !== selectedCategory) {
@@ -272,16 +288,17 @@ export function MapExplorerClient({
     selectedCategory,
     selectedStatus,
     selectedZone,
-    selectedLocation,
+    effectiveLocationFilter,
   ]);
 
-  // Nearest stand & current zone based on userPosition
+  // Nearest stand & current zone based on userPosition (hanya di kawasan aktif agar tidak menunjuk booth di kota lain)
   const userLocationMeta = useMemo(() => {
     if (!userPosition) return null;
-    const zone = detectZone(userPosition, zones);
+    const zone = detectZone(userPosition, visibleZones.length > 0 ? visibleZones : zones);
+    const pool = filteredStands.length > 0 ? filteredStands : stands;
     let nearest: MapStand | null = null;
     let nearestDist = Infinity;
-    for (const s of stands) {
+    for (const s of pool) {
       const d = distanceMeters(userPosition, [s.lat, s.lng]);
       if (d < nearestDist) {
         nearestDist = d;
@@ -293,7 +310,7 @@ export function MapExplorerClient({
       nearestStand: nearest,
       nearestDistanceMeters: Math.round(nearestDist),
     };
-  }, [userPosition, zones, stands, t]);
+  }, [userPosition, visibleZones, zones, filteredStands, stands, t]);
 
   // Selected stand distance from user
   const selectedStandDistance = useMemo(() => {
@@ -378,7 +395,14 @@ export function MapExplorerClient({
     setSelectedZone("ALL");
     setSelectedStand(null);
     setGpsError(null);
+    setCrawlNotice(null);
     stopNavigation();
+
+    // Jika pindah ke kawasan berbeda dari rute yang sedang dipilih, bersihkan rute lama agar tidak nyasar lintas kawasan
+    if (slug !== "all" && crawlLocationSlug && crawlLocationSlug !== slug) {
+      setCrawlStops([]);
+    }
+
     if (slug === "all") {
       setCenterOverride([-7.785, 110.382]);
       setZoomOverride(12);
@@ -479,10 +503,39 @@ export function MapExplorerClient({
   const toggleCrawlStop = (stand: MapStand) => {
     setCrawlActive(false);
     setCrawlLegs([]);
-    setCrawlStops((prev) => {
-      if (prev.some((s) => s.code === stand.code)) {
-        return prev.filter((s) => s.code !== stand.code);
+    setCrawlNotice(null);
+
+    const standLocSlug = stand.location?.slug ?? null;
+
+    // Hapus bila sudah ada di rute
+    if (crawlStops.some((s) => s.code === stand.code)) {
+      setCrawlStops((prev) => prev.filter((s) => s.code !== stand.code));
+      return;
+    }
+
+    // Cegah mencampur booth dari 2 kawasan Sunmor berbeda dalam 1 rute jalan kaki
+    if (crawlLocationSlug && standLocSlug && standLocSlug !== crawlLocationSlug) {
+      const lockedName = getLocationMeta(crawlLocationSlug).shortName;
+      setCrawlNotice(
+        lang === "en"
+          ? `Multi-stop route is locked to ${lockedName}. Reset the route first to switch areas.`
+          : `Rute jalan kaki hanya bisa untuk booth dalam 1 kawasan (${lockedName}). Klik Reset dulu bila ingin pindah kawasan.`
+      );
+      return;
+    }
+
+    // Jika sedang di mode "Semua Kawasan", otomatis fokuskan peta & daftar booth ke kawasan booth pertama ini
+    if (selectedLocation === "all" && standLocSlug) {
+      setSelectedLocation(standLocSlug);
+      setSelectedZone("ALL");
+      const loc = locations.find((l) => l.slug === standLocSlug);
+      if (loc) {
+        setCenterOverride([loc.centerLat, loc.centerLng]);
+        setZoomOverride(loc.defaultZoom || 16);
       }
+    }
+
+    setCrawlStops((prev) => {
       if (prev.length >= 4) {
         return [...prev.slice(1), stand];
       }
@@ -524,17 +577,27 @@ export function MapExplorerClient({
         });
         if (res.ok) {
           const data = await res.json();
+          setCrawlNotice(null);
           setRouteCoords(data.coordinates ?? []);
           setRouteDistance(data.distanceMeters ?? null);
           setRouteDuration(data.durationSeconds ?? null);
           setCrawlLegs(data.legs ?? []);
           setRouteSource("multi-stop-optimizer");
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          setCrawlActive(false);
+          setCrawlNotice(
+            errData.error ||
+              (lang === "en"
+                ? "Could not calculate multi-stop route for these booths."
+                : "Gagal menghitung rute multi-titik untuk booth terpilih.")
+          );
         }
       } finally {
         setRouteLoading(false);
       }
     },
-    [crawlStops, userPosition, activeLocationObj]
+    [crawlStops, userPosition, activeLocationObj, lang]
   );
 
   useEffect(() => {
@@ -575,7 +638,7 @@ export function MapExplorerClient({
     setSelectedCategory("all");
     setSelectedStatus("ALL");
     setSelectedZone("ALL");
-    handleSelectLocation("all");
+    setCrawlNotice(null);
   };
 
   const formatDuration = (sec: number | null) => {
@@ -957,23 +1020,38 @@ export function MapExplorerClient({
         )}
 
         {/* TITIK RUTE JAJAN (Multi-Stop Food Crawl Planner) */}
-        {(crawlStops.length > 0 || crawlActive) && (
+        {(crawlStops.length > 0 || crawlActive || crawlNotice) && (
           <div className="pointer-events-auto mx-2.5 lg:m-3.5 lg:mb-0 p-3 bg-[#FFFDF7] border-[1.5px] border-[#17352B] rounded-2xl editorial-shadow-sm space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2A81D] border border-[#17352B] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
-                <Route className="w-3 h-3" /> {t("crawlTitle", { n: crawlStops.length })}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2A81D] border border-[#17352B] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
+                  <Route className="w-3 h-3" /> {t("crawlTitle", { n: crawlStops.length })}
+                </span>
+                {crawlLocationSlug && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#dff2e4] text-[#11603f] px-2 py-0.5 text-[10px] font-bold truncate">
+                    <MapPin className="w-2.5 h-2.5 shrink-0" />
+                    {getLocationMeta(crawlLocationSlug).shortName}
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   setCrawlStops([]);
+                  setCrawlNotice(null);
                   stopNavigation();
                 }}
-                className="text-[10px] font-extrabold uppercase text-[#C7432B] hover:underline cursor-pointer"
+                className="text-[10px] font-extrabold uppercase text-[#C7432B] hover:underline cursor-pointer shrink-0"
               >
                 Reset
               </button>
             </div>
+
+            {crawlNotice && (
+              <p role="alert" className="rounded-xl bg-[#f8e2dc] text-[#8d2c19] border border-[#C7432B]/40 px-2.5 py-2 text-[11px] font-semibold leading-snug">
+                {crawlNotice}
+              </p>
+            )}
 
             {crawlActive && crawlLegs.length > 0 ? (
               <div className="space-y-1.5">
@@ -1066,11 +1144,13 @@ export function MapExplorerClient({
                 </div>
               </div>
 
-              <div className="aspect-[16/9] w-full rounded-xl overflow-hidden border-[1.5px] border-[#17352B]">
-                <img
-                  src={selectedStand.image}
+              <div className="relative aspect-[16/9] w-full rounded-xl overflow-hidden border-[1.5px] border-[#17352B]">
+                <Image
+                  src={safeImageSrc(selectedStand.image)}
                   alt={selectedStand.name}
-                  className="w-full h-full object-cover"
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 380px"
+                  className="object-cover"
                 />
               </div>
 
@@ -1213,25 +1293,47 @@ export function MapExplorerClient({
                       {stand.name}
                     </p>
                     <p className="text-[10px] font-medium text-[#17352B]/65 truncate">
+                      {selectedLocation === "all" && stand.location?.slug
+                        ? `${getLocationMeta(stand.location.slug).shortName} · `
+                        : ""}
                       {categoryName(stand.category.slug, stand.category.name)} · {stand.zone.code}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleCrawlStop(stand);
-                      }}
-                      title={t("crawlAddRoute")}
-                      className={`px-2 py-1 rounded-full border border-[#17352B] text-[10px] font-extrabold uppercase cursor-pointer ${
-                        crawlStops.some((s) => s.code === stand.code)
-                          ? "bg-[#17624A] text-[#FFFDF7]"
-                          : "bg-[#FBF3DF] hover:bg-[#F2A81D]"
-                      }`}
-                    >
-                      {crawlStops.some((s) => s.code === stand.code) ? t("crawlShortAdded") : t("crawlShortAdd")}
-                    </button>
+                    {(() => {
+                      const inCrawl = crawlStops.some((s) => s.code === stand.code);
+                      const differentArea = Boolean(
+                        crawlLocationSlug &&
+                          stand.location?.slug &&
+                          stand.location.slug !== crawlLocationSlug
+                      );
+                      return (
+                        <button
+                          type="button"
+                          disabled={differentArea}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCrawlStop(stand);
+                          }}
+                          title={
+                            differentArea
+                              ? lang === "en"
+                                ? "Different Sunmor area from active route"
+                                : "Kawasan berbeda dari rute aktif"
+                              : t("crawlAddRoute")
+                          }
+                          className={`px-2 py-1 rounded-full border border-[#17352B] text-[10px] font-extrabold uppercase transition-colors ${
+                            differentArea
+                              ? "bg-[#FBF3DF] opacity-40 cursor-not-allowed"
+                              : inCrawl
+                              ? "bg-[#17624A] text-[#FFFDF7] cursor-pointer"
+                              : "bg-[#FBF3DF] hover:bg-[#F2A81D] cursor-pointer"
+                          }`}
+                        >
+                          {inCrawl ? t("crawlShortAdded") : t("crawlShortAdd")}
+                        </button>
+                      );
+                    })()}
                     <span className="text-xs font-black">→</span>
                   </div>
                 </div>

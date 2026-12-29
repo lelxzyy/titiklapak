@@ -1,8 +1,10 @@
 import Link from "next/link";
+import Image from "next/image";
 import { T, CategoryName, LocationSchedule, LocationSummary } from "@/lib/i18n";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 import { getLocationMeta } from "@/lib/locations-meta";
+import { safeImageSrc } from "@/lib/validators";
 import { Shell } from "@/components/Shell";
 import { StandCard } from "@/components/StandCard";
 import { OpenNowGrid, QuickSearchBar } from "@/components/HomeInteractiveSections";
@@ -284,12 +286,13 @@ export default async function HomePage() {
               href={`/discover?category=${cat.slug}`}
               className="w-[42%] sm:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-5rem)/6)] shrink-0 snap-start group bg-card border-2 border-ink rounded-2xl overflow-hidden shadow-[0_3px_0_rgba(23,53,43,0.85)] hover:-translate-y-0.5 transition-transform"
             >
-              <div className="aspect-square overflow-hidden bg-paper">
-                <img
-                  src={cat.image}
+              <div className="relative aspect-square overflow-hidden bg-paper">
+                <Image
+                  src={safeImageSrc(cat.image)}
                   alt={cat.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  loading="lazy"
+                  fill
+                  sizes="(max-width: 640px) 44vw, (max-width: 1024px) 25vw, 180px"
+                  className="object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
               <div className="p-2.5 sm:p-3 flex items-center justify-between gap-1">
@@ -329,7 +332,7 @@ export default async function HomePage() {
             {featuredStands.map((stand) => (
               <div
                 key={stand.code}
-                className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
+                className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
               >
                 <StandCard stand={stand} />
               </div>
@@ -356,11 +359,11 @@ export default async function HomePage() {
 
       {/* PLAYFUL DISCOVERY: SPIN THE LAPAK + PASAR QUEST + BUDGET HUNTER */}
       <section className="py-4 pb-12 space-y-6 min-w-0">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          <div className="min-w-0 lg:col-span-6">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+          <div className="min-w-0 md:col-span-6">
             <SpinLapakWidget stands={enrichedStands} />
           </div>
-          <div className="min-w-0 lg:col-span-6 bg-leaf text-white border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-5 sm:p-8 flex flex-col justify-between gap-5">
+          <div className="min-w-0 md:col-span-6 bg-leaf text-white border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-5 sm:p-8 flex flex-col justify-between gap-5">
             <div className="space-y-3">
               <span className="inline-block rounded-full border-2 border-ink bg-sun text-ink px-3 py-0.5 text-[11px] font-black uppercase tracking-wider">
                 <T k="questBannerBadge" />
@@ -441,26 +444,49 @@ export default async function HomePage() {
       </section>
 
       {/* PEDAGANG + RINGKASAN 6 KAWASAN AKTIF */}
-      <section className="grid grid-cols-1 lg:grid-cols-5 gap-5 pb-14 min-w-0">
-        <div className="min-w-0 lg:col-span-3 bg-leaf text-white rounded-3xl p-5 sm:p-8 lg:p-9">
-          <p className="text-xs font-extrabold tracking-[0.14em] uppercase text-[#ffe9b8]">
-            <T k="forMerchants" />
-          </p>
-          <h2 className="font-display font-black text-2xl sm:text-4xl tracking-tight mt-2 leading-tight">
-            <T k="merchantCtaTitle" />
-          </h2>
-          <ol className="mt-4 sm:mt-5 space-y-2.5 sm:space-y-3 text-sm sm:text-base text-white/90">
-            <li><T k="merchantStep1" /></li>
-            <li><T k="merchantStep2" /></li>
-            <li><T k="merchantStep3" /></li>
-          </ol>
-          <p className="text-white/80 text-xs sm:text-sm mt-4"><T k="freePilot" /></p>
-          <Link
-            href="/register"
-            className="inline-flex items-center gap-2 mt-5 sm:mt-6 rounded-full bg-sun text-ink border-2 border-ink px-6 sm:px-7 py-3 sm:py-3.5 text-sm sm:text-base font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform whitespace-nowrap"
-          >
-            <Store className="w-4 h-4 shrink-0" /> <T k="registerBooth" />
-          </Link>
+      <section className="grid grid-cols-1 lg:grid-cols-5 gap-5 pb-14 min-w-0 items-stretch">
+        <div className="min-w-0 lg:col-span-3 bg-leaf text-white border-2 border-ink rounded-3xl p-5 sm:p-7 lg:p-8 shadow-[0_4px_0_rgba(23,53,43,0.85)] flex flex-col justify-between gap-6">
+          <div className="space-y-5">
+            <div>
+              <span className="inline-flex items-center gap-2 text-xs font-extrabold tracking-[0.14em] uppercase text-[#ffe9b8]">
+                <span className="w-6 h-[3px] rounded-full bg-sun inline-block" />
+                <T k="forMerchants" />
+              </span>
+              <h2 className="font-display font-black text-2xl sm:text-3xl lg:text-4xl tracking-tight mt-2 leading-tight">
+                <T k="merchantCtaTitle" />
+              </h2>
+            </div>
+
+            <ol className="space-y-2.5">
+              {(["merchantStep1", "merchantStep2", "merchantStep3"] as const).map(
+                (stepKey, i) => (
+                  <li
+                    key={stepKey}
+                    className="flex items-start gap-3 rounded-2xl bg-white/10 border border-white/15 px-4 py-3 text-sm text-white/95 leading-relaxed"
+                  >
+                    <span className="w-6 h-6 rounded-full bg-sun text-ink border border-ink text-xs font-extrabold grid place-items-center shrink-0 mt-0.5">
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0">
+                      <T k={stepKey} />
+                    </span>
+                  </li>
+                )
+              )}
+            </ol>
+          </div>
+
+          <div className="pt-4 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+            <p className="text-white/85 text-xs sm:text-sm leading-snug max-w-xs">
+              <T k="freePilot" />
+            </p>
+            <Link
+              href="/register"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-6 py-3 text-sm font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform whitespace-nowrap shrink-0"
+            >
+              <Store className="w-4 h-4 shrink-0" /> <T k="registerBooth" />
+            </Link>
+          </div>
         </div>
 
         <div className="min-w-0 lg:col-span-2 bg-card border-2 border-ink rounded-3xl p-5 sm:p-7 shadow-[0_4px_0_rgba(23,53,43,0.85)]">

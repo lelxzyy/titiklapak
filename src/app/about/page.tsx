@@ -1,5 +1,12 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { T, type DictKey } from "@/lib/i18n";
+
+export const metadata: Metadata = {
+  title: "Tentang & Bukti Lapangan",
+  description:
+    "Cerita di balik TitikLapak, hasil survei pengunjung Sunmor Jogja, metode verifikasi booth di lapangan, dan cara kerja peta zona UMKM.",
+};
 import { Shell } from "@/components/Shell";
 import {
   MapPin, Clock, Navigation, Store, ClipboardCheck, MessagesSquare, BadgeCheck,

@@ -1,5 +1,13 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { getSessionUser } from "@/lib/auth";
+
+export const metadata: Metadata = {
+  title: "Booth Tersimpan",
+  description:
+    "Daftar bookmark booth UMKM Sunmor Jogja favoritmu untuk cek status buka dan rute jalan kaki dengan cepat.",
+  robots: { index: false, follow: false },
+};
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
@@ -121,7 +129,7 @@ export default async function SavedStandsPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
             {savedStands.map((stand) => (
               <StandCard key={stand.code} stand={stand} showExploreSticker />
             ))}

@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import {
+  asStrictString,
+  haversineMeters,
+  parseSafeJsonObject,
+} from "@/lib/validators";
+
+/** Radius maksimal check-in Pasar Quest agar stempel hanya bisa diklaim di lokasi Sunmor. */
+const MAX_CHECKIN_DISTANCE_METERS = 250;
 
 export async function GET() {
   try {
@@ -29,7 +37,7 @@ export async function GET() {
   } catch (err) {
     console.error("GET /api/quest error:", err);
     return NextResponse.json(
-      { error: "Failed to load quest data." },
+      { error: "Gagal memuat data Pasar Quest." },
       { status: 500 }
     );
   }
@@ -40,14 +48,38 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     if (!user) {
       return NextResponse.json(
-        { error: "Login untuk menyimpan stempel ke akun." },
+        { error: "Masuk dulu untuk menyimpan stempel ke akun." },
         { status: 401 }
       );
     }
 
     await ensureSeeded();
-    const body = await req.json();
-    const standCode = String(body.standCode ?? "").trim().toUpperCase();
+    const parsed = await parseSafeJsonObject(req, 4_096);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.data;
+    const standCode = (asStrictString(body.standCode) ?? "").trim().toUpperCase();
+    const lat = Number(body.lat);
+    const lng = Number(body.lng);
+
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Izin lokasi GPS wajib aktif untuk verifikasi check-in di lokasi booth.",
+          code: "GPS_REQUIRED",
+        },
+        { status: 400 }
+      );
+    }
 
     const stand = await prisma.stand.findUnique({
       where: { code: standCode },
@@ -56,8 +88,27 @@ export async function POST(req: Request) {
 
     if (!stand) {
       return NextResponse.json(
-        { error: "Stand tidak ditemukan." },
+        { error: "Booth tidak ditemukan." },
         { status: 404 }
+      );
+    }
+
+    const distanceMeters = Math.round(
+      haversineMeters(lat, lng, stand.lat, stand.lng)
+    );
+    if (distanceMeters > MAX_CHECKIN_DISTANCE_METERS) {
+      const distLabel =
+        distanceMeters >= 1000
+          ? `${(distanceMeters / 1000).toFixed(1)} km`
+          : `${distanceMeters} m`;
+      return NextResponse.json(
+        {
+          error: `Kamu berada ±${distLabel} dari booth ini. Dekati area booth (maks. ${MAX_CHECKIN_DISTANCE_METERS} m) untuk klaim stempel!`,
+          code: "TOO_FAR",
+          distanceMeters,
+          maxDistanceMeters: MAX_CHECKIN_DISTANCE_METERS,
+        },
+        { status: 403 }
       );
     }
 
@@ -75,6 +126,7 @@ export async function POST(req: Request) {
         alreadyCollected: true,
         stamp: existing,
         zone: stand.zone,
+        distanceMeters,
       });
     }
 
@@ -93,6 +145,7 @@ export async function POST(req: Request) {
         alreadyCollected: false,
         stamp,
         zone: stand.zone,
+        distanceMeters,
       },
       { status: 201 }
     );

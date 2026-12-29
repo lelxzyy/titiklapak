@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { ensureSeeded, prisma } from "@/lib/db";
+
+export const metadata: Metadata = {
+  title: "Peta Zona & Rute Jalan Kaki 6 Kawasan Sunmor Jogja",
+  description:
+    "Peta interaktif koridor jalan Sunmor UGM, Stadion Maguwoharjo, SSA Bantul, Sudirman, Malioboro, dan Denggung lengkap dengan rute jalan kaki dan mode multi-stop.",
+};
 import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
 import { MapExplorerClient } from "@/components/MapExplorerClient";

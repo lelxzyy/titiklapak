@@ -139,3 +139,11 @@ model Product {
   stockUpdatedAt DateTime @default(now())
   createdAt      DateTime @default(now())
 }
+
+model RateLimitBucket {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  key       String   @unique
+  count     Int      @default(0)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+}

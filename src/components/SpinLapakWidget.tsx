@@ -2,8 +2,10 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Dices, Navigation, Sparkles, Store } from "lucide-react";
 import { formatIDR } from "@/lib/stand-status";
+import { safeImageSrc } from "@/lib/validators";
 import { useLanguage } from "@/lib/i18n";
 import { StandStatusBadge } from "./StatusBadge";
 
@@ -86,11 +88,13 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
             spinning ? "scale-[0.98]" : "scale-100"
           }`}
         >
-          <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 border-2 border-ink rounded-xl bg-card overflow-hidden">
-            <img
-              src={selected.image}
+          <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 border-2 border-ink rounded-xl bg-card overflow-hidden">
+            <Image
+              src={safeImageSrc(selected.image)}
               alt={selected.name}
-              className="w-full h-full object-cover"
+              fill
+              sizes="96px"
+              className="object-cover"
             />
           </div>
           <div className="min-w-0 flex-1 space-y-1">

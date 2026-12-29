@@ -158,8 +158,16 @@ export function QuestClient({
       705
     );
 
+    // Prioritaskan zona yang sudah di-check-in tampil paling atas di kartu IG Story
+    const sortedStoryZones = [...zones].sort((a, b) => {
+      const aGot = collectedByZone.has(a.id) ? 0 : 1;
+      const bGot = collectedByZone.has(b.id) ? 0 : 1;
+      if (aGot !== bGot) return aGot - bGot;
+      return a.code.localeCompare(b.code);
+    });
+
     let y = 840;
-    zones.slice(0, 6).forEach((z) => {
+    sortedStoryZones.slice(0, 6).forEach((z) => {
       const got = collectedByZone.get(z.id);
       ctx.fillStyle = got ? "#17624A" : "#FFFDF7";
       ctx.fillRect(140, y, 800, 115);

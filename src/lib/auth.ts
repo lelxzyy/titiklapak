@@ -1,6 +1,7 @@
-import { randomBytes, scryptSync, timingSafeEqual } from "crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { prisma } from "@/lib/db";
 
 export const TOKEN_COOKIE_NAME = "smart_sunmor_token";
 
@@ -12,11 +13,52 @@ export interface SessionUser {
   isVerified: boolean;
 }
 
-const getJwtSecret = () => {
-  const secret =
-    process.env.JWT_SECRET || "smart-sunmor-ugm-editorial-secret-2026";
-  return new TextEncoder().encode(secret);
+const LEAKED_SECRETS = new Set([
+  "smart-sunmor-ugm-editorial-secret-2026",
+  "changeme",
+  "secret",
+]);
+
+const globalForAuth = globalThis as unknown as {
+  devEphemeralJwtSecret?: string;
 };
+
+/**
+ * Mengambil kunci penandatangan JWT dengan kebijakan fail-closed di produksi:
+ * - Di produksi (NODE_ENV=production), JWT_SECRET wajib diisi (>= 32 karakter)
+ *   dan tidak boleh memakai nilai bocor lama; aplikasi menolak menandatangani
+ *   atau memverifikasi sesi tanpa kunci valid.
+ * - Di development/test lokal, jika JWT_SECRET belum diisi, gunakan kunci acak
+ *   ephemeral per proses (tidak ada kunci hardcoded di source code).
+ */
+export function resolveJwtSecretBytes(): Uint8Array {
+  const envSecret = process.env.JWT_SECRET?.trim();
+  const isProd = process.env.NODE_ENV === "production";
+
+  if (envSecret && !LEAKED_SECRETS.has(envSecret)) {
+    if (isProd && envSecret.length < 32) {
+      throw new Error(
+        "JWT_SECRET di produksi wajib minimal 32 karakter acak yang kuat."
+      );
+    }
+    return new TextEncoder().encode(envSecret);
+  }
+
+  if (isProd) {
+    throw new Error(
+      "JWT_SECRET belum dikonfigurasi (atau masih memakai nilai default yang tidak aman). Set JWT_SECRET minimal 32 karakter di environment variables."
+    );
+  }
+
+  if (!globalForAuth.devEphemeralJwtSecret) {
+    globalForAuth.devEphemeralJwtSecret = randomBytes(32).toString("hex");
+  }
+  return new TextEncoder().encode(globalForAuth.devEphemeralJwtSecret);
+}
+
+export function passwordHashFingerprint(passwordHash: string): string {
+  return createHash("sha256").update(passwordHash).digest("hex").slice(0, 16);
+}
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -33,23 +75,34 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return timingSafeEqual(keyBuf, derivedBuf);
 }
 
-export async function signToken(payload: SessionUser): Promise<string> {
-  return new SignJWT({
+export async function signToken(
+  payload: SessionUser,
+  passwordHash?: string
+): Promise<string> {
+  const claims: Record<string, unknown> = {
     id: payload.id,
     name: payload.name,
     email: payload.email,
     role: payload.role,
     isVerified: payload.isVerified,
-  })
+  };
+  if (passwordHash) {
+    claims.ph = passwordHashFingerprint(passwordHash);
+  }
+  return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(getJwtSecret());
+    .sign(resolveJwtSecretBytes());
 }
 
-export async function verifyToken(token: string): Promise<SessionUser | null> {
+interface VerifiedJwtClaims extends SessionUser {
+  ph?: string;
+}
+
+export async function verifyToken(token: string): Promise<VerifiedJwtClaims | null> {
   try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
+    const { payload } = await jwtVerify(token, resolveJwtSecretBytes());
     if (!payload.id || !payload.email || !payload.role) return null;
     return {
       id: String(payload.id),
@@ -57,17 +110,59 @@ export async function verifyToken(token: string): Promise<SessionUser | null> {
       email: String(payload.email),
       role: String(payload.role) as SessionUser["role"],
       isVerified: Boolean(payload.isVerified),
+      ph: typeof payload.ph === "string" ? payload.ph : undefined,
     };
   } catch {
     return null;
   }
 }
 
+/**
+ * Mengambil sesi pengguna dengan validasi langsung ke database:
+ * - Perubahan peran (mis. admin/pedagang diturunkan) langsung berlaku seketika.
+ * - Perubahan password atau penghapusan akun langsung mencabut token lama.
+ */
 export async function getSessionUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(TOKEN_COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifyToken(token);
+  const claims = await verifyToken(token);
+  if (!claims) return null;
+
+  try {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: claims.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isVerified: true,
+        passwordHash: true,
+      },
+    });
+    if (!dbUser) return null;
+
+    // Jika token menyertakan sidik passwordHash dan password sudah diganti -> tolak sesi lama
+    if (claims.ph && claims.ph !== passwordHashFingerprint(dbUser.passwordHash)) {
+      return null;
+    }
+
+    const role = dbUser.role as SessionUser["role"];
+    if (role !== "VISITOR" && role !== "MERCHANT" && role !== "ADMIN") {
+      return null;
+    }
+
+    return {
+      id: dbUser.id,
+      name: dbUser.name,
+      email: dbUser.email,
+      role,
+      isVerified: dbUser.isVerified,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function requireRole(

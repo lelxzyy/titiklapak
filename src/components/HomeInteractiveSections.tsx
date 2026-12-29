@@ -14,7 +14,7 @@ export function QuickSearchBar({
   categories: Array<{ id: string; name: string; slug: string }>;
 }) {
   const router = useRouter();
-  const { t, lang, categoryName } = useLanguage();
+  const { t, categoryName } = useLanguage();
   const [query, setQuery] = useState("");
 
   function handleSubmit(e: React.FormEvent) {
@@ -25,9 +25,9 @@ export function QuickSearchBar({
 
   return (
     <div className="space-y-4">
-      <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch gap-3 max-w-3xl">
-        <div className="relative flex-1">
-          <Search className="w-5 h-5 text-ink-2 absolute left-4 top-1/2 -translate-y-1/2" />
+      <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch gap-3 w-full">
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-5 h-5 text-ink-2 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             id="home-quick-search"
             name="q"
@@ -36,40 +36,34 @@ export function QuickSearchBar({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("searchPlaceholderHome")}
             aria-label={t("searchAria")}
-            className="w-full h-13 pl-12 pr-4 rounded-full border-2 border-line bg-white text-[15px] font-medium placeholder:text-ink-2/60 focus:outline-none focus:border-sun"
+            className="w-full h-12 sm:h-13 pl-12 pr-4 rounded-full border-2 border-line bg-white text-ink text-sm sm:text-[15px] font-medium placeholder:text-ink-2/60 focus:outline-none focus:border-sun"
           />
         </div>
         <button
           type="submit"
-          className="h-13 px-7 rounded-full bg-sun text-ink border-2 border-ink font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform cursor-pointer shrink-0"
+          className="h-12 sm:h-13 px-7 rounded-full bg-sun text-ink border-2 border-ink text-sm sm:text-base font-extrabold shadow-[0_3px_0_#17352b] hover:-translate-y-px transition-transform cursor-pointer shrink-0 whitespace-nowrap"
         >
           {t("searchInSunmor")}
         </button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-bold text-white/80 mr-1">{t("popular")}</span>
-        {(lang === "en" ? ["food", "drinks", "clothes", "coffee"] : ["makanan", "minuman", "pakaian", "kopi"]).map((w) => (
-          <button
-            key={w}
-            type="button"
-            onClick={() => router.push(`/discover?q=${encodeURIComponent(w)}`)}
-            className="rounded-full border-2 border-[#ffe9b8]/50 text-[#ffe9b8] px-3.5 py-1 text-sm font-bold hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            {w}
-          </button>
-        ))}
-        {categories.slice(0, 3).map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => router.push(`/discover?category=${cat.slug}`)}
-            className="rounded-full border-2 border-[#ffe9b8]/50 text-[#ffe9b8] px-3.5 py-1 text-sm font-bold hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            {categoryName(cat.slug, cat.name)}
-          </button>
-        ))}
-      </div>
+      {categories.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs sm:text-sm font-semibold text-white/80 mr-1">
+            {t("popular")}
+          </span>
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => router.push(`/discover?category=${cat.slug}`)}
+              className="rounded-full border border-[#ffe9b8]/55 bg-white/5 text-[#ffe9b8] px-3.5 py-1.5 text-xs sm:text-sm font-semibold hover:bg-sun hover:text-ink hover:border-ink transition-colors cursor-pointer"
+            >
+              {categoryName(cat.slug, cat.name)}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -152,7 +146,7 @@ export function OpenNowGrid({ stands }: { stands: OpenStandItem[] }) {
         {enriched.map((stand) => (
           <div
             key={stand.code}
-            className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
+            className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
           >
             <StandCard stand={stand} />
           </div>

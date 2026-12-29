@@ -363,7 +363,7 @@ export function DiscoverClient({
                   {group.items.map((stand) => (
                     <div
                       key={stand.code}
-                      className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
+                      className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
                     >
                       <StandCard stand={stand} />
                     </div>
@@ -378,7 +378,7 @@ export function DiscoverClient({
             {filtered.map((stand) => (
               <div
                 key={stand.code}
-                className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
+                className="w-[45.5%] sm:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] shrink-0 snap-start flex"
               >
                 <StandCard stand={stand} />
               </div>
@@ -387,7 +387,7 @@ export function DiscoverClient({
         )
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
             {filtered.slice(0, visibleGridCount).map((stand) => (
               <StandCard key={stand.code} stand={stand} />
             ))}

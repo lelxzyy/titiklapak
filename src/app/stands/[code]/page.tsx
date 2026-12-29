@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Image from "next/image";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ensureSeeded, prisma } from "@/lib/db";
 import {
@@ -13,6 +15,7 @@ import { QuestCheckInButton } from "@/components/QuestCheckInButton";
 import { SunburstRadiate } from "@/components/DoodleAccents";
 import { VisitTracker } from "@/components/VisitTracker";
 import { T, CategoryName, ScheduleText, RelativeTimeText } from "@/lib/i18n";
+import { safeImageSrc } from "@/lib/validators";
 import {
   MapPin,
   Clock,
@@ -21,9 +24,66 @@ import {
   ArrowLeft,
   Navigation,
   Sparkles,
+  BadgeCheck,
+  ShieldAlert,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+  const { code } = await params;
+  await ensureSeeded();
+  const stand = await prisma.stand.findUnique({
+    where: { code: code.toUpperCase() },
+    include: {
+      category: true,
+      zone: true,
+      location: true,
+      products: { orderBy: { price: "asc" }, take: 1 },
+    },
+  });
+
+  if (!stand) {
+    return {
+      title: "Booth Tidak Ditemukan — TitikLapak",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const area = stand.location?.name ?? "Sunmor Jogja";
+  const priceHint =
+    stand.products.length > 0
+      ? ` Mulai ${formatIDR(stand.products[0].price)}.`
+      : "";
+  const title = `${stand.name} (${stand.code}) — ${area} | TitikLapak`;
+  const description = `${stand.category.name} di ${area} (${stand.zone.code}).${priceHint} ${stand.description}`.slice(
+    0,
+    160
+  );
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      images: stand.image
+        ? [{ url: stand.image, alt: `${stand.name} — TitikLapak` }]
+        : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: stand.image ? [stand.image] : undefined,
+    },
+  };
+}
 
 export default async function StandDetailPage({
   params,
@@ -77,11 +137,16 @@ export default async function StandDetailPage({
           <div className="min-w-0 lg:col-span-5 bg-[#FBF3DF] p-7 sm:p-10 flex items-center justify-center relative border-b-2 lg:border-b-0 lg:border-r-2 border-[#17352B] overflow-hidden">
             <SunburstRadiate className="w-72 h-72 sm:w-80 sm:h-80 text-[#17352B]/25 absolute pointer-events-none" />
             <div className="relative z-10 w-60 h-72 sm:w-72 sm:h-80 rounded-2xl border-2 border-[#17352B] bg-[#FFFDF7] p-2.5 shadow-[4px_4px_0_#17352B]">
-              <img
-                src={stand.image}
-                alt={stand.name}
-                className="w-full h-full object-cover rounded-xl border border-[#17352B]/40"
-              />
+              <div className="relative w-full h-full rounded-xl border border-[#17352B]/40 overflow-hidden">
+                <Image
+                  src={safeImageSrc(stand.image)}
+                  alt={stand.name}
+                  fill
+                  priority
+                  sizes="(max-width: 640px) 240px, 288px"
+                  className="object-cover"
+                />
+              </div>
               <div className="absolute -top-3 -right-3 rounded-full bg-[#C7432B] text-[#FFFDF7] border-2 border-[#17352B] px-3 py-1 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0_#17352B]">
                 <CategoryName slug={stand.category.slug} fallback={stand.category.name} />
               </div>
@@ -92,7 +157,20 @@ export default async function StandDetailPage({
           <div className="min-w-0 lg:col-span-7 bg-[#FFFDF7] p-5 sm:p-8 lg:p-9 flex flex-col justify-between gap-6">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <StandStatusBadge status={computed.status} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <StandStatusBadge status={computed.status} />
+                  {stand.isVerified ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#dff2e4] text-[#11603f] border border-[#17624A]/40 px-2.5 py-1 text-[11px] font-bold">
+                      <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
+                      <T k="verifiedBoothBadge" />
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#fff0c2] text-[#7a5600] border border-[#9a5608]/40 px-2.5 py-1 text-[11px] font-bold">
+                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                      <T k="unverifiedBoothBadge" />
+                    </span>
+                  )}
+                </div>
                 <span className="text-xs font-semibold text-[#17352B]/70 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   <T k="updatedPrefix" /> <RelativeTimeText ago={computed.updatedAgo} />
@@ -186,6 +264,8 @@ export default async function StandDetailPage({
                 <QuestCheckInButton
                   standCode={stand.code}
                   standName={stand.name}
+                  standLat={stand.lat}
+                  standLng={stand.lng}
                   zoneId={stand.zone.id}
                   zoneCode={stand.zone.code}
                   zoneName={stand.zone.name}
@@ -217,12 +297,13 @@ export default async function StandDetailPage({
                 key={product.id}
                 className="bg-[#FFFDF7] border-2 border-[#17352B] rounded-2xl shadow-[0_4px_0_rgba(23,53,43,0.85)] flex flex-col overflow-hidden"
               >
-                <div className="relative h-44 sm:h-48 border-b-2 border-[#17352B] bg-[#FBF3DF]">
-                  <img
-                    src={product.image}
+                <div className="relative h-44 sm:h-48 border-b-2 border-[#17352B] bg-[#FBF3DF] overflow-hidden">
+                  <Image
+                    src={safeImageSrc(product.image)}
                     alt={product.name}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover"
                   />
                   <div className="absolute top-3 left-3">
                     <StockStatusBadge

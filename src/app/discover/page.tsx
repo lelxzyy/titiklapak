@@ -1,5 +1,12 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { MapPin } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Katalog Booth UMKM Sunmor Jogja",
+  description:
+    "Cari dan filter booth kuliner, minuman, fashion, aksesoris, dan kerajinan di 6 kawasan Sunmor Jogja lengkap dengan kode stand, harga, dan status buka.",
+};
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
@@ -123,8 +130,34 @@ export default async function DiscoverPage({
         </div>
 
         <div className="mt-12 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+            <div className="min-w-0 md:col-span-6">
+              <SpinLapakWidget stands={enriched} />
+            </div>
+            <div className="min-w-0 md:col-span-6 bg-leaf text-white border-2 border-ink rounded-3xl shadow-[0_4px_0_#17352b] p-5 sm:p-7 flex flex-col justify-between gap-5">
+              <div className="space-y-3">
+                <span className="inline-block rounded-full border-2 border-ink bg-sun text-ink px-3 py-0.5 text-[11px] font-black uppercase tracking-wider">
+                  <T k="questBannerBadge" />
+                </span>
+                <h3 className="font-display text-2xl sm:text-3xl font-black leading-[1.08] tracking-tight">
+                  <T k="questBannerTitle" />
+                </h3>
+                <p className="text-xs sm:text-sm text-[#e9f0e6] leading-relaxed">
+                  <T k="questBannerDesc" />
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  href="/quest"
+                  className="inline-flex items-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-6 py-3 text-xs font-extrabold uppercase tracking-[0.1em] hover:bg-card transition-colors whitespace-nowrap"
+                >
+                  <T k="questBannerCta" />
+                </Link>
+              </div>
+            </div>
+          </div>
+
           <BudgetHunterWidget locations={locations} />
-          <SpinLapakWidget stands={enriched} />
         </div>
       </section>
     </Shell>

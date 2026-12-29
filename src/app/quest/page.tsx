@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { getSessionUser } from "@/lib/auth";
+
+export const metadata: Metadata = {
+  title: "Pasar Quest — Stempel Digital Sunmor Jogja",
+  description:
+    "Check-in di booth UMKM lintas zona Sunmor Jogja dengan verifikasi GPS, kumpulkan stempel digital, dan unduh kartu Penakluk Sunmor untuk IG Story.",
+};
 import { ensureSeeded, prisma } from "@/lib/db";
 import { Shell } from "@/components/Shell";
 import { QuestClient } from "@/components/QuestClient";

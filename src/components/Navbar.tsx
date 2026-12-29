@@ -111,8 +111,11 @@ export function Navbar() {
     try { window.sessionStorage.removeItem("titiklapak-user"); } catch {}
     setUser(null);
     setMobileOpen(false);
-    router.push("/");
-    router.refresh();
+    if (pathname === "/") {
+      router.refresh();
+    } else {
+      router.replace("/");
+    }
   }
 
   const dashboardHref =
@@ -450,15 +453,17 @@ export function Navbar() {
                   <ChevronRight className="w-4 h-4 shrink-0" />
                 </Link>
 
-                <Link
-                  href="/register"
-                  tabIndex={mobileOpen ? 0 : -1}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-5 py-3 font-semibold shadow-[0_3px_0_#17352b] active:translate-y-px transition-transform"
-                >
-                  <Store className="w-4 h-4" /> {t("registerBoothUmkm")}
-                  <ChevronRight className="w-4 h-4" />
-                </Link>
+                {!user && (
+                  <Link
+                    href="/register"
+                    tabIndex={mobileOpen ? 0 : -1}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-5 py-3 font-semibold shadow-[0_3px_0_#17352b] active:translate-y-px transition-transform"
+                  >
+                    <Store className="w-4 h-4" /> {t("registerBoothUmkm")}
+                    <ChevronRight className="w-4 h-4" />
+                  </Link>
+                )}
 
                 {user ? (
                   <div className="grid grid-cols-2 gap-2.5">
