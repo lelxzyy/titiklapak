@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ensureSeeded, prisma } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Peta Zona & Rute Jalan Kaki 6 Kawasan Sunmor Jogja",
@@ -27,6 +28,8 @@ export default async function MapPage({
 }) {
   const { stand, location, stops, lat, lng, quest } = await searchParams;
   await ensureSeeded();
+  // Mode Quest di peta hanya untuk akun yang login; tamu tetap mendapat rutenya
+  const questMode = quest === "1" && Boolean(await getSessionUser());
 
   const initialStopCodes = stops
     ? stops
@@ -91,7 +94,7 @@ export default async function MapPage({
         initialLocationSlug={location ?? null}
         initialStopCodes={initialStopCodes}
         initialUserPosition={initialUserPosition}
-        questMode={quest === "1"}
+        questMode={questMode}
       />
     </Shell>
   );

@@ -8,6 +8,7 @@ import { Shell } from "@/components/Shell";
 import { clearBookmarkCache } from "@/components/BookmarkButton";
 import { useLanguage } from "@/lib/i18n";
 import { Loader2, Eye, EyeOff, ShieldAlert } from "lucide-react";
+import { sanitizeSafeNextPath } from "@/lib/validators";
 
 function formatCountdown(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -78,7 +79,10 @@ export default function RegisterPage() {
       try {
         window.sessionStorage.removeItem("titiklapak-user");
       } catch {}
-      router.replace(data.user.role === "MERCHANT" ? "/merchant" : "/");
+      const next = sanitizeSafeNextPath(
+        new URLSearchParams(window.location.search).get("next")
+      );
+      router.replace(data.user.role === "MERCHANT" ? "/merchant" : next ?? "/");
     } catch {
       setError(t("networkError"));
       setLoading(false);

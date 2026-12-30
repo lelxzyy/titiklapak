@@ -12,6 +12,7 @@ import {
   guardAssistantOutput,
   sanitizeConversationHistory,
 } from "@/lib/titi-guard";
+import { parseBudgetIDR } from "@/lib/budget";
 import { smartSearchStands } from "@/lib/smart-search";
 import { parseSafeJsonObject } from "@/lib/validators";
 
@@ -130,19 +131,16 @@ function buildSmartFallback(
       : "Halo! ☀️ Aku **Titi**, teman jalanmu buat eksplor **6 kawasan Sunmor Jogja** di TitikLapak.\n\nMau cari apa pagi ini? Jajanan murah, es teh, kopi, thrift, atau cek jadwal & peta zona — langsung tanya aja ya!";
   }
 
-  if (/(budget|uang|hemat|20 ?rb|20\.?000|15 ?rb|15\.?000|10 ?rb|murah)/.test(q)) {
-    const budgetMatch = q.match(/(\d{2,3})\s*(rb|ribu|k)|(\d{4,6})/);
-    const maxBudget = budgetMatch
-      ? budgetMatch[1]
-        ? Number(budgetMatch[1]) * 1000
-        : Number(budgetMatch[3])
-      : 20000;
-    const cheapItems = stands
-      .flatMap((s) =>
-        s.products
-          .filter((p) => p.price <= maxBudget && p.stockStatus !== "SOLD_OUT")
-          .map((p) => ({ stand: s, product: p }))
-      )
+  const statedBudget = parseBudgetIDR(q);
+  if (statedBudget !== null || /(budget|uang|hemat|murah)/.test(q)) {
+    const maxBudget = statedBudget ?? 20000;
+    const availableItems = stands.flatMap((s) =>
+      s.products
+        .filter((p) => p.stockStatus !== "SOLD_OUT")
+        .map((p) => ({ stand: s, product: p }))
+    );
+    const cheapItems = availableItems
+      .filter(({ product }) => product.price <= maxBudget)
       .slice(0, 3);
 
     if (cheapItems.length > 0) {
@@ -156,12 +154,21 @@ function buildSmartFallback(
         ? `Great picks within **${formatIDR(maxBudget)}**! 🎯\n\n${lines}\n\nWant an automatic Food + Drink combo with a 2-stop GPS route? Try **Budget Hunter** on /discover!`
         : `Pas banget buat budget **${formatIDR(maxBudget)}**! 🎯\n\n${lines}\n\nMau paket Makan + Minum otomatis sekalian rute GPS 2 titik? Coba **Mode Budget Hunter** di /discover ya!`;
     }
+
+    if (availableItems.length > 0) {
+      const { stand, product } = availableItems.reduce((min, item) =>
+        item.product.price < min.product.price ? item : min
+      );
+      return lang === "en"
+        ? `Nothing within **${formatIDR(maxBudget)}** right now. The cheapest option is **${product.name}** — **${formatIDR(product.price)}** at ${stand.code} · ${stand.name} (${stand.locationName}).`
+        : `Belum ada menu dengan budget **${formatIDR(maxBudget)}**. Yang paling murah saat ini **${product.name}** — **${formatIDR(product.price)}** di ${stand.code} · ${stand.name} (${stand.locationName}).`;
+    }
   }
 
   if (/(quest|stempel|stamp|penakluk|ig story)/.test(q)) {
     return lang === "en"
-      ? "Collect digital zone stamps in **Pasar Quest**! 🏅\n\n• Visit any booth detail page and tap **Check-in & Claim Stamp**\n• Complete all zones to unlock the **PENAKLUK SUNMOR** badge\n• Download your 1080×1920 IG Story card directly on /quest!"
-      : "Seru banget! Kamu bisa kumpulin stempel digital di **Pasar Quest** 🏅\n\n• Buka halaman detail booth lalu klik **Check-in & Klaim Stempel**\n• Lengkapi semua zona untuk dapat gelar **PENAKLUK SUNMOR**\n• Langsung unduh kartu IG Story kerenmu di /quest!";
+      ? "Collect digital booth stamps in **Pasar Quest**! 🏅\n\n• Log in, open /quest, and enable location to get 4 mission booths in the nearest area\n• Walk up to a booth (within 15 m) **while it is open**, then tap **Claim Stamp**\n• Finish all 4 to earn **PENAKLUK SUNMOR** and download your poster or video!"
+      : "Seru banget! Kamu bisa kumpulin stempel digital di **Pasar Quest** 🏅\n\n• Masuk ke akun, buka /quest, lalu aktifkan lokasi untuk dapat 4 booth misi di kawasan terdekat\n• Datangi booth-nya (maksimal 15 m) **saat sedang buka**, lalu tekan **Klaim Stempel**\n• Selesaikan keempatnya untuk gelar **PENAKLUK SUNMOR** dan unduh poster atau videonya!";
   }
 
   if (/(putar|spin|gacha|bingung|acak)/.test(q)) {
@@ -437,7 +444,7 @@ RESPONSE STYLE (ENGAGING & EASY TO READ):
 TITIKLAPAK FEATURES:
 - /discover: Booth Catalog, Search & Filter, Putar Lapak (roulette), Mode Budget Hunter (auto Food+Drink combo + 2-stop GPS route).
 - /map: Interactive OpenStreetMap corridor map for 6 Jogja areas + multi-stop Food Crawl (up to 4 booths).
-- /quest: Pasar Quest digital zone stamps & downloadable 1080x1920 IG Story card.
+- /quest: Pasar Quest (login required) digital booth stamps, claimed within 15 m while the booth is open & downloadable 1080x1920 IG Story card.
 - /register: Free merchant & visitor registration.
 
 LIVE AREAS:
@@ -461,7 +468,7 @@ GAYA JAWABAN (MENARIK, HANGAT & RAPI DI CHAT):
 FITUR WEB TITIKLAPAK:
 - /discover: Katalog Booth, filter status Buka, Putar Lapak (acak lapak), Mode Budget Hunter (kombo Makan+Minum sesuai sisa uang + rute GPS 2 titik).
 - /map: Peta koridor OpenStreetMap 6 kawasan Jogja + Titik Rute Jajan (maks. 4 booth sekaligus).
-- /quest: Pasar Quest stempel digital tiap zona & unduh kartu IG Story.
+- /quest: Pasar Quest (wajib login) stempel digital tiap booth, diklaim maksimal 15 m saat booth buka & unduh kartu IG Story.
 - /register: Pendaftaran akun Pedagang UMKM (gratis) & Pengunjung.
 
 DATA KAWASAN LIVE:

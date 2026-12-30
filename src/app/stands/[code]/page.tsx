@@ -49,7 +49,7 @@ export async function generateMetadata({
 
   if (!stand) {
     return {
-      title: "Booth Tidak Ditemukan — TitikLapak",
+      title: "Booth Tidak Ditemukan",
       robots: { index: false, follow: false },
     };
   }
@@ -59,7 +59,9 @@ export async function generateMetadata({
     stand.products.length > 0
       ? ` Mulai ${formatIDR(stand.products[0].price)}.`
       : "";
-  const title = `${stand.name} (${stand.code}) — ${area} | TitikLapak`;
+  const title = `${stand.name} (${stand.code}) — ${area}`;
+  // Template layout menambah "| TitikLapak" hanya untuk <title>, tidak untuk OG/Twitter
+  const socialTitle = `${title} | TitikLapak`;
   const description = `${stand.category.name} di ${area} (${stand.zone.code}).${priceHint} ${stand.description}`.slice(
     0,
     160
@@ -69,7 +71,7 @@ export async function generateMetadata({
     title,
     description,
     openGraph: {
-      title,
+      title: socialTitle,
       description,
       type: "website",
       images: stand.image
@@ -78,7 +80,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: socialTitle,
       description,
       images: stand.image ? [stand.image] : undefined,
     },
@@ -263,12 +265,8 @@ export default async function StandDetailPage({
               <div className="pt-3 border-t border-dashed border-[#E3D3AE]">
                 <QuestCheckInButton
                   standCode={stand.code}
-                  standName={stand.name}
                   standLat={stand.lat}
                   standLng={stand.lng}
-                  zoneId={stand.zone.id}
-                  zoneCode={stand.zone.code}
-                  zoneName={stand.zone.name}
                 />
               </div>
             </div>

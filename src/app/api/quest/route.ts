@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { saveQuestStamp } from "@/lib/quest-stamp-store";
+import { getClientIp, isRateLimited, recordRateLimitHit } from "@/lib/rate-limit";
+import { computeStandStatus } from "@/lib/stand-status";
 import {
   asStrictString,
   parseSafeJsonObject,
@@ -46,20 +49,34 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const user = await getSessionUser();
-    if (!user) {
+    const rateKey = `quest-claim:${getClientIp(req)}`;
+    if (isRateLimited(rateKey, 30)) {
       return NextResponse.json(
-        { error: "Masuk dulu untuk menyimpan stempel ke akun." },
-        { status: 401 }
+        { error: "Terlalu banyak percobaan klaim. Tunggu sebentar ya." },
+        { status: 429, headers: { "Retry-After": "60" } }
       );
     }
+    recordRateLimitHit(rateKey, 60_000);
 
+    const user = await getSessionUser();
     await ensureSeeded();
     const parsed = await parseSafeJsonObject(req, 4_096);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }
     const body = parsed.data;
+    const isEn = body.lang === "en";
+    if (!user) {
+      return NextResponse.json(
+        {
+          error: isEn
+            ? "Log in first to play Pasar Quest and claim stamps."
+            : "Masuk dulu untuk main Pasar Quest dan klaim stempel.",
+          code: "LOGIN_REQUIRED",
+        },
+        { status: 401 }
+      );
+    }
     const standCode = (asStrictString(body.standCode) ?? "").trim().toUpperCase();
     const lat = Number(body.lat);
     const lng = Number(body.lng);
@@ -79,8 +96,9 @@ export async function POST(req: Request) {
     ) {
       return NextResponse.json(
         {
-          error:
-            "Aktifkan izin lokasi terlebih dahulu untuk mengklaim stempel.",
+          error: isEn
+            ? "Enable location access first to claim a stamp."
+            : "Aktifkan izin lokasi terlebih dahulu untuk mengklaim stempel.",
           code: "GPS_REQUIRED",
         },
         { status: 400 }
@@ -94,7 +112,7 @@ export async function POST(req: Request) {
 
     if (!stand) {
       return NextResponse.json(
-        { error: "Booth tidak ditemukan." },
+        { error: isEn ? "Booth not found." : "Booth tidak ditemukan." },
         { status: 404 }
       );
     }
@@ -111,8 +129,9 @@ export async function POST(req: Request) {
       if (proximity.code === "LOW_ACCURACY") {
         return NextResponse.json(
           {
-            error:
-              "Sinyal lokasi belum stabil. Coba lagi saat kamu berada di ruang terbuka depan stand.",
+            error: isEn
+              ? "Location signal is not steady yet. Try again outside in front of the booth."
+              : "Sinyal lokasi belum stabil. Coba lagi saat kamu berada di ruang terbuka depan stand.",
             code: "LOW_ACCURACY",
             distanceMeters: proximity.distanceMeters,
             accuracyMeters: proximity.accuracyMeters,
@@ -125,7 +144,9 @@ export async function POST(req: Request) {
       const distLabel = formatMetersLabel(proximity.distanceMeters ?? 0);
       return NextResponse.json(
         {
-          error: `Kamu masih berjarak ${distLabel} dari stand ini. Mendekatlah tepat ke depan stand untuk mengklaim stempel.`,
+          error: isEn
+            ? `You are still ${distLabel} away. Move right in front of the booth to claim the stamp.`
+            : `Kamu masih berjarak ${distLabel} dari stand ini. Mendekatlah tepat ke depan stand untuk mengklaim stempel.`,
           code: "TOO_FAR",
           distanceMeters: proximity.distanceMeters,
           maxDistanceMeters: MAX_STAMP_RADIUS_METERS,
@@ -136,42 +157,30 @@ export async function POST(req: Request) {
 
     const distanceMeters = proximity.distanceMeters ?? 0;
 
-    const existing = await prisma.questStamp.findUnique({
-      where: {
-        userId_zoneId: {
-          userId: user.id,
-          zoneId: stand.zoneId,
+    const status = computeStandStatus(stand);
+    if (!status.isOpenNow) {
+      return NextResponse.json(
+        {
+          error: isEn
+            ? `${stand.name} is not open right now. Stamps can only be claimed while the booth is open.`
+            : `${stand.name} sedang tidak buka. Stempel hanya bisa diklaim saat booth buka.`,
+          code: "STAND_CLOSED",
+          status: status.status,
         },
-      },
-    });
-
-    if (existing) {
-      return NextResponse.json({
-        alreadyCollected: true,
-        stamp: existing,
-        zone: stand.zone,
-        distanceMeters,
-      });
+        { status: 409 }
+      );
     }
 
-    const stamp = await prisma.questStamp.create({
-      data: {
-        userId: user.id,
-        zoneId: stand.zoneId,
-        standCode: stand.code,
-        standName: stand.name,
-      },
-      include: { zone: true },
-    });
+    const { stamp, alreadyCollected } = await saveQuestStamp(user.id, stand);
 
     return NextResponse.json(
       {
-        alreadyCollected: false,
+        alreadyCollected,
         stamp,
         zone: stand.zone,
         distanceMeters,
       },
-      { status: 201 }
+      { status: alreadyCollected ? 200 : 201 }
     );
   } catch (err) {
     console.error("POST /api/quest error:", err);

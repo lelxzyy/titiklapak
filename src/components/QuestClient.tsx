@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   Award,
   CheckCircle2,
@@ -33,10 +34,9 @@ import {
   type QuestLocationOption,
   type QuestStandOption,
 } from "@/lib/quest-mission";
-import type { GuestStamp } from "./QuestCheckInButton";
+import { claimQuestStamp } from "@/lib/quest-claim";
 import { QuestReelStudio } from "./QuestReelStudio";
 
-const GUEST_STAMPS_KEY = "titik_lapak_guest_stamps";
 const MISSION_STORAGE_KEY = "titik_lapak_daily_mission_v2";
 
 interface ServerStamp {
@@ -51,7 +51,6 @@ interface StoredMission {
   dateKey: string;
   locationSlug: string;
   standCodes: string[];
-  claimedStandCodes: string[];
 }
 
 interface LiveCoords {
@@ -71,12 +70,7 @@ function readStoredMission(): StoredMission | null {
       typeof parsed.locationSlug === "string" &&
       Array.isArray(parsed.standCodes)
     ) {
-      return {
-        ...parsed,
-        claimedStandCodes: Array.isArray(parsed.claimedStandCodes)
-          ? parsed.claimedStandCodes
-          : [],
-      };
+      return parsed;
     }
   } catch {
     // ignore corrupted storage
@@ -96,15 +90,16 @@ export function QuestClient({
   locations = [],
   stands = [],
   serverStamps = [],
-  userName = null,
+  userName,
 }: {
   locations?: QuestLocationOption[];
   stands?: QuestStandOption[];
   serverStamps?: ServerStamp[];
-  userName?: string | null;
+  userName: string;
 }) {
   const { lang, categoryName } = useLanguage();
   const isEn = lang === "en";
+  const router = useRouter();
 
   const [gpsState, setGpsState] = useState<
     "idle" | "requesting" | "active" | "denied"
@@ -154,7 +149,6 @@ export function QuestClient({
         const validCodes = stored.standCodes.filter((c) => standByCode.has(c));
         if (validCodes.length > 0) {
           setMissionCodes(validCodes);
-          setClaimedCodes(stored.claimedStandCodes);
           return;
         }
       }
@@ -166,12 +160,10 @@ export function QuestClient({
       );
       const codes = picked.map((s) => s.code);
       setMissionCodes(codes);
-      setClaimedCodes([]);
       saveStoredMission({
         dateKey: todayKey,
         locationSlug: locSlug,
         standCodes: codes,
-        claimedStandCodes: [],
       });
     },
     [stands, standByCode]
@@ -398,63 +390,22 @@ export function QuestClient({
         return;
       }
 
-      const res = await fetch("/api/quest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          standCode: stand.code,
-          lat,
-          lng,
-          accuracy,
-        }),
+      const result = await claimQuestStamp({
+        standCode: stand.code,
+        lat,
+        lng,
+        accuracy,
+        lang,
       });
-
-      if (res.status === 403 || res.status === 400) {
-        const errData = await res.json().catch(() => ({}));
-        setFeedback({
-          type: "error",
-          text:
-            errData.error ||
-            (isEn
-              ? "Location verification failed. Stand right in front of the booth."
-              : "Verifikasi jarak gagal. Pastikan kamu berada tepat di depan stand."),
-        });
-        setClaimingCode(null);
+      if (!result.ok) {
+        setFeedback({ type: "error", text: result.error });
         return;
       }
 
-      // Simpan ke misi hari ini & kompatibilitas guest stamps
-      setClaimedCodes((prev) => {
-        const next = prev.includes(stand.code) ? prev : [...prev, stand.code];
-        if (activeLocationSlug) {
-          saveStoredMission({
-            dateKey: getTodayMissionDateKey(),
-            locationSlug: activeLocationSlug,
-            standCodes: missionCodes,
-            claimedStandCodes: next,
-          });
-        }
-        return next;
-      });
-
-      try {
-        const raw = localStorage.getItem(GUEST_STAMPS_KEY);
-        const list: GuestStamp[] = raw ? JSON.parse(raw) : [];
-        if (!list.some((g) => g.standCode === stand.code)) {
-          list.push({
-            zoneId: stand.zoneId,
-            zoneCode: stand.zoneCode,
-            zoneName: stand.zoneName,
-            standCode: stand.code,
-            standName: stand.name,
-            verifiedDistanceMeters: check.distanceMeters ?? 0,
-            createdAt: new Date().toISOString(),
-          });
-          localStorage.setItem(GUEST_STAMPS_KEY, JSON.stringify(list));
-        }
-      } catch {
-        // ignore
-      }
+      setClaimedCodes((prev) =>
+        prev.includes(stand.code) ? prev : [...prev, stand.code]
+      );
+      router.refresh();
 
       setFeedback({
         type: "success",
@@ -678,6 +629,7 @@ export function QuestClient({
             <span>{feedback.text}</span>
           </div>
         )}
+
       </div>
 
       {/* 4 Random Mission Stand Cards — 1 col mobile, 2x2 balanced grid on iPad/Tablet & Desktop */}
@@ -757,6 +709,14 @@ export function QuestClient({
                         ? ` · ${isEn ? "From" : "Mulai"} ${formatIDR(stand.minPrice)}`
                         : ""}
                     </p>
+
+                    {!isStamped && stand.isOpenNow === false && (
+                      <p className="text-xs font-bold text-brick">
+                        {isEn
+                          ? "Not open now — stamp available during opening hours"
+                          : "Sedang tidak buka — stempel bisa diklaim saat jam buka"}
+                      </p>
+                    )}
 
                     {/* Live Distance Indicator */}
                     {!isStamped && distMeters !== null && (
@@ -852,7 +812,7 @@ export function QuestClient({
         lang={lang}
         badgeTitle={badgeTitle}
         defaultExplorerName={
-          userName ?? (isEn ? "Sunmor Explorer" : "Penjelajah Sunmor")
+          userName
         }
         defaultLocationLabel={activeMeta.shortName}
         collectedCount={completedCount}

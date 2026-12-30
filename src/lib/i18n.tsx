@@ -284,7 +284,10 @@ const id = {
   checkInClaim: "Check-in & Klaim Stempel {code}",
   viewPasarQuest: "Lihat Pasar Quest →",
   stampSavedAccount: "Stempel {code} tersimpan ke akun!",
-  stampClaimedGuest: "Stempel {code} diklaim! Lihat di halaman Quest.",
+  stampLoginRequired: "Masuk untuk klaim stempel",
+  questLoginTitle: "Masuk Dulu untuk Mulai Quest",
+  questLoginDesc:
+    "Stempelmu disimpan di akun, jadi tetap aman walau kamu ganti HP.",
 
   // Halaman Tersimpan (/saved)
   savedEyebrow: "FAVORITMU",
@@ -381,8 +384,10 @@ const id = {
   nearestBooth: "Booth terdekat: {code} – {name}",
   boothList: "Daftar booth ({n})",
   legendOpen: "Buka",
-  legendSoonMoved: "Segera / Pindah",
+  legendNotOpenYet: "Belum buka",
   legendClosed: "Tutup",
+  legendOnBreak: "Libur",
+  legendMoved: "Pindah",
   nearestShort: "terdekat {code} ({n} m)",
   useMyGps: "Gunakan lokasi saya",
   arrived: "Kamu sudah sampai di booth tujuan!",
@@ -836,7 +841,10 @@ const en: Record<DictKey, string> = {
   checkInClaim: "Check-in & Claim {code} Stamp",
   viewPasarQuest: "View Pasar Quest →",
   stampSavedAccount: "{code} stamp saved to your account!",
-  stampClaimedGuest: "{code} stamp claimed! View it on the Quest page.",
+  stampLoginRequired: "Log in to claim stamps",
+  questLoginTitle: "Log In to Start Your Quest",
+  questLoginDesc:
+    "Your stamps are saved to your account, so you keep them even on a new phone.",
 
   // Saved Page (/saved)
   savedEyebrow: "YOUR FAVORITES",
@@ -932,8 +940,10 @@ const en: Record<DictKey, string> = {
   nearestBooth: "Nearest booth: {code} – {name}",
   boothList: "Booth list ({n})",
   legendOpen: "Open",
-  legendSoonMoved: "Soon / Moved",
+  legendNotOpenYet: "Not open yet",
   legendClosed: "Closed",
+  legendOnBreak: "On break",
+  legendMoved: "Moved",
   nearestShort: "nearest {code} ({n} m)",
   useMyGps: "Use my location",
   arrived: "You've arrived at the booth!",

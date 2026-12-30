@@ -7,6 +7,7 @@ import {
   guardAssistantOutput,
   sanitizeConversationHistory,
 } from "../src/lib/titi-guard";
+import { parseBudgetIDR } from "../src/lib/budget";
 import {
   clearRateLimit,
   formatRetryDuration,
@@ -760,4 +761,38 @@ test("findNearestLocation detects closest Sunmor area and generateLocationQuestM
   assert.ok(mission.every((m) => m.locationSlug === "sunmor-ugm"));
   // Mewakili semua 4 zona berbeda di Sunmor UGM
   assert.equal(new Set(mission.map((m) => m.zoneCode)).size, 4);
+});
+
+test("parseBudgetIDR membaca nominal satu digit, satuan, dan pemisah ribuan", () => {
+  const cases: Array<[string, number | null]> = [
+    ["jajan budget 5 ribu", 5000],
+    ["Rekomendasi jajan budget 20 ribu", 20000],
+    ["yang 7,5rb ada?", 7500],
+    ["snacks under 15k", 15000],
+    ["Recommend snacks under Rp 20.000", 20000],
+    ["uang 7500 dapat apa", 7500],
+    ["budget 100.000 buat berempat", 100000],
+    ["jajan murah buat 4 orang", null],
+    ["stok SM-B012 berapa", null],
+    ["buka jam 06.00 ya", null],
+  ];
+  for (const [text, expected] of cases) {
+    assert.equal(parseBudgetIDR(text), expected, text);
+  }
+});
+
+test("generateLocationQuestMission mengutamakan booth yang sedang buka", () => {
+  const make = (code: string, isOpenNow: boolean): QuestStandOption => ({
+    code, name: code, image: "", categoryName: "Makanan", categorySlug: "food", minPrice: null,
+    lat: -7.77, lng: 110.38, zoneId: "za", zoneCode: "ZONA-A", zoneName: "Zona A",
+    locationId: "1", locationSlug: "sunmor-ugm", locationName: "Sunmor UGM", isOpenNow,
+  });
+  const open = ["A1", "A2", "A3", "A4"].map((c) => make(c, true));
+  const closed = ["B1", "B2", "B3", "B4"].map((c) => make(c, false));
+
+  const mission = generateLocationQuestMission([...closed, ...open], "sunmor-ugm", 4);
+  assert.deepEqual(mission.map((m) => m.code).sort(), ["A1", "A2", "A3", "A4"]);
+
+  // Saat hampir semua tutup, misi tetap tampil penuh
+  assert.equal(generateLocationQuestMission([...closed, open[0]], "sunmor-ugm", 4).length, 4);
 });

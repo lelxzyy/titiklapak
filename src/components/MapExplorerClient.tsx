@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   Search,
   Navigation,
@@ -33,6 +34,7 @@ import {
   type LatLng,
 } from "@/lib/sunmor-graph";
 import { getLocationMeta } from "@/lib/locations-meta";
+import { claimQuestStamp } from "@/lib/quest-claim";
 import { smartSearchStands } from "@/lib/smart-search";
 import { safeImageSrc } from "@/lib/validators";
 import {
@@ -186,6 +188,7 @@ export function MapExplorerClient({
   const hasCenteredLiveGpsRef = useRef(false);
 
   // Pasar Quest in-map stamp sync state (agar tidak perlu bolak-balik ke /quest saat jalan)
+  const router = useRouter();
   const [questClaimedCodes, setQuestClaimedCodes] = useState<string[]>([]);
   const [questClaimBusy, setQuestClaimBusy] = useState(false);
   const [questToast, setQuestToast] = useState<string | null>(null);
@@ -622,20 +625,15 @@ export function MapExplorerClient({
     if (!questMode) return;
     let active = true;
 
-    Promise.resolve().then(() => {
-      if (!active) return;
-      try {
-        const raw = localStorage.getItem("titik_lapak_daily_mission_v2");
-        if (raw) {
-          const parsed = JSON.parse(raw) as { claimedStandCodes?: string[] };
-          if (Array.isArray(parsed.claimedStandCodes)) {
-            setQuestClaimedCodes(parsed.claimedStandCodes);
-          }
-        }
-      } catch {
-        // ignore
-      }
-    });
+    fetch("/api/quest")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setQuestClaimedCodes(
+          data.stamps.map((s: { standCode: string }) => s.standCode)
+        );
+      })
+      .catch(() => {});
 
     // Pantau GPS real-time secara diam-diam saat di mode Quest agar tombol stempel otomatis muncul di <= 15m
     if (typeof navigator !== "undefined" && navigator.geolocation) {
@@ -739,55 +737,22 @@ export function MapExplorerClient({
         return;
       }
 
-      const res = await fetch("/api/quest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ standCode: stand.code, lat, lng, accuracy }),
+      const result = await claimQuestStamp({
+        standCode: stand.code,
+        lat,
+        lng,
+        accuracy,
+        lang,
       });
-      if (res.status === 403 || res.status === 400) {
-        const errData = await res.json().catch(() => ({}));
-        setQuestToast(errData.error || "Verifikasi jarak gagal.");
+      if (!result.ok) {
+        setQuestToast(result.error);
         return;
       }
 
-      setQuestClaimedCodes((prev) => {
-        const next = prev.includes(stand.code) ? prev : [...prev, stand.code];
-        try {
-          const raw = localStorage.getItem("titik_lapak_daily_mission_v2");
-          if (raw) {
-            const parsed = JSON.parse(raw) as {
-              dateKey: string;
-              locationSlug: string;
-              standCodes: string[];
-              claimedStandCodes?: string[];
-            };
-            const merged = Array.from(
-              new Set([...(parsed.claimedStandCodes ?? []), stand.code])
-            );
-            localStorage.setItem(
-              "titik_lapak_daily_mission_v2",
-              JSON.stringify({ ...parsed, claimedStandCodes: merged })
-            );
-          }
-          const guestRaw = localStorage.getItem("titik_lapak_guest_stamps");
-          const guestList = guestRaw ? JSON.parse(guestRaw) : [];
-          if (!guestList.some((g: { standCode: string }) => g.standCode === stand.code)) {
-            guestList.push({
-              zoneId: stand.zone.code,
-              zoneCode: stand.zone.code,
-              zoneName: stand.zone.name,
-              standCode: stand.code,
-              standName: stand.name,
-              verifiedDistanceMeters: check.distanceMeters ?? 0,
-              createdAt: new Date().toISOString(),
-            });
-            localStorage.setItem("titik_lapak_guest_stamps", JSON.stringify(guestList));
-          }
-        } catch {
-          // ignore
-        }
-        return next;
-      });
+      setQuestClaimedCodes((prev) =>
+        prev.includes(stand.code) ? prev : [...prev, stand.code]
+      );
+      router.refresh();
 
       setQuestToast(
         lang === "en"
@@ -1583,7 +1548,7 @@ export function MapExplorerClient({
           youAreHereLabel={t("youAreHere")}
         />
 
-        {/* Floating Map Legend (Top Right) */}
+        {/* Floating Map Legend (Top Right) — warna mengikuti colorHex di stand-status.ts */}
         <div className="hidden lg:flex absolute top-3 right-3 z-10 rounded-full bg-[#FFFDF7] border-[1.5px] border-[#17352B] px-3.5 py-2 gap-3 text-[10px] font-bold uppercase editorial-shadow-sm">
           <span className="flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-[#17624A] border border-[#17352B]" />
@@ -1591,11 +1556,19 @@ export function MapExplorerClient({
           </span>
           <span className="flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-[#F2A81D] border border-[#17352B]" />
-            {t("legendSoonMoved")}
+            {t("legendNotOpenYet")}
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#D97C06] border border-[#17352B]" />
+            {t("legendClosed")}
           </span>
           <span className="flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-[#C7432B] border border-[#17352B]" />
-            {t("legendClosed")}
+            {t("legendOnBreak")}
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#7A4FA3] border border-[#17352B]" />
+            {t("legendMoved")}
           </span>
         </div>
 

@@ -12,6 +12,12 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const standId = searchParams.get("standId");
+    if (standId && !isValidObjectId(standId)) {
+      return NextResponse.json(
+        { error: "ID booth tidak valid." },
+        { status: 400 }
+      );
+    }
     const products = await prisma.product.findMany({
       where: standId ? { standId } : undefined,
       include: {

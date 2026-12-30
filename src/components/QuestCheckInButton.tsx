@@ -2,44 +2,26 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Stamp, CheckCircle2, LocateFixed, AlertCircle } from "lucide-react";
+import { Stamp, CheckCircle2, LocateFixed, AlertCircle, LogIn } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import { claimQuestStamp } from "@/lib/quest-claim";
 import {
   formatMetersLabel,
   validateStampProximity,
 } from "@/lib/quest-proximity";
 
-const GUEST_STAMPS_KEY = "titik_lapak_guest_stamps";
-
-export interface GuestStamp {
-  zoneId: string;
-  zoneCode: string;
-  zoneName: string;
-  standCode: string;
-  standName: string;
-  verifiedDistanceMeters?: number;
-  createdAt: string;
-}
-
 export function QuestCheckInButton({
   standCode,
-  standName,
   standLat,
   standLng,
-  zoneId,
-  zoneCode,
-  zoneName,
 }: {
   standCode: string;
-  standName: string;
   standLat: number;
   standLng: number;
-  zoneId: string;
-  zoneCode: string;
-  zoneName: string;
 }) {
   const { t, lang } = useLanguage();
   const isEn = lang === "en";
+  const [isGuest, setIsGuest] = useState(false);
   const [checkedIn, setCheckedIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<"idle" | "checking" | "ready" | "denied">("idle");
@@ -81,53 +63,23 @@ export function QuestCheckInButton({
 
   useEffect(() => {
     let active = true;
-    Promise.resolve().then(() => {
-      if (!active) return;
-      try {
-        const raw = localStorage.getItem(GUEST_STAMPS_KEY);
-        if (raw) {
-          const list = JSON.parse(raw) as GuestStamp[];
-          if (list.some((s) => s.standCode === standCode || s.zoneId === zoneId)) {
-            setCheckedIn(true);
-          }
-        }
-      } catch {
-        // ignore
-      }
-    });
-
     fetch("/api/quest")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (
-          active &&
-          d?.authenticated &&
-          Array.isArray(d.stamps) &&
-          d.stamps.some(
-            (s: { zoneId: string; standCode: string }) =>
-              s.standCode === standCode || s.zoneId === zoneId
-          )
-        ) {
-          setCheckedIn(true);
+      .then(async (data) => {
+        if (!active || !data) return;
+        if (!data.authenticated) {
+          setIsGuest(true);
+          return;
         }
+        if (data.stamps.some((s: { standCode: string }) => s.standCode === standCode)) {
+          setCheckedIn(true);
+          return;
+        }
+        // Jika izin GPS sudah aktif di browser, pantau jarak otomatis
+        const perm = await navigator.permissions?.query({ name: "geolocation" });
+        if (active && perm?.state === "granted") startWatch();
       })
       .catch(() => {});
-
-    // Jika izin GPS sudah aktif di browser, pantau jarak otomatis
-    if (
-      typeof navigator !== "undefined" &&
-      "permissions" in navigator &&
-      typeof navigator.permissions?.query === "function"
-    ) {
-      navigator.permissions
-        .query({ name: "geolocation" })
-        .then((perm) => {
-          if (active && perm.state === "granted") {
-            startWatch();
-          }
-        })
-        .catch(() => {});
-    }
 
     return () => {
       active = false;
@@ -140,7 +92,7 @@ export function QuestCheckInButton({
         watchIdRef.current = null;
       }
     };
-  }, [zoneId, standCode, startWatch]);
+  }, [standCode, startWatch]);
 
   async function handleCheckIn() {
     if (busy || checkedIn || !inRadius) return;
@@ -182,50 +134,20 @@ export function QuestCheckInButton({
         return;
       }
 
-      const res = await fetch("/api/quest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          standCode,
-          lat: userLat,
-          lng: userLng,
-          accuracy,
-        }),
+      const result = await claimQuestStamp({
+        standCode,
+        lat: userLat,
+        lng: userLng,
+        accuracy,
+        lang,
       });
-
-      if (res.status === 403 || res.status === 400) {
-        const errData = await res.json().catch(() => ({}));
-        setErrorMsg(
-          errData.error ||
-            (isEn
-              ? "Location verification failed."
-              : "Verifikasi lokasi gagal.")
-        );
-        setBusy(false);
+      if (!result.ok) {
+        setErrorMsg(result.error);
         return;
       }
 
-      const raw = localStorage.getItem(GUEST_STAMPS_KEY);
-      const list: GuestStamp[] = raw ? JSON.parse(raw) : [];
-      if (!list.some((s) => s.standCode === standCode)) {
-        list.push({
-          zoneId,
-          zoneCode,
-          zoneName,
-          standCode,
-          standName,
-          verifiedDistanceMeters: proximity.distanceMeters ?? 0,
-          createdAt: new Date().toISOString(),
-        });
-        localStorage.setItem(GUEST_STAMPS_KEY, JSON.stringify(list));
-      }
-
       setCheckedIn(true);
-      setMessage(
-        res.ok
-          ? t("stampSavedAccount", { code: zoneCode })
-          : t("stampClaimedGuest", { code: zoneCode })
-      );
+      setMessage(t("stampSavedAccount", { code: standCode }));
     } catch {
       setErrorMsg(
         isEn
@@ -240,10 +162,18 @@ export function QuestCheckInButton({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-3">
-        {checkedIn ? (
+        {isGuest ? (
+          <Link
+            href={`/login?next=${encodeURIComponent(`/stands/${standCode}`)}`}
+            className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-paper-2 hover:bg-sun text-ink px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition-colors"
+          >
+            <LogIn className="w-4 h-4 shrink-0" />
+            <span>{t("stampLoginRequired")}</span>
+          </Link>
+        ) : checkedIn ? (
           <span className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-leaf text-white px-4 sm:px-5 py-2 text-xs font-extrabold uppercase tracking-wider">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{t("stampCollected", { code: zoneCode })}</span>
+            <span>{t("stampCollected", { code: standCode })}</span>
           </span>
         ) : inRadius ? (
           <button
@@ -262,7 +192,7 @@ export function QuestCheckInButton({
                 ? isEn
                   ? "Claiming..."
                   : "Mengklaim..."
-                : t("checkInClaim", { code: zoneCode })}
+                : t("checkInClaim", { code: standCode })}
             </span>
           </button>
         ) : gpsStatus === "ready" && distanceMeters !== null ? (

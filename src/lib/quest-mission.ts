@@ -26,6 +26,7 @@ export interface QuestStandOption {
   locationId: string | null;
   locationSlug: string | null;
   locationName: string | null;
+  isOpenNow?: boolean;
 }
 
 export interface NearestLocationResult {
@@ -86,7 +87,10 @@ export function generateLocationQuestMission(
   count = QUEST_MISSION_SIZE,
   rng: () => number = Math.random
 ): QuestStandOption[] {
-  const pool = allStands.filter((s) => s.locationSlug === locationSlug);
+  const areaStands = allStands.filter((s) => s.locationSlug === locationSlug);
+  // Stempel hanya bisa diklaim saat booth buka, jadi hindari misi yang mustahil selesai
+  const openStands = areaStands.filter((s) => s.isOpenNow);
+  const pool = openStands.length >= count ? openStands : areaStands;
   if (pool.length <= count) {
     return shuffleWithRng(pool, rng);
   }

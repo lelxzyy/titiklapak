@@ -1,22 +1,22 @@
 import type { Metadata } from "next";
-import { getSessionUser } from "@/lib/auth";
+import Link from "next/link";
+import { LogIn, Stamp } from "lucide-react";
+import { getSessionUser, type SessionUser } from "@/lib/auth";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { Shell } from "@/components/Shell";
 import { QuestClient } from "@/components/QuestClient";
 import { T } from "@/lib/i18n";
+import { computeStandStatus } from "@/lib/stand-status";
 
 export const metadata: Metadata = {
-  title: "Pasar Quest — TitikLapak",
+  title: "Pasar Quest",
   description:
     "Dapatkan misi jajan acak di Sunmor Jogja terdekat, klaim stempel saat tiba di depan stand, lalu unduh poster atau video kenanganmu.",
 };
 
 export const dynamic = "force-dynamic";
 
-export default async function QuestPage() {
-  await ensureSeeded();
-  const user = await getSessionUser();
-
+async function QuestMission({ user }: { user: SessionUser }) {
   const [locations, stands, serverStamps] = await Promise.all([
     prisma.location.findMany({
       select: {
@@ -38,6 +38,11 @@ export default async function QuestPage() {
         lng: true,
         zoneId: true,
         locationId: true,
+        openDays: true,
+        openTime: true,
+        closeTime: true,
+        manualStatus: true,
+        statusUpdatedAt: true,
         category: { select: { name: true, slug: true } },
         zone: { select: { code: true, name: true } },
         location: { select: { slug: true, name: true } },
@@ -45,19 +50,17 @@ export default async function QuestPage() {
       },
       orderBy: { code: "asc" },
     }),
-    user
-      ? prisma.questStamp.findMany({
-          where: { userId: user.id },
-          select: {
-            id: true,
-            zoneId: true,
-            standCode: true,
-            standName: true,
-            createdAt: true,
-          },
-          orderBy: { createdAt: "desc" },
-        })
-      : Promise.resolve([]),
+    prisma.questStamp.findMany({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        zoneId: true,
+        standCode: true,
+        standName: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+    }),
   ]);
 
   const serializedStamps = serverStamps.map((s) => ({
@@ -80,7 +83,54 @@ export default async function QuestPage() {
     locationId: s.locationId,
     locationSlug: s.location?.slug ?? null,
     locationName: s.location?.name ?? null,
+    isOpenNow: computeStandStatus(s).isOpenNow,
   }));
+
+  return (
+    <QuestClient
+      locations={locations}
+      stands={serializedStands}
+      serverStamps={serializedStamps}
+      userName={user.name}
+    />
+  );
+}
+
+function QuestLoginGate() {
+  return (
+    <div className="bg-card border-2 border-ink rounded-3xl shadow-[0_5px_0_#17352b] p-6 sm:p-10 max-w-3xl mx-auto text-center space-y-5">
+      <div className="w-16 h-16 rounded-full bg-sun border-2 border-ink mx-auto grid place-items-center shadow-[0_3px_0_#17352b]">
+        <Stamp className="w-8 h-8 text-ink" />
+      </div>
+      <div className="space-y-2.5 max-w-xl mx-auto">
+        <h2 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-ink">
+          <T k="questLoginTitle" />
+        </h2>
+        <p className="text-sm text-ink-2 leading-relaxed">
+          <T k="questLoginDesc" />
+        </p>
+      </div>
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <Link
+          href="/login?next=/quest"
+          className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-leaf text-white border-2 border-ink px-7 py-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider shadow-[0_3px_0_#17352b] hover:bg-ink transition-colors"
+        >
+          <LogIn className="w-4 h-4 shrink-0" /> <T k="loginNow" />
+        </Link>
+        <Link
+          href="/register?next=/quest"
+          className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-paper-2 text-ink border-2 border-ink px-6 py-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider hover:bg-sun transition-colors"
+        >
+          <T k="registerFree" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+export default async function QuestPage() {
+  await ensureSeeded();
+  const user = await getSessionUser();
 
   return (
     <Shell>
@@ -102,12 +152,7 @@ export default async function QuestPage() {
           </p>
         </div>
 
-        <QuestClient
-          locations={locations}
-          stands={serializedStands}
-          serverStamps={serializedStamps}
-          userName={user?.name ?? null}
-        />
+        {user ? <QuestMission user={user} /> : <QuestLoginGate />}
       </section>
     </Shell>
   );
