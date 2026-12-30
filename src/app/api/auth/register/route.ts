@@ -6,26 +6,17 @@ import {
   TOKEN_COOKIE_NAME,
   SessionUser,
 } from "@/lib/auth";
+import { verifyOtpHash } from "@/lib/mailer";
 import {
   checkPersistentRateLimit,
   formatRetryDuration,
   getClientIp,
   hitPersistentRateLimit,
 } from "@/lib/rate-limit";
-import {
-  asStrictString,
-  isSafePersonName,
-  isSafePhoneInput,
-  isValidEmailStrict,
-  isValidMerchantWhatsApp,
-  parseSafeJsonObject,
-} from "@/lib/validators";
+import { validateRegisterFields } from "@/lib/register-validation";
+import { asStrictString, parseSafeJsonObject } from "@/lib/validators";
 
-// Kebijakan pembatasan pembuatan akun (anti spam & bot):
-// 1) Maks. 6 percobaan submit pendaftaran per 15 menit per IP
-// 2) Maks. 3 akun berhasil dibuat per 1 jam per IP
-// 3) Maks. 5 akun berhasil dibuat per 24 jam per IP
-const ATTEMPT_LIMIT = 6;
+const ATTEMPT_LIMIT = 8;
 const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 
 const CREATED_HOURLY_LIMIT = 3;
@@ -33,6 +24,8 @@ const CREATED_HOURLY_WINDOW_MS = 60 * 60 * 1000;
 
 const CREATED_DAILY_LIMIT = 5;
 const CREATED_DAILY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+const MAX_OTP_ATTEMPTS = 5;
 
 export async function POST(req: Request) {
   try {
@@ -44,14 +37,23 @@ export async function POST(req: Request) {
     const body = parsed.data;
     const lang: "id" | "en" = body.lang === "en" ? "en" : "id";
 
-    // Honeypot tersembunyi untuk menolak bot otomatis
-    if (typeof body.website === "string" && body.website.trim().length > 0) {
+    const validated = validateRegisterFields(body, lang);
+    if (!validated.ok) {
+      return NextResponse.json(
+        { error: validated.error },
+        { status: validated.status }
+      );
+    }
+    const { name, email, password, role, phone } = validated.data;
+
+    const otp = (asStrictString(body.otp) ?? "").trim();
+    if (!/^\d{6}$/.test(otp)) {
       return NextResponse.json(
         {
           error:
             lang === "en"
-              ? "Unable to process registration."
-              : "Pendaftaran tidak dapat diproses.",
+              ? "Please enter the 6-digit verification code."
+              : "Masukkan kode verifikasi 6 digit dari emailmu.",
         },
         { status: 400 }
       );
@@ -93,143 +95,83 @@ export async function POST(req: Request) {
       );
     }
 
-    // Catat setiap percobaan submit agar endpoint tidak bisa disalahgunakan untuk spam/enumerasi
     await hitPersistentRateLimit(attemptKey, ATTEMPT_WINDOW_MS, ATTEMPT_LIMIT);
-
-    // Validasi ketat tipe string (anti NoSQL object injection, XSS HTML tags, dan null byte)
-    if (!isSafePersonName(body.name)) {
-      return NextResponse.json(
-        {
-          error:
-            lang === "en"
-              ? "Please enter a valid name (2–80 characters, no special HTML symbols)."
-              : "Nama lengkap wajib 2–80 karakter dan tanpa simbol HTML/khusus.",
-        },
-        { status: 400 }
-      );
-    }
-    const name = body.name.trim();
-
-    if (!isValidEmailStrict(body.email)) {
-      return NextResponse.json(
-        {
-          error:
-            lang === "en"
-              ? "Please enter a valid email address."
-              : "Format email tidak valid.",
-        },
-        { status: 400 }
-      );
-    }
-    const email = body.email.trim().toLowerCase();
-
-    const password = asStrictString(body.password);
-    if (password === null) {
-      return NextResponse.json(
-        {
-          error:
-            lang === "en"
-              ? "Invalid password format."
-              : "Format password tidak valid.",
-        },
-        { status: 400 }
-      );
-    }
-
-    // Hanya izinkan VISITOR atau MERCHANT — tidak pernah menerima ADMIN dari request publik
-    const rawRole = asStrictString(body.role);
-    const requestedRole = (rawRole ?? "MERCHANT").trim().toUpperCase();
-    if (requestedRole !== "VISITOR" && requestedRole !== "MERCHANT") {
-      return NextResponse.json(
-        {
-          error:
-            lang === "en"
-              ? "Invalid account type."
-              : "Tipe akun tidak valid.",
-        },
-        { status: 400 }
-      );
-    }
-    const role: SessionUser["role"] = requestedRole;
-
-    // WhatsApp WAJIB untuk akun Pedagang UMKM (untuk verifikasi booth & koordinasi)
-    const rawPhone = typeof body.phone === "string" ? body.phone.trim() : "";
-    if (role === "MERCHANT") {
-      if (!rawPhone) {
-        return NextResponse.json(
-          {
-            error:
-              lang === "en"
-                ? "WhatsApp number is required for merchant accounts."
-                : "Nomor WhatsApp wajib diisi untuk akun pedagang.",
-          },
-          { status: 400 }
-        );
-      }
-      if (!isValidMerchantWhatsApp(rawPhone)) {
-        return NextResponse.json(
-          {
-            error:
-              lang === "en"
-                ? "Please enter a valid WhatsApp number (9–15 digits)."
-                : "Masukkan nomor WhatsApp aktif yang valid (9–15 digit).",
-          },
-          { status: 400 }
-        );
-      }
-    } else if (!isSafePhoneInput(body.phone)) {
-      return NextResponse.json(
-        {
-          error:
-            lang === "en"
-              ? "Invalid WhatsApp number format."
-              : "Format nomor WhatsApp tidak valid.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const phone = rawPhone
-      ? rawPhone.replace(/[^0-9+\-\s()]/g, "").slice(0, 20)
-      : null;
-
-    if (password.length < 6 || password.length > 128) {
-      return NextResponse.json(
-        {
-          error:
-            lang === "en"
-              ? "Password must be between 6 and 128 characters."
-              : "Password minimal 6 karakter (maks. 128 karakter).",
-        },
-        { status: 400 }
-      );
-    }
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
       return NextResponse.json(
         {
+          code: "EMAIL_EXISTS",
           error:
             lang === "en"
-              ? "This email is already registered. Please log in instead."
-              : "Email ini sudah terdaftar. Silakan langsung masuk saja.",
+              ? "This email is already registered with TitikLapak. You can sign in directly!"
+              : "Email ini sudah terdaftar di TitikLapak. Kamu bisa langsung masuk!",
         },
         { status: 409 }
       );
     }
 
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        passwordHash: hashPassword(password),
-        role,
-        phone,
-        isVerified: role === "VISITOR",
+    const otpKey = `reg:${email}`;
+    const record = await prisma.passwordResetOtp.findFirst({
+      where: {
+        email: otpKey,
+        used: false,
+        expiresAt: { gt: new Date() },
       },
+      orderBy: { createdAt: "desc" },
     });
 
-    // Catat akun yang berhasil dibuat untuk limit per 1 jam & 24 jam
+    if (!record || record.attempts >= MAX_OTP_ATTEMPTS) {
+      return NextResponse.json(
+        {
+          error:
+            lang === "en"
+              ? "Verification code is invalid or expired. Please request a new code."
+              : "Kode verifikasi tidak valid atau sudah kedaluwarsa. Minta kode baru ya.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!verifyOtpHash(otpKey, otp, record.codeHash)) {
+      const nextAttempts = record.attempts + 1;
+      await prisma.passwordResetOtp.update({
+        where: { id: record.id },
+        data: {
+          attempts: nextAttempts,
+          ...(nextAttempts >= MAX_OTP_ATTEMPTS
+            ? { used: true, usedAt: new Date() }
+            : {}),
+        },
+      });
+      return NextResponse.json(
+        {
+          error:
+            lang === "en"
+              ? "Incorrect verification code."
+              : "Kode verifikasi salah. Periksa kembali email kamu.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const [user] = await prisma.$transaction([
+      prisma.user.create({
+        data: {
+          name,
+          email,
+          passwordHash: hashPassword(password),
+          role,
+          phone,
+          isVerified: role === "VISITOR",
+        },
+      }),
+      prisma.passwordResetOtp.update({
+        where: { id: record.id },
+        data: { used: true, usedAt: new Date() },
+      }),
+    ]);
+
     await Promise.all([
       hitPersistentRateLimit(hourlyKey, CREATED_HOURLY_WINDOW_MS, CREATED_HOURLY_LIMIT),
       hitPersistentRateLimit(dailyKey, CREATED_DAILY_WINDOW_MS, CREATED_DAILY_LIMIT),

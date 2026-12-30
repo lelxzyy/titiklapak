@@ -33,46 +33,65 @@ export function verifyOtpHash(
   return crypto.timingSafeEqual(a, b);
 }
 
-export async function sendPasswordResetOtpEmail(params: {
+export async function sendOtpEmail(params: {
   to: string;
   name: string;
   otp: string;
   lang: "id" | "en";
+  purpose?: "reset" | "register";
 }): Promise<SendOtpResult> {
-  const { to, name, otp, lang } = params;
+  const { to, name, otp, lang, purpose = "reset" } = params;
   const from =
     process.env.MAIL_FROM?.trim() ||
     "TitikLapak <noreply@mail.titiklapak.com>";
 
-  const subject =
-    lang === "en"
-      ? `Your TitikLapak Password Reset OTP: ${otp}`
-      : `Kode OTP Reset Password TitikLapak: ${otp}`;
+  const isRegister = purpose === "register";
 
-  const text =
-    lang === "en"
-      ? `Hi ${name},\n\nYour TitikLapak password reset OTP code is: ${otp}\nThis code expires in 10 minutes. If you didn't request this, ignore this email.`
-      : `Halo ${name},\n\nKode OTP reset password TitikLapak kamu adalah: ${otp}\nKode ini berlaku selama 10 menit. Jika kamu tidak meminta reset password, abaikan email ini.`;
+  const subject = isRegister
+    ? lang === "en"
+      ? `Verify Your TitikLapak Email: ${otp}`
+      : `Kode Verifikasi Akun TitikLapak: ${otp}`
+    : lang === "en"
+    ? `Your TitikLapak Password Reset OTP: ${otp}`
+    : `Kode OTP Reset Password TitikLapak: ${otp}`;
+
+  const text = isRegister
+    ? lang === "en"
+      ? `Hi ${name},\n\nYour TitikLapak registration verification code is: ${otp}\nThis code expires in 10 minutes. Ignore this email if you didn't sign up.`
+      : `Halo ${name},\n\nKode OTP verifikasi pendaftaran TitikLapak kamu adalah: ${otp}\nKode ini berlaku selama 10 menit. Abaikan email ini jika kamu tidak mendaftar.`
+    : lang === "en"
+    ? `Hi ${name},\n\nYour TitikLapak password reset OTP code is: ${otp}\nThis code expires in 10 minutes. If you didn't request this, ignore this email.`
+    : `Halo ${name},\n\nKode OTP reset password TitikLapak kamu adalah: ${otp}\nKode ini berlaku selama 10 menit. Jika kamu tidak meminta reset password, abaikan email ini.`;
+
+  const heading = isRegister
+    ? lang === "en"
+      ? "Verify Your Email"
+      : "Verifikasi Email Akun"
+    : lang === "en"
+    ? "Password Reset OTP"
+    : "Kode OTP Reset Password";
+
+  const intro = isRegister
+    ? lang === "en"
+      ? `Hi <strong>${name}</strong>, enter this 6-digit code to finish creating your TitikLapak account:`
+      : `Halo <strong>${name}</strong>, masukkan kode 6 digit berikut untuk menyelesaikan pendaftaran akun TitikLapak kamu:`
+    : lang === "en"
+    ? `Hi <strong>${name}</strong>, use the 6-digit code below to reset your password:`
+    : `Halo <strong>${name}</strong>, masukkan kode 6 digit berikut untuk mengatur ulang password kamu:`;
 
   const html = `
     <div style="font-family: 'Poppins', Arial, sans-serif; background:#fbf3df; padding:24px; color:#17352b;">
       <div style="max-width:460px; margin:0 auto; background:#fffdf7; border:2px solid #17352b; border-radius:20px; padding:24px;">
         <p style="margin:0 0 8px; font-size:12px; font-weight:700; letter-spacing:0.12em; color:#c7432b; text-transform:uppercase;">TitikLapak</p>
-        <h2 style="margin:0 0 12px; font-size:20px; font-weight:800;">${
-          lang === "en" ? "Password Reset OTP" : "Kode OTP Reset Password"
-        }</h2>
-        <p style="margin:0 0 16px; font-size:14px; line-height:1.6;">${
-          lang === "en"
-            ? `Hi <strong>${name}</strong>, use the 6-digit code below to reset your password:`
-            : `Halo <strong>${name}</strong>, masukkan kode 6 digit berikut untuk mengatur ulang password kamu:`
-        }</p>
+        <h2 style="margin:0 0 12px; font-size:20px; font-weight:800;">${heading}</h2>
+        <p style="margin:0 0 16px; font-size:14px; line-height:1.6;">${intro}</p>
         <div style="background:#fbf3df; border:2px dashed #17352b; border-radius:14px; padding:14px; text-align:center; font-size:28px; font-weight:900; letter-spacing:0.25em; color:#17352b; margin-bottom:16px;">
           ${otp}
         </div>
         <p style="margin:0; font-size:12px; color:#31584c;">${
           lang === "en"
-            ? "Valid for 10 minutes. Ignore this email if you didn't request a password reset."
-            : "Berlaku selama 10 menit. Abaikan email ini jika kamu tidak merasa meminta reset password."
+            ? "Valid for 10 minutes. Ignore this email if you didn't request this."
+            : "Berlaku selama 10 menit. Abaikan email ini jika kamu tidak merasa memintanya."
         }</p>
       </div>
     </div>
@@ -167,4 +186,13 @@ export async function sendPasswordResetOtpEmail(params: {
     mode: "unconfigured",
     error: "Email service is not configured",
   };
+}
+
+export async function sendPasswordResetOtpEmail(params: {
+  to: string;
+  name: string;
+  otp: string;
+  lang: "id" | "en";
+}): Promise<SendOtpResult> {
+  return sendOtpEmail({ ...params, purpose: "reset" });
 }

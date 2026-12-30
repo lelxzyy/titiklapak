@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Shell } from "@/components/Shell";
+import { OtpInput } from "@/components/OtpInput";
 import { useLanguage } from "@/lib/i18n";
 import {
   Loader2,
@@ -233,19 +234,11 @@ export default function ForgotPasswordPage() {
                         : "Kirim ulang OTP"}
                     </button>
                   </div>
-                  <input
+                  <OtpInput
                     id="forgot-otp"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="\d{6}"
-                    maxLength={6}
-                    required
                     value={otp}
-                    onChange={(e) =>
-                      setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    placeholder="123456"
-                    className="w-full h-11 px-3.5 rounded-xl border border-line bg-paper-2 text-center text-lg font-extrabold tracking-[0.35em] text-ink focus:outline-none focus:border-leaf focus:bg-white transition-colors"
+                    onChange={setOtp}
+                    disabled={loading}
                   />
                 </div>
 
