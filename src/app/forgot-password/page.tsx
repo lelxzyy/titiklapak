@@ -20,9 +20,12 @@ export default function ForgotPasswordPage() {
   const { lang } = useLanguage();
   const isEn = lang === "en";
 
-  const [step, setStep] = useState<"request" | "reset" | "done">("request");
+  const [step, setStep] = useState<"request" | "verify" | "password" | "done">(
+    "request"
+  );
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
+  const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -69,7 +72,7 @@ export default function ForgotPasswordPage() {
       setInfo(data.message);
       setDevOtp(typeof data.devOtp === "string" ? data.devOtp : null);
       setResendCooldown(60);
-      setStep("reset");
+      setStep("verify");
     } catch {
       setError(isEn ? "Network error." : "Terjadi kesalahan jaringan.");
     } finally {
@@ -77,7 +80,38 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  async function handleReset(e: React.FormEvent) {
+  async function handleVerifyOtp(e: React.FormEvent) {
+    e.preventDefault();
+    if (loading) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/forgot-password/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, otp, lang }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(
+          data.error ||
+            (isEn ? "Invalid OTP code." : "Kode OTP tidak valid.")
+        );
+        setLoading(false);
+        return;
+      }
+
+      setResetToken(data.resetToken);
+      setInfo(data.message);
+      setStep("password");
+    } catch {
+      setError(isEn ? "Network error." : "Terjadi kesalahan jaringan.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResetPassword(e: React.FormEvent) {
     e.preventDefault();
     if (loading) return;
     setError(null);
@@ -96,7 +130,7 @@ export default function ForgotPasswordPage() {
       const res = await fetch("/api/auth/forgot-password/reset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, otp, newPassword, lang }),
+        body: JSON.stringify({ resetToken, newPassword, lang }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -135,17 +169,27 @@ export default function ForgotPasswordPage() {
                 />
               </div>
               <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
-                {isEn ? "Reset Password" : "Lupa Password"}
+                {step === "password"
+                  ? isEn
+                    ? "Create New Password"
+                    : "Buat Password Baru"
+                  : isEn
+                  ? "Reset Password"
+                  : "Lupa Password"}
               </h1>
               <p className="text-xs sm:text-sm text-ink-2">
                 {step === "request"
                   ? isEn
                     ? "Enter your account email and we will send a 6-digit OTP code."
                     : "Masukkan email akunmu, kami akan kirim kode OTP 6 digit."
-                  : step === "reset"
+                  : step === "verify"
                   ? isEn
-                    ? `Enter the 6-digit OTP sent to ${email} and your new password.`
-                    : `Masukkan kode OTP 6 digit yang dikirim ke ${email} beserta password barumu.`
+                    ? `Enter the 6-digit OTP sent to ${email}.`
+                    : `Masukkan kode OTP 6 digit yang dikirim ke ${email}.`
+                  : step === "password"
+                  ? isEn
+                    ? "OTP verified. Enter your new password below."
+                    : "OTP terverifikasi! Silakan masukkan password barumu."
                   : isEn
                   ? "Your password has been updated."
                   : "Password kamu berhasil diperbarui."}
@@ -162,14 +206,14 @@ export default function ForgotPasswordPage() {
               </div>
             )}
 
-            {info && step !== "done" && (
+            {info && (step === "verify" || step === "password") && (
               <div className="flex items-start gap-2.5 bg-[#e6f3ec] text-[#17624a] border border-leaf/40 rounded-xl px-3.5 py-3 text-xs sm:text-sm">
                 <Mail className="w-4 h-4 shrink-0 mt-0.5 text-leaf" />
                 <p className="font-medium">{info}</p>
               </div>
             )}
 
-            {devOtp && step === "reset" && (
+            {devOtp && step === "verify" && (
               <div className="rounded-xl border border-dashed border-ink bg-sun/20 px-3.5 py-2.5 text-xs text-ink">
                 <strong>[Mode Lokal]</strong> Kode OTP dev:{" "}
                 <span className="font-black tracking-widest">{devOtp}</span>
@@ -209,9 +253,9 @@ export default function ForgotPasswordPage() {
               </form>
             )}
 
-            {step === "reset" && (
-              <form onSubmit={handleReset} className="space-y-4">
-                <div className="space-y-1.5">
+            {step === "verify" && (
+              <form onSubmit={handleVerifyOtp} className="space-y-4">
+                <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label
                       htmlFor="forgot-otp"
@@ -242,6 +286,19 @@ export default function ForgotPasswordPage() {
                   />
                 </div>
 
+                <button
+                  type="submit"
+                  disabled={loading || otp.length < 6}
+                  className="w-full h-11 rounded-xl bg-leaf text-white border-2 border-ink text-sm font-semibold shadow-[0_3px_0_#17352b] flex items-center justify-center gap-2 hover:-translate-y-px transition-all disabled:opacity-55 cursor-pointer"
+                >
+                  {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{isEn ? "Verify OTP Code" : "Verifikasi Kode OTP"}</span>
+                </button>
+              </form>
+            )}
+
+            {step === "password" && (
+              <form onSubmit={handleResetPassword} className="space-y-4">
                 <div className="space-y-1.5">
                   <label
                     htmlFor="forgot-new-password"
@@ -308,7 +365,7 @@ export default function ForgotPasswordPage() {
                   className="w-full h-11 rounded-xl bg-leaf text-white border-2 border-ink text-sm font-semibold shadow-[0_3px_0_#17352b] flex items-center justify-center gap-2 hover:-translate-y-px transition-all disabled:opacity-55 cursor-pointer"
                 >
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>{isEn ? "Reset Password" : "Simpan Password Baru"}</span>
+                  <span>{isEn ? "Save New Password" : "Simpan Password Baru"}</span>
                 </button>
               </form>
             )}

@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
+import { jwtVerify } from "jose";
 import { prisma } from "@/lib/db";
-import { hashPassword } from "@/lib/auth";
+import {
+  hashPassword,
+  passwordHashFingerprint,
+  resolveJwtSecretBytes,
+} from "@/lib/auth";
 import { verifyOtpHash } from "@/lib/mailer";
 import {
   checkPersistentRateLimit,
@@ -30,9 +35,100 @@ export async function POST(req: Request) {
 
     const body = parsed.data;
     const lang: "id" | "en" = body.lang === "en" ? "en" : "id";
+    const newPassword = asStrictString(body.newPassword) ?? "";
+    const resetToken = asStrictString(body.resetToken);
+
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      return NextResponse.json(
+        {
+          error:
+            lang === "en"
+              ? "New password must be 8–128 characters."
+              : "Password baru wajib 8–128 karakter.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Jalur utama: menggunakan resetToken dari /api/auth/forgot-password/verify
+    if (resetToken) {
+      let email = "";
+      let otpId = "";
+      let phf = "";
+      try {
+        const { payload } = await jwtVerify(
+          resetToken,
+          resolveJwtSecretBytes()
+        );
+        if (
+          payload.purpose !== "password-reset" ||
+          typeof payload.email !== "string" ||
+          typeof payload.otpId !== "string" ||
+          typeof payload.phf !== "string"
+        ) {
+          throw new Error("Invalid token payload");
+        }
+        email = payload.email;
+        otpId = payload.otpId;
+        phf = payload.phf;
+      } catch {
+        return NextResponse.json(
+          {
+            error:
+              lang === "en"
+                ? "Reset session expired. Please verify your OTP again."
+                : "Sesi reset sudah kedaluwarsa. Ulangi verifikasi OTP ya.",
+          },
+          { status: 401 }
+        );
+      }
+
+      const [user, record] = await Promise.all([
+        prisma.user.findUnique({ where: { email } }),
+        prisma.passwordResetOtp.findUnique({ where: { id: otpId } }),
+      ]);
+
+      if (
+        !user ||
+        !record ||
+        record.used ||
+        record.expiresAt <= new Date() ||
+        passwordHashFingerprint(user.passwordHash) !== phf
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              lang === "en"
+                ? "Reset session is no longer valid. Please request a new OTP."
+                : "Sesi reset tidak lagi berlaku. Silakan minta kode OTP baru.",
+          },
+          { status: 400 }
+        );
+      }
+
+      await prisma.$transaction([
+        prisma.user.update({
+          where: { id: user.id },
+          data: { passwordHash: hashPassword(newPassword) },
+        }),
+        prisma.passwordResetOtp.update({
+          where: { id: record.id },
+          data: { used: true, usedAt: new Date() },
+        }),
+      ]);
+
+      return NextResponse.json({
+        ok: true,
+        message:
+          lang === "en"
+            ? "Password has been reset. You can now sign in with your new password."
+            : "Password berhasil direset! Silakan masuk dengan password barumu.",
+      });
+    }
+
+    // Fallback kompatibilitas langsung { email, otp, newPassword }
     const rawEmail = asStrictString(body.email);
     const otp = (asStrictString(body.otp) ?? "").trim();
-    const newPassword = asStrictString(body.newPassword) ?? "";
 
     if (!rawEmail || !isValidEmailStrict(rawEmail)) {
       return NextResponse.json(
@@ -54,18 +150,6 @@ export async function POST(req: Request) {
             lang === "en"
               ? "OTP must be a 6-digit number."
               : "Kode OTP wajib berupa 6 digit angka.",
-        },
-        { status: 400 }
-      );
-    }
-
-    if (newPassword.length < 8 || newPassword.length > 128) {
-      return NextResponse.json(
-        {
-          error:
-            lang === "en"
-              ? "New password must be 8–128 characters."
-              : "Password baru wajib 8–128 karakter.",
         },
         { status: 400 }
       );
