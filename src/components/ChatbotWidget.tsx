@@ -8,7 +8,6 @@ import { useLanguage } from "@/lib/i18n";
 import {
   X,
   Send,
-  ImagePlus,
   Search,
   MapPin,
   Clock,
@@ -228,15 +227,14 @@ export function ChatbotWidget() {
       badge: "Asisten Jogja",
       subtitle: "Geser untuk pindah posisi",
       greeting:
-        "Halo! ☀️ Aku **Titi**, teman jalanmu di **6 kawasan Sunmor Jogja**.\n\nTanya aja soal menu, harga, stok live, jadwal buka, atau rute ke booth favoritmu!",
+        "Halo! ☀️ Aku **Titi**, teman jalanmu di **6 kawasan Sunmor Jogja**.\n\nTanya aja soal menu, harga, stok, jadwal buka, atau rute ke booth favoritmu!",
       placeholder: "Tanya booth, menu, atau jadwal…",
       disclaimer:
-        "Khusus info TitikLapak & Sunmor Jogja dengan data live — cek kembali status sebelum berkunjung.",
+        "Info seputar TitikLapak & Sunmor Jogja — cek kembali status buka sebelum berkunjung.",
       openLabel: "Tanya Titi",
       closeLabel: "Tutup chat",
       sleepLabel: "Istirahatkan Titi ke pinggir",
       sendLabel: "Kirim",
-      attachLabel: "Lampirkan gambar (segera)",
       quick: [
         { icon: Search, label: "Cari kopi / es teh", prompt: "Cari booth es teh atau kopi dong!" },
         { icon: Wallet, label: "Budget 20rb", prompt: "Rekomendasi jajan budget 20 ribu" },
@@ -252,15 +250,14 @@ export function ChatbotWidget() {
       badge: "Jogja Assistant",
       subtitle: "Drag header to move",
       greeting:
-        "Hi! ☀️ I'm **Titi**, your local buddy across **Jogja's 6 Sunmor areas**.\n\nAsk me about menus, prices, live stock, opening hours, or walking routes!",
+        "Hi! ☀️ I'm **Titi**, your local buddy across **Jogja's 6 Sunmor areas**.\n\nAsk me about menus, prices, stock, opening hours, or walking routes!",
       placeholder: "Ask about booths, menus, or hours…",
       disclaimer:
-        "Dedicated to TitikLapak & Jogja Sunmor live info — double-check status before visiting.",
+        "Info about TitikLapak & Jogja Sunmor — double-check opening status before visiting.",
       openLabel: "Ask Titi",
       closeLabel: "Close chat",
       sleepLabel: "Tuck Titi to the side",
       sendLabel: "Send",
-      attachLabel: "Attach an image (coming soon)",
       quick: [
         { icon: Search, label: "Find drinks", prompt: "Where can I find coffee or iced tea?" },
         { icon: Wallet, label: "Rp 20k budget", prompt: "Recommend snacks under Rp 20.000" },
@@ -576,14 +573,6 @@ export function ChatbotWidget() {
               }}
               className="flex items-center gap-2"
             >
-              <button
-                type="button"
-                title={copy.attachLabel}
-                aria-label={copy.attachLabel}
-                className="grid place-items-center w-10 h-10 rounded-2xl border-[1.5px] border-line bg-card text-ink-2 shrink-0 cursor-not-allowed opacity-70"
-              >
-                <ImagePlus className="w-4.5 h-4.5" />
-              </button>
               <input
                 type="text"
                 maxLength={500}

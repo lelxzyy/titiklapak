@@ -161,7 +161,19 @@ export default async function HomePage() {
         <p className="text-white/80 mt-1 mb-5">
           <T k="cravingDesc" />
         </p>
-        <QuickSearchBar categories={categories} />
+        <QuickSearchBar
+          categories={categories}
+          stands={enrichedStands.map((s) => ({
+            code: s.code,
+            name: s.name,
+            category: { name: s.category.name, slug: s.category.slug },
+            zone: { code: s.zone.code, name: s.zone.name },
+            location: s.location
+              ? { slug: s.location.slug, name: s.location.name }
+              : null,
+            products: s.products.map((p) => ({ name: p.name })),
+          }))}
+        />
       </section>
 
       {/* 6 KAWASAN SUNMOR AKTIF DI JOGJA — Carousel geser horizontal ala Shopee */}

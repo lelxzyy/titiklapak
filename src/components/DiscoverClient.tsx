@@ -1,10 +1,28 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Search, RotateCcw, SlidersHorizontal, ChevronDown, LayoutGrid, GalleryHorizontalEnd } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Search,
+  RotateCcw,
+  SlidersHorizontal,
+  ChevronDown,
+  LayoutGrid,
+  GalleryHorizontalEnd,
+  Sparkles,
+  Store,
+  Tag,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
 import { StandCard, type StandCardData } from "./StandCard";
 import { HorizontalCarousel } from "./HorizontalCarousel";
 import { getLocationMeta } from "@/lib/locations-meta";
+import {
+  getSearchSuggestions,
+  smartSearchStands,
+  type SearchSuggestion,
+} from "@/lib/smart-search";
 import { useLanguage } from "@/lib/i18n";
 
 interface DiscoverStand extends StandCardData {
@@ -12,36 +30,6 @@ interface DiscoverStand extends StandCardData {
   ownerName: string;
   products: Array<{ name: string }>;
 }
-
-/* Bahasa sehari-hari pengunjung -> kata kunci yang ada di data */
-const SYNONYMS: Record<string, string[]> = {
-  makanan: ["food", "bakso", "dimsum", "sate", "ayam", "nasi"],
-  jajan: ["food", "snacks", "drinks"],
-  kuliner: ["food", "snacks", "drinks"],
-  minuman: ["drinks", "es", "kopi", "teh", "matcha", "wedang"],
-  es: ["drinks", "es"],
-  kopi: ["kopi", "drinks"],
-  teh: ["teh", "drinks"],
-  pakaian: ["fashion", "thrift", "batik", "hijab", "kemeja"],
-  baju: ["fashion", "thrift", "batik"],
-  thrift: ["thrift", "fashion"],
-  camilan: ["snacks", "kue", "pisang", "roti", "croffle"],
-  jajanan: ["snacks", "food"],
-  kerajinan: ["handmade", "manik", "totebag", "beads"],
-  aksesoris: ["accessories", "hijab", "gelang", "scrunchie"],
-  oleh: ["handmade", "batik"],
-  food: ["food", "bakso", "dimsum", "sate", "ayam", "nasi"],
-  drinks: ["drinks", "es", "kopi", "teh", "matcha"],
-  drink: ["drinks", "es", "kopi", "teh"],
-  coffee: ["kopi", "drinks"],
-  tea: ["teh", "drinks"],
-  clothes: ["fashion", "thrift", "batik", "hijab", "kemeja"],
-  clothing: ["fashion", "thrift", "batik"],
-  snacks: ["snacks", "kue", "pisang", "roti", "croffle"],
-  snack: ["snacks", "kue", "roti"],
-  handmade: ["handmade", "manik", "totebag", "beads"],
-  accessories: ["accessories", "hijab", "gelang", "scrunchie"],
-};
 
 /* Kelipatan 12 (KPK dari 2 kolom HP, 3 kolom tablet, dan 4 kolom desktop) agar baris grid selalu terisi penuh */
 const GRID_BATCH = 12;
@@ -65,6 +53,7 @@ export function DiscoverClient({
   initialStatus?: string;
   initialLocation?: string;
 }) {
+  const router = useRouter();
   const { t, lang, categoryName } = useLanguage();
   const [q, setQ] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
@@ -78,6 +67,21 @@ export function DiscoverClient({
   const [filterOpen, setFilterOpen] = useState(
     initialCategory !== "all" || initialStatus !== "ALL" || initialLocation !== "ALL"
   );
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(e.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, []);
 
   const filterKey = `${q}|${category}|${zone}|${status}|${locationSlug}|${maxPrice}|${sort}`;
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
@@ -95,33 +99,52 @@ export function DiscoverClient({
     return zones.filter((z) => z.locationId === loc.id);
   }, [zones, locations, locationSlug]);
 
-  const filtered = useMemo(() => {
-    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const list = stands.filter((s) => {
+  const facetFiltered = useMemo(() => {
+    return stands.filter((s) => {
       if (category !== "all" && s.category.slug !== category) return false;
       if (zone !== "ALL" && s.zone.code !== zone) return false;
       if (status !== "ALL" && s.computedStatus.status !== status) return false;
-      if (locationSlug !== "ALL" && s.location && s.location.slug !== locationSlug) return false;
+      if (locationSlug !== "ALL" && s.location?.slug !== locationSlug) return false;
       if (maxPrice && (s.minPrice == null || s.minPrice > Number(maxPrice))) return false;
-      if (words.length) {
-        const hay = [
-          s.code, s.name, s.ownerName, s.description,
-          s.category.name, s.category.slug, "makanan minuman camilan pakaian aksesoris kerajinan food drinks snacks fashion accessories handmade",
-          s.zone.code, s.zone.name, s.location?.name ?? "",
-          ...s.products.map((p) => p.name),
-        ].join(" ").toLowerCase();
-        const ok = words.every(
-          (w) => hay.includes(w) || (SYNONYMS[w] ?? []).some((syn) => hay.includes(syn))
-        );
-        if (!ok) return false;
-      }
       return true;
     });
-    if (sort === "cheap") list.sort((a, b) => (a.minPrice ?? 9e9) - (b.minPrice ?? 9e9));
-    else if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name));
-    else list.sort((a, b) => a.code.localeCompare(b.code));
+  }, [stands, category, zone, status, locationSlug, maxPrice]);
+
+  const searchResult = useMemo(() => {
+    return smartSearchStands(facetFiltered, q);
+  }, [facetFiltered, q]);
+
+  const filtered = useMemo(() => {
+    const list = [...searchResult.items];
+    // Bila sedang mengetik kata kunci & urut default, pertahankan urutan relevansi pencarian pintar
+    if (sort === "cheap") {
+      list.sort((a, b) => (a.minPrice ?? 9e9) - (b.minPrice ?? 9e9));
+    } else if (sort === "name") {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (!q.trim()) {
+      list.sort((a, b) => a.code.localeCompare(b.code));
+    }
     return list;
-  }, [stands, q, category, zone, status, locationSlug, maxPrice, sort]);
+  }, [searchResult.items, sort, q]);
+
+  const liveSuggestions = useMemo(() => {
+    if (!showSuggestions || q.trim().length < 2) return [];
+    return getSearchSuggestions(stands, q, 6);
+  }, [stands, q, showSuggestions]);
+
+  function applySuggestion(item: SearchSuggestion) {
+    setShowSuggestions(false);
+    if (item.type === "category" && item.categorySlug) {
+      setCategory(item.categorySlug);
+      setQ("");
+      return;
+    }
+    if (item.type === "stand" && item.standCode) {
+      router.push(`/stands/${item.standCode}`);
+      return;
+    }
+    setQ(item.query);
+  }
 
   const activeFilterCount =
     (category !== "all" ? 1 : 0) +
@@ -171,16 +194,89 @@ export function DiscoverClient({
       {/* Panel pencarian & tombol filter */}
       <div className="bg-card border-2 border-ink rounded-3xl p-3.5 sm:p-5 shadow-[0_4px_0_rgba(23,53,43,0.85)] space-y-3.5">
         <div className="flex items-center gap-2">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 sm:w-5 sm:h-5 text-ink-2 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2" />
+          <div ref={searchBoxRef} className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 sm:w-5 sm:h-5 text-ink-2 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onFocus={() => setShowSuggestions(true)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setShowSuggestions(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" || e.key === "Enter") {
+                  setShowSuggestions(false);
+                }
+              }}
               placeholder={t("searchPlaceholderCatalog")}
               aria-label={t("searchAria")}
-              className="w-full h-11 sm:h-12 pl-10 sm:pl-12 pr-3 sm:pr-4 rounded-full border-2 border-line bg-paper-2 text-sm sm:text-[15px] font-medium focus:outline-none focus:border-leaf"
+              autoComplete="off"
+              className="w-full h-11 sm:h-12 pl-10 sm:pl-12 pr-9 rounded-full border-2 border-line bg-paper-2 text-sm sm:text-[15px] text-ink font-medium focus:outline-none focus:border-leaf"
             />
+            {q && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQ("");
+                  setShowSuggestions(false);
+                }}
+                aria-label={lang === "en" ? "Clear search" : "Hapus pencarian"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-ink-2 hover:text-ink cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+
+            {/* Dropdown Saran Pencarian Instan (toleran typo) */}
+            {liveSuggestions.length > 0 && (
+              <div
+                role="listbox"
+                aria-label={lang === "en" ? "Search suggestions" : "Saran pencarian"}
+                className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-2xl border-2 border-ink bg-card shadow-[0_10px_28px_rgba(23,53,43,0.2)] overflow-hidden divide-y divide-line/60"
+              >
+                {liveSuggestions.map((item, idx) => (
+                  <button
+                    key={`${item.type}-${item.label}-${idx}`}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applySuggestion(item)}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left hover:bg-paper-2 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      {item.type === "category" ? (
+                        <Tag className="w-4 h-4 text-leaf shrink-0" />
+                      ) : item.type === "stand" ? (
+                        <Store className="w-4 h-4 text-brick shrink-0" />
+                      ) : (
+                        <UtensilsCrossed className="w-4 h-4 text-sun shrink-0" />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-ink truncate">
+                          {item.type === "category" && item.categorySlug
+                            ? categoryName(item.categorySlug, item.label)
+                            : item.label}
+                        </span>
+                        {item.sublabel && (
+                          <span className="block text-[11px] text-ink-2 truncate">
+                            {item.sublabel}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-2 shrink-0">
+                      {item.type === "category"
+                        ? lang === "en"
+                          ? "Category"
+                          : "Kategori"
+                        : item.type === "stand"
+                        ? "Booth"
+                        : "Menu"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <button
@@ -264,6 +360,32 @@ export function DiscoverClient({
         )}
       </div>
 
+      {/* Smart Typo / Suggestion Banner */}
+      {q.trim() && filtered.length > 0 && (searchResult.usedFuzzy || searchResult.usedPartialFallback) && (
+        <div className="rounded-2xl border border-leaf/35 bg-[#eaf5ef] px-4 py-2.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-ink">
+          <Sparkles className="w-4 h-4 text-leaf shrink-0" />
+          <span>
+            {searchResult.suggestedQuery
+              ? lang === "en"
+                ? `Showing closest matches for "${searchResult.suggestedQuery}"`
+                : `Menampilkan hasil terdekat untuk "${searchResult.suggestedQuery}"`
+              : lang === "en"
+              ? "Showing closest matches based on your spelling"
+              : "Menampilkan hasil paling mendekati dari pencarianmu"}
+          </span>
+          {searchResult.suggestedQuery &&
+            searchResult.suggestedQuery.toLowerCase() !== q.trim().toLowerCase() && (
+              <button
+                type="button"
+                onClick={() => setQ(searchResult.suggestedQuery!)}
+                className="rounded-full bg-leaf text-white px-3 py-0.5 text-xs font-bold hover:bg-ink transition-colors cursor-pointer"
+              >
+                {lang === "en" ? "Use:" : "Pakai:"} {searchResult.suggestedQuery}
+              </button>
+            )}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <p className="font-bold text-ink-2" aria-live="polite">
@@ -319,10 +441,34 @@ export function DiscoverClient({
             {t("notFoundDesc")}
           </p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
-            {(lang === "en" ? ["food", "drinks", "clothes", "snacks"] : ["makanan", "minuman", "pakaian", "camilan"]).map((w) => (
-              <button key={w} type="button" className={chipClass(false)}
-                onClick={() => { resetFilters(); setQ(w); }}>
-                {w}
+            {searchResult.relatedTerms.length > 0 && (
+              <div className="w-full flex flex-wrap items-center justify-center gap-2 pb-1">
+                <span className="text-xs font-bold text-ink-2">
+                  {lang === "en" ? "Did you mean:" : "Mungkin maksud kamu:"}
+                </span>
+                {searchResult.relatedTerms.map((term) => (
+                  <button
+                    key={term}
+                    type="button"
+                    onClick={() => setQ(term)}
+                    className="rounded-full border-2 border-leaf bg-[#eaf5ef] text-leaf px-3.5 py-1 text-xs font-bold hover:bg-leaf hover:text-white transition-colors cursor-pointer"
+                  >
+                    {term}
+                  </button>
+                ))}
+              </div>
+            )}
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                className={chipClass(false)}
+                onClick={() => {
+                  resetFilters();
+                  setCategory(cat.slug);
+                }}
+              >
+                {categoryName(cat.slug, cat.name)}
               </button>
             ))}
             <button type="button" onClick={resetFilters}

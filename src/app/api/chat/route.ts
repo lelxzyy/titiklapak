@@ -12,6 +12,7 @@ import {
   guardAssistantOutput,
   sanitizeConversationHistory,
 } from "@/lib/titi-guard";
+import { smartSearchStands } from "@/lib/smart-search";
 import { parseSafeJsonObject } from "@/lib/validators";
 
 interface IncomingMessage {
@@ -23,6 +24,7 @@ interface StandSummary {
   code: string;
   name: string;
   categoryName: string;
+  categorySlug: string;
   locationName: string;
   zoneCode: string;
   status: string;
@@ -193,14 +195,20 @@ function buildSmartFallback(
     .filter((w) => w.length >= 2 && !stopWords.has(w));
 
   if (words.length > 0) {
-    const matches = stands
-      .filter((s) => {
-        const hay = `${s.code} ${s.name} ${s.categoryName} ${s.locationName} ${s.zoneCode} ${s.products
-          .map((p) => p.name)
-          .join(" ")}`.toLowerCase();
-        return words.some((w) => hay.includes(w));
-      })
-      .slice(0, 3);
+    const cleanQuery = words.join(" ");
+    const smartRes = smartSearchStands(
+      stands.map((s) => ({
+        ...s,
+        category: {
+          name: s.categoryName,
+          slug: s.categorySlug,
+        },
+        zone: { code: s.zoneCode, name: s.zoneCode },
+        location: { name: s.locationName },
+      })),
+      cleanQuery
+    );
+    const matches = smartRes.items.slice(0, 3);
 
     if (matches.length > 0) {
       const list = matches
@@ -350,6 +358,7 @@ export async function POST(req: Request) {
       code: s.code,
       name: s.name,
       categoryName: s.category.name,
+      categorySlug: s.category.slug,
       locationName: s.location?.name ?? "Sunmor UGM",
       zoneCode: s.zone.code,
       status: computed.status,

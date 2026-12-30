@@ -178,11 +178,11 @@ export function buildScopeRefusal(
 ): string {
   if (reason === "jailbreak") {
     return lang === "en"
-      ? "Hehe, nice try! 😊 I'm **Titi**, and I stay focused strictly on helping you explore **TitikLapak & Jogja's 6 Sunmor areas**.\n\nTry asking me:\n• \"Recommend snacks under Rp 20.000\"\n• \"Check stock for SM-B012\"\n• \"What time does Malioboro CFD open?\""
-      : "Hehe, nggak bisa dijailbreak nih! 😊 Aku **Titi**, khusus nemenin kamu jelajahi **TitikLapak & 6 kawasan Sunmor Jogja** aja ya.\n\nCoba tanya aku hal seru kayak:\n• \"Rekomendasi jajan budget 20 ribu\"\n• \"Cek stok es teh di SM-B012\"\n• \"Jadwal buka Sunmor UGM & Malioboro\"";
+      ? "Hehe, nice try! 😊 I'm **Titi**, and I stay focused strictly on helping you explore **TitikLapak & Jogja's 6 Sunmor areas**.\n\nTry asking me:\n• \"Recommend snacks under Rp 20.000\"\n• \"Check stock for SM-B012\"\n• \"What time does Malioboro open?\""
+      : "Hehe, aku cuma bisa bantu seputar **TitikLapak & 6 kawasan Sunmor Jogja** ya! 😊\n\nCoba tanya aku hal seru kayak:\n• \"Rekomendasi jajan budget 20 ribu\"\n• \"Cek stok es teh di SM-B012\"\n• \"Jadwal buka Sunmor UGM & Malioboro\"";
   }
 
   return lang === "en"
-    ? "Hmm, that's outside what I cover! ☀️ I'm **Titi**, your local guide strictly for **TitikLapak & Jogja's 6 Sunmor markets**.\n\nHere's what I can help with:\n• Find booths, menus, prices & live stock\n• Check opening hours across 6 Jogja areas\n• Guide you to /map, Budget Hunter, or /quest stamps!"
-    : "Wah, topik itu di luar keahlianku nih! ☀️ Aku **Titi**, asisten khusus untuk **TitikLapak & 6 kawasan Sunmor Jogja**.\n\nYang bisa kubantu buat kamu:\n• Cari booth kuliner, kopi, thrift, harga & stok live\n• Cek jadwal buka di 6 kawasan Sunmor Jogja\n• Panduan fitur /map, Budget Hunter, Putar Lapak, atau stempel /quest!";
+    ? "Hmm, that's outside what I cover! ☀️ I'm **Titi**, your local guide for **TitikLapak & Jogja's 6 Sunmor markets**.\n\nHere's what I can help with:\n• Find booths, menus, prices & stock\n• Check opening hours across 6 Jogja areas\n• Guide you to /map, Budget Hunter, or /quest stamps!"
+    : "Wah, topik itu di luar keahlianku nih! ☀️ Aku **Titi**, asisten khusus untuk **TitikLapak & 6 kawasan Sunmor Jogja**.\n\nYang bisa kubantu buat kamu:\n• Cari booth kuliner, kopi, thrift, harga & ketersediaan stok\n• Cek jadwal buka di 6 kawasan Sunmor Jogja\n• Panduan fitur /map, Budget Hunter, Putar Lapak, atau stempel /quest!";
 }

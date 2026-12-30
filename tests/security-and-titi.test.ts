@@ -33,6 +33,37 @@ import {
   validateOperatingHours,
 } from "../src/lib/validators";
 import { passwordHashFingerprint } from "../src/lib/auth";
+import {
+  damerauLevenshtein,
+  getSearchSuggestions,
+  smartSearchStands,
+  type SearchableStand,
+} from "../src/lib/smart-search";
+import {
+  formatMetersLabel,
+  MAX_STAMP_RADIUS_METERS,
+  validateStampProximity,
+} from "../src/lib/quest-proximity";
+import {
+  beatPulse,
+  beatTime,
+  pickSupportedVideoMime,
+  REEL_BGM_URL,
+  REEL_BPM,
+  REEL_DURATION_SECONDS,
+  REEL_TEMPLATES,
+} from "../src/lib/quest-reel-renderer";
+import {
+  inferExpectedLocationSlug,
+  inferExpectedZoneCode,
+  planStandReconciliations,
+} from "../src/lib/stand-reconcile";
+import {
+  findNearestLocation,
+  generateLocationQuestMission,
+  type QuestLocationOption,
+  type QuestStandOption,
+} from "../src/lib/quest-mission";
 
 const sampleDbTerms = new Set([
   "soto",
@@ -293,4 +324,440 @@ test("admin geometry, hex color, and ObjectId validators enforce safe formats", 
   );
   assert.equal(isValidPolygonJson("[[-7.77, 110.38]]"), false);
   assert.equal(isValidPolygonJson("invalid-json"), false);
+});
+
+const sampleStandsForSearch: SearchableStand[] = [
+  {
+    code: "SM-B012",
+    name: "Es Teh Jumbo Cak Gendut",
+    description: "Es teh Solo wangi melati segar",
+    category: { name: "Minuman", slug: "drinks" },
+    zone: { code: "ZONA-B", name: "Zona Minuman" },
+    location: { slug: "sunmor-ugm", name: "Sunmor UGM" },
+    products: [
+      { name: "Es Teh Manis Jumbo 1L" },
+      { name: "Es Teh Lemon Jeruk Nipis" },
+    ],
+  },
+  {
+    code: "DNG-A01",
+    name: "Lontong Sayur & Soto Denggung",
+    description: "Soto ayam kampung hangat di Lapangan Pemda Sleman",
+    category: { name: "Makanan", slug: "food" },
+    zone: { code: "DNG-A", name: "Zona Kuliner Denggung" },
+    location: { slug: "sunmor-denggung", name: "Sunmor Denggung" },
+    products: [
+      { name: "Soto Ayam Kampung Sleman" },
+      { name: "Lontong Sayur Labu Siam" },
+    ],
+  },
+  {
+    code: "SM-A001",
+    name: "Bakso Bakar Mas Bro",
+    description: "Bakso bakar bumbu kecap pedas manis",
+    category: { name: "Makanan", slug: "food" },
+    zone: { code: "ZONA-A", name: "Zona Kuliner UGM" },
+    location: { slug: "sunmor-ugm", name: "Sunmor UGM" },
+    products: [
+      { name: "Bakso Bakar Pedas Manis" },
+      { name: "Bakso Kuah Spesial" },
+    ],
+  },
+  {
+    code: "SM-A004",
+    name: "Dimsum Mentai Lembah",
+    description: "Dimsum ayam udang lembut saus mentai",
+    category: { name: "Camilan", slug: "snacks" },
+    zone: { code: "ZONA-A", name: "Zona Kuliner UGM" },
+    location: { slug: "sunmor-ugm", name: "Sunmor UGM" },
+    products: [
+      { name: "Dimsum Mentai Isi 6" },
+      { name: "Mochi Daifuku Stroberi" },
+    ],
+  },
+  {
+    code: "SM-B008",
+    name: "Kopi & Matcha Pagi UGM",
+    description: "Kopi susu gula aren dan matcha oat",
+    category: { name: "Minuman", slug: "drinks" },
+    zone: { code: "ZONA-B", name: "Zona Minuman" },
+    location: { slug: "sunmor-ugm", name: "Sunmor UGM" },
+    products: [
+      { name: "Es Kopi Susu Gula Aren" },
+      { name: "Matcha Latte Oat" },
+    ],
+  },
+  {
+    code: "SM-C010",
+    name: "Cireng Isi Mercon Teteh",
+    ownerName: "Teteh Imas",
+    description: "Cireng renyah pedas dengan isian ayam suwir",
+    category: { name: "Camilan", slug: "snacks" },
+    zone: { code: "ZONA-C", name: "Zona Camilan" },
+    location: { slug: "sunmor-ugm", name: "Sunmor UGM" },
+    products: [{ name: "Cireng Ayam Suwir Pedas" }],
+  },
+  {
+    code: "MLB-C02",
+    name: "Topi & Aksesoris Vintage Malioboro",
+    description: "Topi bucket, kacamata, dan aksesoris lokal",
+    category: { name: "Aksesoris", slug: "accessories" },
+    zone: { code: "MLB-C", name: "Zona Aksesoris" },
+    location: { slug: "cfd-malioboro", name: "CFD Malioboro" },
+    products: [{ name: "Topi Bucket Kanvas" }, { name: "Gelang Manik Lokal" }],
+  },
+  {
+    code: "SM-D003",
+    name: "Thrift & Fashion Lembah",
+    description: "Jaket vintage dan kaos preloved terkurasi",
+    category: { name: "Fashion", slug: "fashion" },
+    zone: { code: "ZONA-D", name: "Zona Fashion" },
+    location: { slug: "sunmor-ugm", name: "Sunmor UGM" },
+    products: [{ name: "Jaket Vintage 90s" }, { name: "Kaos Oversize Thrift" }],
+  },
+];
+
+test("smartSearchStands isolates 'es teh' without leaking Soto, Bakso, Cireng Teteh, or Aksesoris", () => {
+  const res = smartSearchStands(sampleStandsForSearch, "es teh");
+  assert.deepEqual(
+    res.items.map((s) => s.code),
+    ["SM-B012"]
+  );
+  assert.equal(res.usedFuzzy, false);
+  assert.equal(res.suggestedQuery, null);
+
+  // Pencarian pendek "es" tidak boleh bocor ke "Spesial" atau "Aksesoris"
+  const esRes = smartSearchStands(sampleStandsForSearch, "es");
+  assert.deepEqual(
+    esRes.items.map((s) => s.code).sort(),
+    ["SM-B008", "SM-B012"]
+  );
+
+  // Pencarian "teh" tidak boleh bocor ke "Teteh Imas"
+  const tehRes = smartSearchStands(sampleStandsForSearch, "teh");
+  assert.deepEqual(
+    tehRes.items.map((s) => s.code),
+    ["SM-B012"]
+  );
+});
+
+test("smartSearchStands handles Indonesian typos, repeated letters, and spaceless phrases", () => {
+  const cases: Array<{ q: string; expectedTop: string; expectSuggested?: string }> = [
+    { q: "esteh", expectedTop: "SM-B012", expectSuggested: "es teh" },
+    { q: "es the", expectedTop: "SM-B012", expectSuggested: "es teh" },
+    { q: "es teeeh", expectedTop: "SM-B012" },
+    { q: "basko", expectedTop: "SM-A001", expectSuggested: "bakso" },
+    { q: "baso bkar", expectedTop: "SM-A001" },
+    { q: "dinsum mentay", expectedTop: "SM-A004", expectSuggested: "dimsum mentai" },
+    { q: "moci", expectedTop: "SM-A004", expectSuggested: "mochi" },
+    { q: "kopy", expectedTop: "SM-B008", expectSuggested: "kopi" },
+    { q: "mactha", expectedTop: "SM-B008", expectSuggested: "matcha" },
+    { q: "sotto dengung", expectedTop: "DNG-A01", expectSuggested: "soto denggung" },
+    { q: "trift", expectedTop: "SM-D003" },
+    { q: "maliboro", expectedTop: "MLB-C02", expectSuggested: "malioboro" },
+  ];
+
+  for (const tc of cases) {
+    const res = smartSearchStands(sampleStandsForSearch, tc.q);
+    assert.ok(res.items.length >= 1, `Expected results for typo query "${tc.q}"`);
+    assert.equal(
+      res.items[0].code,
+      tc.expectedTop,
+      `Expected top match ${tc.expectedTop} for "${tc.q}", got ${res.items[0].code}`
+    );
+    if (tc.expectSuggested) {
+      assert.equal(
+        res.suggestedQuery,
+        tc.expectSuggested,
+        `Expected suggestion "${tc.expectSuggested}" for "${tc.q}", got "${res.suggestedQuery}"`
+      );
+    }
+  }
+});
+
+test("smartSearchStands prevents 4-letter false positives (kopi vs topi) and category cross-leaks", () => {
+  assert.equal(damerauLevenshtein("basko", "bakso"), 1);
+
+  const kopiRes = smartSearchStands(sampleStandsForSearch, "kopi");
+  assert.deepEqual(
+    kopiRes.items.map((s) => s.code),
+    ["SM-B008"]
+  );
+  assert.equal(kopiRes.usedFuzzy, false);
+
+  const foodRes = smartSearchStands(sampleStandsForSearch, "makanan");
+  assert.deepEqual(
+    foodRes.items.map((s) => s.code).sort(),
+    ["DNG-A01", "SM-A001"]
+  );
+
+  const drinksRes = smartSearchStands(sampleStandsForSearch, "minuman");
+  assert.deepEqual(
+    drinksRes.items.map((s) => s.code).sort(),
+    ["SM-B008", "SM-B012"]
+  );
+});
+
+test("getSearchSuggestions returns typo-tolerant live autocomplete without substring noise", () => {
+  const estSug = getSearchSuggestions(sampleStandsForSearch, "esteh");
+  assert.ok(
+    estSug.some((s) => s.label.toLowerCase().includes("es teh")),
+    `Expected Es Teh suggestion, got: ${JSON.stringify(estSug)}`
+  );
+
+  const baskSug = getSearchSuggestions(sampleStandsForSearch, "basko");
+  assert.ok(
+    baskSug.some((s) => s.label.toLowerCase().includes("bakso")),
+    `Expected Bakso suggestion, got: ${JSON.stringify(baskSug)}`
+  );
+
+  const esSug = getSearchSuggestions(sampleStandsForSearch, "es");
+  assert.equal(
+    esSug.some((s) => s.label.toLowerCase().includes("aksesoris")),
+    false,
+    "Autocomplete for 'es' must not suggest Aksesoris"
+  );
+});
+
+test("validateStampProximity enforces strict 10-15m GPS radius and rejects coarse accuracy or invalid coords", () => {
+  const standLat = -7.7705;
+  const standLng = 110.3837;
+
+  // Tepat di depan booth (~5.5m) -> lolos ideal (<= 10m)
+  const insideIdeal = validateStampProximity({
+    userLat: standLat + 0.00005,
+    userLng: standLng,
+    standLat,
+    standLng,
+    accuracyMeters: 8,
+  });
+  assert.equal(insideIdeal.ok, true);
+  assert.equal(insideIdeal.code, "OK");
+  assert.equal(insideIdeal.withinIdealRadius, true);
+  assert.equal(insideIdeal.maxRadiusMeters, 15);
+
+  // Dalam batas 10-15m (~13.3m) -> lolos
+  const insideMax = validateStampProximity({
+    userLat: standLat + 0.00012,
+    userLng: standLng,
+    standLat,
+    standLng,
+    accuracyMeters: 12,
+  });
+  assert.equal(insideMax.ok, true);
+  assert.equal(insideMax.withinIdealRadius, false);
+
+  // Di luar 15m (~22.2m) -> ditolak TOO_FAR (bahkan yang dulu lolos 250m sekarang diblokir!)
+  const outsideNear = validateStampProximity({
+    userLat: standLat + 0.0002,
+    userLng: standLng,
+    standLat,
+    standLng,
+    accuracyMeters: 10,
+  });
+  assert.equal(outsideNear.ok, false);
+  assert.equal(outsideNear.code, "TOO_FAR");
+  assert.ok((outsideNear.distanceMeters ?? 0) > MAX_STAMP_RADIUS_METERS);
+
+  // Akurasi GPS terlalu kasar (>120m, misal fallback IP/WiFi) -> ditolak LOW_ACCURACY
+  const coarseGps = validateStampProximity({
+    userLat: standLat,
+    userLng: standLng,
+    standLat,
+    standLng,
+    accuracyMeters: 350,
+  });
+  assert.equal(coarseGps.ok, false);
+  assert.equal(coarseGps.code, "LOW_ACCURACY");
+
+  // Null Island / koordinat tidak valid -> ditolak INVALID_COORDS
+  const invalid = validateStampProximity({
+    userLat: 0,
+    userLng: 0,
+    standLat,
+    standLng,
+  });
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.code, "INVALID_COORDS");
+
+  assert.equal(formatMetersLabel(12.4), "12.4 m");
+  assert.equal(formatMetersLabel(15), "15 m");
+  assert.equal(formatMetersLabel(1250), "1.25 km");
+});
+
+test("Quest Reel Studio provides 3 MotionReels-inspired templates and smart MediaRecorder MIME selection", () => {
+  assert.equal(REEL_TEMPLATES.length, 3);
+  assert.deepEqual(
+    REEL_TEMPLATES.map((t) => t.id),
+    ["scrapbook-3d", "emerald-photobooth", "sunmor-mograph"]
+  );
+
+  // Prefer MP4 when supported
+  const mp4Pick = pickSupportedVideoMime(
+    (m) => m === "video/mp4;codecs=avc1.42E01E,mp4a.40.2" || m === "video/webm",
+    true
+  );
+  assert.equal(mp4Pick?.extension, "mp4");
+  assert.equal(mp4Pick?.supportsAudio, true);
+
+  // Fall back to WebM with audio when MP4 not supported
+  const webmPick = pickSupportedVideoMime(
+    (m) => m === "video/webm;codecs=vp9,opus",
+    true
+  );
+  assert.equal(webmPick?.extension, "webm");
+  assert.equal(webmPick?.supportsAudio, true);
+
+  // Returns null cleanly when browser does not support recording
+  const nonePick = pickSupportedVideoMime(() => false, false);
+  assert.equal(nonePick, null);
+
+  // Beat grid 123.5 BPM (Sunmor Ukulele BGM)
+  assert.equal(REEL_BGM_URL, "/audio/sunmor-reel-bgm.mp3");
+  assert.equal(REEL_BPM, 123.5);
+  assert.equal(REEL_DURATION_SECONDS, 12);
+  assert.ok(Math.abs(beatTime(4) - 1.963) < 0.01);
+  assert.ok(Math.abs(beatTime(24) - 11.68) < 0.01);
+  assert.ok(beatPulse(beatTime(4), 1) > 0.9);
+  assert.ok(beatPulse(beatTime(4) + 0.24, 1) < 0.1);
+});
+
+test("planStandReconciliations returns strayed MLB/SDR booths from Sunmor UGM back to their own areas without touching clean stands", () => {
+  assert.equal(inferExpectedLocationSlug("MLB-A01"), "cfd-malioboro");
+  assert.equal(inferExpectedZoneCode("MLB-A01"), "MLB-A");
+  assert.equal(inferExpectedLocationSlug("SM-B012"), "sunmor-ugm");
+  assert.equal(inferExpectedZoneCode("SM-B012"), "ZONA-B");
+
+  const locations = [
+    { id: "loc-ugm", slug: "sunmor-ugm" },
+    { id: "loc-mlb", slug: "cfd-malioboro" },
+    { id: "loc-sdr", slug: "cfd-sudirman" },
+  ];
+  const zones = [
+    { id: "z-ugm-a", code: "ZONA-A", locationId: "loc-ugm", centerLat: -7.772, centerLng: 110.382 },
+    { id: "z-ugm-b", code: "ZONA-B", locationId: "loc-ugm", centerLat: -7.7703, centerLng: 110.3833 },
+    { id: "z-mlb-a", code: "MLB-A", locationId: "loc-mlb", centerLat: -7.793, centerLng: 110.3658 },
+    { id: "z-sdr-b", code: "SDR-B", locationId: "loc-sdr", centerLat: -7.783, centerLng: 110.377 },
+  ];
+
+  const patches = planStandReconciliations(
+    [
+      // Kasus nyata: MLB-A01 & MLB-A04 nyasar ke Sunmor UGM (ZONA-A + koordinat UGM)
+      {
+        id: "s-mlb1",
+        code: "MLB-A01",
+        locationId: "loc-ugm",
+        zoneId: "z-ugm-a",
+        lat: -7.7723,
+        lng: 110.382,
+        openTime: "05:00",
+        closeTime: "09:00",
+      },
+      {
+        id: "s-mlb4",
+        code: "MLB-A04",
+        locationId: "loc-ugm",
+        zoneId: "z-mlb-a",
+        lat: -7.794135,
+        lng: 110.365635,
+        openTime: "05:00",
+        closeTime: "09:00",
+      },
+      // Kasus nyata: SDR-B01 nyasar ke Sunmor UGM + jam buka janggal 06:00-23:59
+      {
+        id: "s-sdr1",
+        code: "SDR-B01",
+        locationId: "loc-ugm",
+        zoneId: "z-ugm-b",
+        lat: -7.7705,
+        lng: 110.3837,
+        openTime: "06:00",
+        closeTime: "23:59",
+      },
+      // Kasus nyata: SM-B012 sudah di UGM tapi jam buka janggal 06:00-01:00
+      {
+        id: "s-sm12",
+        code: "SM-B012",
+        locationId: "loc-ugm",
+        zoneId: "z-ugm-b",
+        lat: -7.770318,
+        lng: 110.383303,
+        openTime: "06:00",
+        closeTime: "01:00",
+      },
+      // Booth bersih -> tidak boleh disentuh sama sekali (0 patch)
+      {
+        id: "s-clean",
+        code: "SM-A001",
+        locationId: "loc-ugm",
+        zoneId: "z-ugm-a",
+        lat: -7.772352,
+        lng: 110.381993,
+        openTime: "06:00",
+        closeTime: "12:00",
+      },
+    ],
+    locations,
+    zones
+  );
+
+  assert.equal(patches.length, 4);
+
+  const mlb1 = patches.find((p) => p.code === "MLB-A01");
+  assert.equal(mlb1?.data.locationId, "loc-mlb");
+  assert.equal(mlb1?.data.zoneId, "z-mlb-a");
+  assert.equal(mlb1?.data.lat, -7.790899);
+  assert.equal(mlb1?.data.lng, 110.366099);
+
+  const mlb4 = patches.find((p) => p.code === "MLB-A04");
+  assert.equal(mlb4?.data.locationId, "loc-mlb");
+  assert.equal(mlb4?.data.zoneId, undefined);
+
+  const sdr1 = patches.find((p) => p.code === "SDR-B01");
+  assert.equal(sdr1?.data.locationId, "loc-sdr");
+  assert.equal(sdr1?.data.zoneId, "z-sdr-b");
+  assert.equal(sdr1?.data.closeTime, "09:00");
+
+  const sm12 = patches.find((p) => p.code === "SM-B012");
+  assert.equal(sm12?.data.locationId, undefined);
+  assert.equal(sm12?.data.closeTime, "12:00");
+
+  assert.equal(
+    patches.some((p) => p.code === "SM-A001"),
+    false
+  );
+});
+
+test("findNearestLocation detects closest Sunmor area and generateLocationQuestMission builds diversified 4-stand quest", () => {
+  const locs: QuestLocationOption[] = [
+    { id: "1", slug: "sunmor-ugm", name: "Sunmor UGM", city: "Sleman", centerLat: -7.7703, centerLng: 110.3846 },
+    { id: "2", slug: "cfd-malioboro", name: "CFD Malioboro", city: "Jogja", centerLat: -7.7957, centerLng: 110.3654 },
+    { id: "3", slug: "sunmor-maguwoharjo", name: "Sunmor Maguwoharjo", city: "Sleman", centerLat: -7.7492, centerLng: 110.421 },
+  ];
+
+  // Posisi di dekat Lembah UGM -> otomatis pilih Sunmor UGM
+  const nearUgm = findNearestLocation(-7.7715, 110.3832, locs);
+  assert.equal(nearUgm?.location.slug, "sunmor-ugm");
+  assert.ok((nearUgm?.distanceMeters ?? 9999) < 300);
+
+  // Posisi di Malioboro -> otomatis pilih CFD Malioboro
+  const nearMlb = findNearestLocation(-7.794, 110.3656, locs);
+  assert.equal(nearMlb?.location.slug, "cfd-malioboro");
+
+  // Buat misi 4 stand acak di Sunmor UGM dari pool campuran UGM + Malioboro
+  const pool: QuestStandOption[] = [
+    { code: "SM-A001", name: "Bakso", image: "/images/bakso-bakar.jpg", categoryName: "Makanan", categorySlug: "food", minPrice: 10000, lat: -7.772, lng: 110.382, zoneId: "za", zoneCode: "ZONA-A", zoneName: "Zona A", locationId: "1", locationSlug: "sunmor-ugm", locationName: "Sunmor UGM" },
+    { code: "SM-B012", name: "Es Teh", image: "/images/es-teh-jumbo.jpg", categoryName: "Minuman", categorySlug: "drinks", minPrice: 5000, lat: -7.7703, lng: 110.3833, zoneId: "zb", zoneCode: "ZONA-B", zoneName: "Zona B", locationId: "1", locationSlug: "sunmor-ugm", locationName: "Sunmor UGM" },
+    { code: "SM-C003", name: "Dimsum", image: "/images/dimsum-mentai.jpg", categoryName: "Camilan", categorySlug: "snacks", minPrice: 15000, lat: -7.7702, lng: 110.3849, zoneId: "zc", zoneCode: "ZONA-C", zoneName: "Zona C", locationId: "1", locationSlug: "sunmor-ugm", locationName: "Sunmor UGM" },
+    { code: "SM-D005", name: "Thrift", image: "/images/thrift-fashion.jpg", categoryName: "Fashion", categorySlug: "fashion", minPrice: 35000, lat: -7.7696, lng: 110.3871, zoneId: "zd", zoneCode: "ZONA-D", zoneName: "Zona D", locationId: "1", locationSlug: "sunmor-ugm", locationName: "Sunmor UGM" },
+    { code: "SM-A004", name: "Soto", image: "/images/bakso-bakar.jpg", categoryName: "Makanan", categorySlug: "food", minPrice: 12000, lat: -7.7725, lng: 110.3825, zoneId: "za", zoneCode: "ZONA-A", zoneName: "Zona A", locationId: "1", locationSlug: "sunmor-ugm", locationName: "Sunmor UGM" },
+    { code: "MLB-A01", name: "Kopi Joss", image: "/images/es-teh-jumbo.jpg", categoryName: "Minuman", categorySlug: "drinks", minPrice: 8000, lat: -7.7908, lng: 110.366, zoneId: "zm", zoneCode: "MLB-A", zoneName: "MLB A", locationId: "2", locationSlug: "cfd-malioboro", locationName: "CFD Malioboro" },
+  ];
+
+  const mission = generateLocationQuestMission(pool, "sunmor-ugm", 4, () => 0.42);
+  assert.equal(mission.length, 4);
+  // 100% hanya dari sunmor-ugm (tidak boleh nyasar MLB-A01)
+  assert.ok(mission.every((m) => m.locationSlug === "sunmor-ugm"));
+  // Mewakili semua 4 zona berbeda di Sunmor UGM
+  assert.equal(new Set(mission.map((m) => m.zoneCode)).size, 4);
 });

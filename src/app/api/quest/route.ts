@@ -3,12 +3,13 @@ import { ensureSeeded, prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import {
   asStrictString,
-  haversineMeters,
   parseSafeJsonObject,
 } from "@/lib/validators";
-
-/** Radius maksimal check-in Pasar Quest agar stempel hanya bisa diklaim di lokasi Sunmor. */
-const MAX_CHECKIN_DISTANCE_METERS = 250;
+import {
+  formatMetersLabel,
+  MAX_STAMP_RADIUS_METERS,
+  validateStampProximity,
+} from "@/lib/quest-proximity";
 
 export async function GET() {
   try {
@@ -62,6 +63,10 @@ export async function POST(req: Request) {
     const standCode = (asStrictString(body.standCode) ?? "").trim().toUpperCase();
     const lat = Number(body.lat);
     const lng = Number(body.lng);
+    const accuracy =
+      body.accuracy !== undefined && body.accuracy !== null
+        ? Number(body.accuracy)
+        : undefined;
 
     if (
       !Number.isFinite(lat) ||
@@ -69,12 +74,13 @@ export async function POST(req: Request) {
       lat < -90 ||
       lat > 90 ||
       lng < -180 ||
-      lng > 180
+      lng > 180 ||
+      (lat === 0 && lng === 0)
     ) {
       return NextResponse.json(
         {
           error:
-            "Izin lokasi GPS wajib aktif untuk verifikasi check-in di lokasi booth.",
+            "Aktifkan izin lokasi terlebih dahulu untuk mengklaim stempel.",
           code: "GPS_REQUIRED",
         },
         { status: 400 }
@@ -93,24 +99,42 @@ export async function POST(req: Request) {
       );
     }
 
-    const distanceMeters = Math.round(
-      haversineMeters(lat, lng, stand.lat, stand.lng)
-    );
-    if (distanceMeters > MAX_CHECKIN_DISTANCE_METERS) {
-      const distLabel =
-        distanceMeters >= 1000
-          ? `${(distanceMeters / 1000).toFixed(1)} km`
-          : `${distanceMeters} m`;
+    const proximity = validateStampProximity({
+      userLat: lat,
+      userLng: lng,
+      standLat: stand.lat,
+      standLng: stand.lng,
+      accuracyMeters: accuracy,
+    });
+
+    if (!proximity.ok) {
+      if (proximity.code === "LOW_ACCURACY") {
+        return NextResponse.json(
+          {
+            error:
+              "Sinyal lokasi belum stabil. Coba lagi saat kamu berada di ruang terbuka depan stand.",
+            code: "LOW_ACCURACY",
+            distanceMeters: proximity.distanceMeters,
+            accuracyMeters: proximity.accuracyMeters,
+            maxDistanceMeters: MAX_STAMP_RADIUS_METERS,
+          },
+          { status: 400 }
+        );
+      }
+
+      const distLabel = formatMetersLabel(proximity.distanceMeters ?? 0);
       return NextResponse.json(
         {
-          error: `Kamu berada ±${distLabel} dari booth ini. Dekati area booth (maks. ${MAX_CHECKIN_DISTANCE_METERS} m) untuk klaim stempel!`,
+          error: `Kamu masih berjarak ${distLabel} dari stand ini. Mendekatlah tepat ke depan stand untuk mengklaim stempel.`,
           code: "TOO_FAR",
-          distanceMeters,
-          maxDistanceMeters: MAX_CHECKIN_DISTANCE_METERS,
+          distanceMeters: proximity.distanceMeters,
+          maxDistanceMeters: MAX_STAMP_RADIUS_METERS,
         },
         { status: 403 }
       );
     }
+
+    const distanceMeters = proximity.distanceMeters ?? 0;
 
     const existing = await prisma.questStamp.findUnique({
       where: {

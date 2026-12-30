@@ -23,6 +23,8 @@ import {
   Check,
   RotateCcw,
   ExternalLink,
+  Stamp,
+  Award,
 } from "lucide-react";
 import type { MapLocation, MapStand, MapZone } from "./SunmorMap";
 import {
@@ -31,7 +33,11 @@ import {
   type LatLng,
 } from "@/lib/sunmor-graph";
 import { getLocationMeta } from "@/lib/locations-meta";
+import { smartSearchStands } from "@/lib/smart-search";
 import { safeImageSrc } from "@/lib/validators";
+import {
+  validateStampProximity,
+} from "@/lib/quest-proximity";
 import { StandStatusBadge } from "./StatusBadge";
 import { BookmarkButton } from "./BookmarkButton";
 import { useLanguage, localizeRelativeTime } from "@/lib/i18n";
@@ -62,6 +68,7 @@ export function MapExplorerClient({
   initialLocationSlug,
   initialStopCodes = [],
   initialUserPosition = null,
+  questMode = false,
 }: {
   boundaryPolygon: LatLng[];
   locations?: MapLocation[];
@@ -72,6 +79,7 @@ export function MapExplorerClient({
   initialLocationSlug?: string | null;
   initialStopCodes?: string[];
   initialUserPosition?: LatLng | null;
+  questMode?: boolean;
 }) {
   const { t, lang, categoryName } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
@@ -168,6 +176,7 @@ export function MapExplorerClient({
   const [userPosition, setUserPosition] = useState<LatLng | null>(
     initialUserPosition
   );
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsMode, setGpsMode] = useState<"off" | "live" | "simulated" | "manual">(
     initialUserPosition ? "live" : "off"
   );
@@ -175,6 +184,12 @@ export function MapExplorerClient({
   const [gpsError, setGpsError] = useState<string | null>(null);
   const watchIdRef = useRef<number | null>(null);
   const hasCenteredLiveGpsRef = useRef(false);
+
+  // Pasar Quest in-map stamp sync state (agar tidak perlu bolak-balik ke /quest saat jalan)
+  const [questClaimedCodes, setQuestClaimedCodes] = useState<string[]>([]);
+  const [questClaimBusy, setQuestClaimBusy] = useState(false);
+  const [questToast, setQuestToast] = useState<string | null>(null);
+  const autoStartedSingleRef = useRef(false);
 
   // Multi-stop "Titik Rute Jajan" state (2-4 stops dalam 1 kawasan yang sama)
   const initialStops = useMemo(() => {
@@ -247,8 +262,7 @@ export function MapExplorerClient({
       ? selectedLocation
       : crawlLocationSlug ?? "all";
 
-  const filteredStands = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+  const facetStands = useMemo(() => {
     return stands.filter((s) => {
       const standLocSlug = s.location?.slug ?? "";
       if (effectiveLocationFilter !== "all" && standLocSlug !== effectiveLocationFilter) {
@@ -266,30 +280,22 @@ export function MapExplorerClient({
       if (selectedZone !== "ALL" && s.zone.code !== selectedZone) {
         return false;
       }
-      if (q) {
-        const hay = [
-          s.code,
-          s.name,
-          s.ownerName,
-          s.category.name,
-          s.zone.name,
-          s.location?.name ?? "",
-          ...s.products.map((p) => p.name),
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
     });
   }, [
     stands,
-    searchQuery,
     selectedCategory,
     selectedStatus,
     selectedZone,
     effectiveLocationFilter,
   ]);
+
+  const mapSearchResult = useMemo(
+    () => smartSearchStands(facetStands, searchQuery),
+    [facetStands, searchQuery]
+  );
+
+  const filteredStands = mapSearchResult.items;
 
   // Nearest stand & current zone based on userPosition (hanya di kawasan aktif agar tidak menunjuk booth di kota lain)
   const userLocationMeta = useMemo(() => {
@@ -355,6 +361,7 @@ export function MapExplorerClient({
       (pos) => {
         const next: LatLng = [pos.coords.latitude, pos.coords.longitude];
         setUserPosition(next);
+        setGpsAccuracy(Math.round(pos.coords.accuracy));
         if (!hasCenteredLiveGpsRef.current) {
           hasCenteredLiveGpsRef.current = true;
           setCenterOverride(next);
@@ -610,6 +617,194 @@ export function MapExplorerClient({
     }
   }, [initialStops, startMultiStopNavigation]);
 
+  // Mode Pasar Quest di peta: sinkronkan status stempel, aktifkan GPS live & auto-navigasi 1 stand bila ada
+  useEffect(() => {
+    if (!questMode) return;
+    let active = true;
+
+    Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const raw = localStorage.getItem("titik_lapak_daily_mission_v2");
+        if (raw) {
+          const parsed = JSON.parse(raw) as { claimedStandCodes?: string[] };
+          if (Array.isArray(parsed.claimedStandCodes)) {
+            setQuestClaimedCodes(parsed.claimedStandCodes);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    });
+
+    // Pantau GPS real-time secara diam-diam saat di mode Quest agar tombol stempel otomatis muncul di <= 15m
+    if (typeof navigator !== "undefined" && navigator.geolocation) {
+      stopLiveWatch();
+      hasCenteredLiveGpsRef.current = true; // pertahankan fokus kamera pada rute misi
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          if (!active) return;
+          setGpsMode("live");
+          setUserPosition([pos.coords.latitude, pos.coords.longitude]);
+          setGpsAccuracy(Math.round(pos.coords.accuracy));
+        },
+        () => {
+          // biarkan posisi awal yang sudah dikirim dari /quest tetap dipakai
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10_000 }
+      );
+    }
+
+    if (
+      !autoStartedSingleRef.current &&
+      initialStops.length < 2 &&
+      initialStand &&
+      initialUserPosition
+    ) {
+      autoStartedSingleRef.current = true;
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setIsNavigating(true);
+        fetchRoute(initialUserPosition, initialStand);
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [questMode, initialStops.length, initialStand, initialUserPosition, fetchRoute]);
+
+  // Deteksi stand misi yang sudah masuk radius <= 15m (hanya dari GPS asli, bukan mode simulasi/manual)
+  const questMissionPool: MapStand[] = !questMode
+    ? []
+    : crawlStops.length > 0
+    ? crawlStops
+    : selectedStand
+    ? [selectedStand]
+    : [];
+
+  let nearbyQuestStampTarget: { stand: MapStand; distanceMeters: number } | null =
+    null;
+  if (questMode && gpsMode === "live" && userPosition) {
+    for (const st of questMissionPool) {
+      if (questClaimedCodes.includes(st.code)) continue;
+      const check = validateStampProximity({
+        userLat: userPosition[0],
+        userLng: userPosition[1],
+        standLat: st.lat,
+        standLng: st.lng,
+        accuracyMeters: gpsAccuracy,
+      });
+      if (check.ok) {
+        nearbyQuestStampTarget = {
+          stand: st,
+          distanceMeters: check.distanceMeters ?? 0,
+        };
+        break;
+      }
+    }
+  }
+
+  const handleInMapQuestClaim = async (stand: MapStand) => {
+    if (questClaimBusy || !navigator.geolocation) return;
+    setQuestClaimBusy(true);
+    setQuestToast(null);
+    try {
+      const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 8_000,
+          maximumAge: 0,
+        });
+      });
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const accuracy = Math.round(pos.coords.accuracy);
+      setUserPosition([lat, lng]);
+      setGpsAccuracy(accuracy);
+
+      const check = validateStampProximity({
+        userLat: lat,
+        userLng: lng,
+        standLat: stand.lat,
+        standLng: stand.lng,
+        accuracyMeters: accuracy,
+      });
+      if (!check.ok) {
+        setQuestToast(
+          lang === "en"
+            ? `Move right in front of ${stand.name} to claim the stamp.`
+            : `Mendekatlah tepat ke depan ${stand.name} untuk klaim stempel.`
+        );
+        return;
+      }
+
+      const res = await fetch("/api/quest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ standCode: stand.code, lat, lng, accuracy }),
+      });
+      if (res.status === 403 || res.status === 400) {
+        const errData = await res.json().catch(() => ({}));
+        setQuestToast(errData.error || "Verifikasi jarak gagal.");
+        return;
+      }
+
+      setQuestClaimedCodes((prev) => {
+        const next = prev.includes(stand.code) ? prev : [...prev, stand.code];
+        try {
+          const raw = localStorage.getItem("titik_lapak_daily_mission_v2");
+          if (raw) {
+            const parsed = JSON.parse(raw) as {
+              dateKey: string;
+              locationSlug: string;
+              standCodes: string[];
+              claimedStandCodes?: string[];
+            };
+            const merged = Array.from(
+              new Set([...(parsed.claimedStandCodes ?? []), stand.code])
+            );
+            localStorage.setItem(
+              "titik_lapak_daily_mission_v2",
+              JSON.stringify({ ...parsed, claimedStandCodes: merged })
+            );
+          }
+          const guestRaw = localStorage.getItem("titik_lapak_guest_stamps");
+          const guestList = guestRaw ? JSON.parse(guestRaw) : [];
+          if (!guestList.some((g: { standCode: string }) => g.standCode === stand.code)) {
+            guestList.push({
+              zoneId: stand.zone.code,
+              zoneCode: stand.zone.code,
+              zoneName: stand.zone.name,
+              standCode: stand.code,
+              standName: stand.name,
+              verifiedDistanceMeters: check.distanceMeters ?? 0,
+              createdAt: new Date().toISOString(),
+            });
+            localStorage.setItem("titik_lapak_guest_stamps", JSON.stringify(guestList));
+          }
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+
+      setQuestToast(
+        lang === "en"
+          ? `Stamp unlocked for ${stand.name}!`
+          : `Stempel ${stand.name} berhasil diklaim!`
+      );
+    } catch {
+      setQuestToast(
+        lang === "en"
+          ? "Could not read your location right now."
+          : "Gagal membaca lokasi saat ini."
+      );
+    } finally {
+      setQuestClaimBusy(false);
+    }
+  };
+
   // Simulated step-forward along the route to test live navigation progress
   const stepCloserAlongRoute = () => {
     if (!userPosition || !selectedStand) return;
@@ -774,6 +969,26 @@ export function MapExplorerClient({
               />
             </button>
           </div>
+
+          {searchQuery.trim() && mapSearchResult.suggestedQuery && filteredStands.length > 0 && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#eaf5ef] border border-[#17624A]/30 px-2.5 py-1.5 text-[11px] font-semibold text-[#17352B]">
+              <span className="truncate">
+                {lang === "en"
+                  ? `Closest match: "${mapSearchResult.suggestedQuery}"`
+                  : `Hasil terdekat: "${mapSearchResult.suggestedQuery}"`}
+              </span>
+              {mapSearchResult.suggestedQuery.toLowerCase() !==
+                searchQuery.trim().toLowerCase() && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery(mapSearchResult.suggestedQuery!)}
+                  className="shrink-0 text-[10px] font-extrabold text-[#17624A] hover:underline cursor-pointer"
+                >
+                  {lang === "en" ? "Use" : "Pakai"}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Hasil pencarian cepat (HP): ketuk untuk memilih booth */}
           {searchQuery.trim() && (
@@ -1383,6 +1598,80 @@ export function MapExplorerClient({
             {t("legendClosed")}
           </span>
         </div>
+
+        {/* Floating Pasar Quest HUD & Auto-Stamp Card on Map (tanpa perlu bolak-balik ke /quest) */}
+        {questMode && (
+          <div
+            className={`absolute left-2.5 right-2.5 sm:left-3 sm:right-auto lg:bottom-4 z-40 sm:max-w-sm space-y-2 pointer-events-auto ${
+              selectedStand
+                ? "bottom-[15.5rem] md:bottom-[12.5rem]"
+                : "bottom-[6.2rem] md:bottom-4"
+            }`}
+          >
+            {nearbyQuestStampTarget && (
+              <div className="rounded-2xl border-2 border-[#17352B] bg-[#eaf5ef] shadow-[0_8px_24px_rgba(23,53,43,0.28)] p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[#17624A]">
+                      {lang === "en" ? "ARRIVED AT BOOTH" : "TIBA DI STAND"}
+                    </p>
+                    <p className="text-sm font-black text-[#17352B] truncate">
+                      {nearbyQuestStampTarget.stand.code} · {nearbyQuestStampTarget.stand.name}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleInMapQuestClaim(nearbyQuestStampTarget.stand)}
+                  disabled={questClaimBusy}
+                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-[#17624A] text-[#FFFDF7] border-2 border-[#17352B] px-4 py-2 text-xs font-extrabold uppercase tracking-wider hover:bg-[#17352B] cursor-pointer disabled:opacity-65"
+                >
+                  <Stamp className="w-4 h-4 shrink-0" />
+                  <span>
+                    {questClaimBusy
+                      ? lang === "en"
+                        ? "Claiming..."
+                        : "Mengklaim..."
+                      : lang === "en"
+                      ? "Claim Stamp Now"
+                      : "Klaim Stempel Sekarang"}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {questToast && (
+              <div className="rounded-xl border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FFFDF7] px-3.5 py-2 text-xs font-bold flex items-center justify-between gap-2 shadow-lg">
+                <span>{questToast}</span>
+                <button
+                  type="button"
+                  onClick={() => setQuestToast(null)}
+                  aria-label="Tutup"
+                  className="p-0.5 hover:text-[#F2A81D] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            <div className="rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] shadow-[0_6px_18px_rgba(23,53,43,0.22)] px-3.5 py-2 flex items-center justify-between gap-3 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-[#17352B] truncate">
+                <Award className="w-4 h-4 text-[#C7432B] shrink-0" />
+                <span className="truncate">
+                  {lang === "en" ? "Quest Route" : "Rute Misi"} ·{" "}
+                  {questMissionPool.filter((s) => questClaimedCodes.includes(s.code)).length}/
+                  {questMissionPool.length}
+                </span>
+              </span>
+              <Link
+                href="/quest"
+                className="font-extrabold text-[#C7432B] hover:underline shrink-0 whitespace-nowrap"
+              >
+                {lang === "en" ? "← Pasar Quest" : "← Pasar Quest"}
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* MOBILE & TABLET BOTTOM SHEET FOR SELECTED STAND */}
         {selectedStand && (

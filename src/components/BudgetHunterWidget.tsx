@@ -75,20 +75,20 @@ export function BudgetHunterWidget({
   const [routingComboId, setRoutingComboId] = useState<string | null>(null);
 
   const detectLocation = () => {
-    setLocStatus(isEn ? "Locating GPS..." : "Mencari GPS...");
+    setLocStatus(isEn ? "Locating..." : "Mencari lokasi...");
     if (!navigator.geolocation) {
       setUserLoc([-7.772333, 110.381763]);
-      setLocStatus(isEn ? "Simulated Zone A" : "Simulasi Zona A");
+      setLocStatus(isEn ? "Sunmor UGM Area" : "Area Sunmor UGM");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setUserLoc([pos.coords.latitude, pos.coords.longitude]);
-        setLocStatus(isEn ? "GPS Active" : "GPS Aktif");
+        setLocStatus(isEn ? "Location Active" : "Lokasi Aktif");
       },
       () => {
         setUserLoc([-7.772333, 110.381763]);
-        setLocStatus(isEn ? "Simulated Sunmor" : "Simulasi Sunmor");
+        setLocStatus(isEn ? "Sunmor UGM Area" : "Area Sunmor UGM");
       },
       { enableHighAccuracy: true, timeout: 4000 }
     );
@@ -119,7 +119,7 @@ export function BudgetHunterWidget({
             pos.coords.longitude,
           ];
           setUserLoc(coords);
-          setLocStatus(isEn ? "GPS Active" : "GPS Aktif");
+          setLocStatus(isEn ? "Location Active" : "Lokasi Aktif");
           go(coords[0], coords[1]);
         },
         () => {
@@ -185,8 +185,8 @@ export function BudgetHunterWidget({
           </h3>
           <p className="text-xs sm:text-sm text-ink-2">
             {isEn
-              ? "Pick a Food + Drink combo or filter by single category from OPEN & AVAILABLE booths, plus instant 2-stop GPS routing."
-              : "Pilih paket Makan + Minum atau filter Minuman saja, Makanan saja, Fashion, hingga Handmade dari lapak yang BUKA & TERSEDIA."}
+              ? "Match your pocket money — pick a Food + Drink combo or filter open booths by category."
+              : "Sesuaikan dengan sisa uangmu — pilih paket Makan + Minum atau kategori lain yang sedang buka."}
           </p>
         </div>
 
@@ -201,7 +201,7 @@ export function BudgetHunterWidget({
             }`}
           >
             <LocateFixed className="w-3.5 h-3.5 shrink-0" />
-            {locStatus ?? (isEn ? "Track GPS" : "Track Lokasi GPS")}
+            {locStatus ?? (isEn ? "My Location" : "Lokasi Saya")}
           </button>
 
           {locations.length > 0 && (
@@ -391,12 +391,12 @@ export function BudgetHunterWidget({
                   {routingComboId === combo.id ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />{" "}
-                      {isEn ? "Locating & Routing..." : "Melacak GPS & Rute..."}
+                      {isEn ? "Preparing Route..." : "Menyiapkan Rute..."}
                     </>
                   ) : (
                     <>
                       <Route className="w-3.5 h-3.5 shrink-0" />{" "}
-                      {isEn ? "GPS 2-Stop Route →" : "Rute GPS (2 Titik) →"}
+                      {isEn ? "2-Stop Route →" : "Rute 2 Stand →"}
                     </>
                   )}
                 </button>

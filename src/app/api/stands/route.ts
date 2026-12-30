@@ -3,8 +3,10 @@ import { ensureSeeded, prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { computeStandStatus } from "@/lib/stand-status";
 import { computeNextStandCode, getZoneCodePrefix } from "@/lib/stand-code";
+import { smartSearchStands } from "@/lib/smart-search";
 import {
   asStrictString,
+  haversineMeters,
   isSafeImageUrl,
   isValidObjectId,
   parseSafeJsonObject,
@@ -58,7 +60,7 @@ export async function GET(req: Request) {
       orderBy: [{ isFeatured: "desc" }, { code: "asc" }],
     });
 
-    const enriched = stands
+    const baseFiltered = stands
       .map((s) => {
         const computedStatus = computeStandStatus(s);
         const minPrice =
@@ -80,24 +82,18 @@ export async function GET(req: Request) {
         if (status && status !== "ALL" && s.computedStatus.status !== status) {
           return false;
         }
-        if (q) {
-          const hay = [
-            s.code,
-            s.name,
-            s.ownerName,
-            s.description,
-            s.category.name,
-            s.zone.name,
-            ...s.products.map((p) => p.name),
-          ]
-            .join(" ")
-            .toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
         return true;
       });
 
-    return NextResponse.json({ stands: enriched });
+    const searchRes = q
+      ? smartSearchStands(baseFiltered, q)
+      : { items: baseFiltered, usedFuzzy: false, suggestedQuery: null };
+
+    return NextResponse.json({
+      stands: searchRes.items,
+      suggestedQuery: searchRes.suggestedQuery,
+      usedFuzzy: searchRes.usedFuzzy,
+    });
   } catch (err) {
     console.error("GET /api/stands error:", err);
     return NextResponse.json(
@@ -174,15 +170,35 @@ export async function POST(req: Request) {
       );
     }
 
-    const locationId = body.locationId
-      ? String(body.locationId).trim()
-      : zoneObj.locationId ?? null;
+    // Selalu ikuti locationId milik zona yang dipilih agar booth tidak pernah nyasar ke kawasan lain
+    const locationId = zoneObj.locationId ?? null;
+    if (
+      body.locationId &&
+      locationId &&
+      String(body.locationId).trim() !== locationId
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Zona yang dipilih tidak sesuai dengan kawasan Sunmor tersebut.",
+        },
+        { status: 400 }
+      );
+    }
+
     const rawLat =
       body.lat !== undefined ? Number(body.lat) : zoneObj.centerLat ?? -7.7705;
     const rawLng =
       body.lng !== undefined ? Number(body.lng) : zoneObj.centerLng ?? 110.3837;
-    const lat = Number.isFinite(rawLat) ? rawLat : -7.7705;
-    const lng = Number.isFinite(rawLng) ? rawLng : 110.3837;
+    let lat = Number.isFinite(rawLat) ? rawLat : zoneObj.centerLat;
+    let lng = Number.isFinite(rawLng) ? rawLng : zoneObj.centerLng;
+    if (
+      haversineMeters(lat, lng, zoneObj.centerLat, zoneObj.centerLng) > 1500
+    ) {
+      // Jika pin awal masih mengarah ke kawasan lain, otomatis pusatkan ke koridor zona terpilih
+      lat = zoneObj.centerLat;
+      lng = zoneObj.centerLng;
+    }
     const openDays = String(body.openDays ?? "Sunday").trim().slice(0, 60);
     const openTime = String(body.openTime ?? "06:00").trim();
     const closeTime = String(body.closeTime ?? "11:30").trim();

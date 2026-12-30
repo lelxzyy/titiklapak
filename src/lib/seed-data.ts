@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { randomBytes, scryptSync } from "crypto";
+import { reconcileStrayStands } from "./stand-reconcile";
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -2308,6 +2309,8 @@ export async function ensureLocationsBackfilled(prisma: PrismaClient) {
   ]);
 
   if (locationCount > 0 || standCount > 0) {
+    // Penertiban ringan & non-destruktif bila ada booth yang nyasar kawasan/zona/jam buka
+    await reconcileStrayStands(prisma);
     return;
   }
 

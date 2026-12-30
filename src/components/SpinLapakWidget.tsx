@@ -77,8 +77,8 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
         </h3>
         <p className="text-xs sm:text-sm text-ink-2 leading-relaxed">
           {isEn
-            ? "Spin the wheel to randomly pick an OPEN booth, then get walking directions straight to it."
-            : "Putar roda lapak untuk memilih 1 booth yang sedang BUKA secara acak, lalu langsung ikuti rute jalan kaki ke lokasinya!"}
+            ? "Spin the wheel to pick one open booth at random, then follow the walking route."
+            : "Putar roda untuk memilih satu booth yang sedang buka secara acak, lalu langsung ikuti rutenya."}
         </p>
       </div>
 

@@ -22,9 +22,10 @@ export default async function MapPage({
     stops?: string;
     lat?: string;
     lng?: string;
+    quest?: string;
   }>;
 }) {
-  const { stand, location, stops, lat, lng } = await searchParams;
+  const { stand, location, stops, lat, lng, quest } = await searchParams;
   await ensureSeeded();
 
   const initialStopCodes = stops
@@ -90,6 +91,7 @@ export default async function MapPage({
         initialLocationSlug={location ?? null}
         initialStopCodes={initialStopCodes}
         initialUserPosition={initialUserPosition}
+        questMode={quest === "1"}
       />
     </Shell>
   );

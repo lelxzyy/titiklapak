@@ -1129,7 +1129,7 @@ export default function MerchantDashboardPage() {
                       }}
                       className="w-full h-10 pl-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     >
-                      {(user?.role === "ADMIN" ? zones : activeMapZones).map((z) => (
+                      {activeMapZones.map((z) => (
                         <option key={z.id} value={z.id}>
                           {zoneOptionLabel(z)}
                         </option>

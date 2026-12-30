@@ -93,8 +93,8 @@ export function StandCard({
           <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-ink text-white px-2 py-0.5 text-[10px] font-bold">
             <MapPin className="w-2.5 h-2.5 text-sun shrink-0" />
             {stand.distanceMeters < 1000
-              ? `±${Math.round(stand.distanceMeters)} m`
-              : `±${(stand.distanceMeters / 1000).toFixed(1)} km`}
+              ? `${Math.round(stand.distanceMeters)} m`
+              : `${(stand.distanceMeters / 1000).toFixed(1)} km`}
           </span>
         )}
       </Link>
@@ -108,7 +108,7 @@ export function StandCard({
           {stand.isVerified === false && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#fff0c2] text-[#7a5600] border border-[#9a5608]/40 px-2 py-0.5 text-[10px] font-bold">
               <ShieldAlert className="w-2.5 h-2.5 shrink-0" />
-              {lang === "en" ? "Unverified" : "Belum Verif"}
+              {lang === "en" ? "Unverified" : "Belum Diverifikasi"}
             </span>
           )}
         </div>

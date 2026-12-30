@@ -9,6 +9,7 @@ import {
   parseSafeJsonObject,
   validateOperatingHours,
 } from "@/lib/validators";
+import { inferExpectedLocationSlug } from "@/lib/stand-reconcile";
 
 const ALLOWED_STATUSES = [
   "OPEN",
@@ -209,10 +210,15 @@ export async function PATCH(
 
     // Validasi zona & sinkronisasi kawasan agar booth tidak salah pindah kawasan
     let targetZone = existing.zone;
-    let syncedLocationId: string | null | undefined;
+    let syncedLocationId: string | null | undefined =
+      existing.zone?.locationId && existing.locationId !== existing.zone.locationId
+        ? existing.zone.locationId
+        : undefined;
+
     if (body.zoneId !== undefined && String(body.zoneId) !== existing.zoneId) {
       const foundZone = await prisma.zone.findUnique({
         where: { id: String(body.zoneId) },
+        include: { location: { select: { slug: true } } },
       });
       if (!foundZone) {
         return NextResponse.json(
@@ -220,8 +226,23 @@ export async function PATCH(
           { status: 400 }
         );
       }
-      // Pedagang hanya boleh berpindah antar-zona di kawasan Sunmor yang sama;
-      // pemindahan lintas kawasan hanya melalui Admin agar kode & lokasi tetap sinkron.
+
+      // Cegah kode kawasan resmi (MLB-*, SDR-*, SM-*, dll.) dipindah ke zona kawasan Sunmor yang berbeda
+      const expectedSlug = inferExpectedLocationSlug(existing.code);
+      if (
+        expectedSlug &&
+        foundZone.location?.slug &&
+        foundZone.location.slug !== expectedSlug
+      ) {
+        return NextResponse.json(
+          {
+            error: `Booth berkode ${existing.code} hanya bisa ditempatkan pada zona di kawasannya sendiri agar tidak nyasar ke kawasan Sunmor lain.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      // Pedagang hanya boleh berpindah antar-zona di kawasan Sunmor yang sama
       if (
         user.role === "MERCHANT" &&
         existing.locationId &&
@@ -231,7 +252,7 @@ export async function PATCH(
         return NextResponse.json(
           {
             error:
-              "Pemindahan booth ke kawasan Sunmor lain hanya bisa dilakukan melalui Admin agar kode stand tetap sesuai kawasan.",
+              "Pemindahan booth ke kawasan Sunmor lain tidak diperbolehkan agar kode stand tetap sesuai kawasan.",
           },
           { status: 400 }
         );

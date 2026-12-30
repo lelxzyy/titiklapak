@@ -40,7 +40,7 @@ const id = {
   menuMapDesc: "Zona, kode stand & rute",
   menuAboutDesc: "Cerita kami, panduan pakai & info pasar",
   menuSavedDesc: "Booth favoritmu",
-  menuQuestDesc: "Kumpulkan stempel zona & kartu IG Story",
+  menuQuestDesc: "Misi jajan, stempel & poster video",
   language: "Bahasa",
 
   // Umum & Loading
@@ -64,7 +64,7 @@ const id = {
     "Data booth ditampilkan setelah diverifikasi di lokasi, dengan izin pemilik.",
   footerCopyright: "© 2026 TitikLapak · Dibuat untuk UMKM Sunmor Yogyakarta.",
   footerHonest:
-    "Status buka mengikuti jadwal dan update terakhir pedagang — bukan klaim real-time.",
+    "Status buka mengikuti jadwal kawasan dan pembaruan terakhir pedagang.",
 
   // Beranda
   heroEyebrow: "Pasar Minggu Pagi · Yogyakarta",
@@ -72,7 +72,7 @@ const id = {
   heroTitle2: "Temukan booth favoritmu",
   heroTitleAccent: "tanpa muter-muter.",
   heroDesc:
-    "Info booth UMKM Sunmor Jogja selama ini tersebar: lokasi persisnya di mana, menunya apa, harganya berapa, dan masih buka atau tidak. TitikLapak memusatkannya dalam katalog berkode stand, peta zona 6 kawasan, dan estimasi rute jalan kaki.",
+    "Temukan lokasi booth, menu, harga, status buka, dan rute jalan kaki di 6 kawasan Sunmor Jogja dalam satu tempat.",
   findBooth: "Cari Booth",
   viewZoneMap: "Lihat Peta Zona",
   statLocations: "kawasan Sunmor Jogja",
@@ -105,36 +105,36 @@ const id = {
   featuredEyebrow: "Pilihan Lintas Kawasan",
   featuredTitle: "Karcis lapak favorit dari 6 kawasan",
   featuredDesc:
-    "Setiap booth punya kode stand dan zona koridor, jadi gampang dicari di lokasi dan gampang disebutkan ke teman: “ketemu di SM-B012, Zona B, ya.”",
+    "Setiap booth dilengkapi kode stand dan zona agar mudah dicari dan dibagikan ke teman.",
   allBooths: "Semua booth →",
   openStatusEyebrow: "Status Buka",
   openNowCount: "{n} booth buka sekarang",
   openSundayTitle: "Booth buka setiap akhir pekan pagi",
   openStatusDesc:
-    "Status dihitung dari jadwal buka tiap kawasan & booth serta update terakhir pedagang — di luar jadwal, booth tampil tutup beserta jadwal berikutnya. Bukan klaim “real-time” yang tidak terbukti.",
+    "Status buka mengikuti jadwal tiap kawasan dan pembaruan terakhir pedagang.",
   noOpenBooth: "Belum ada booth yang buka saat ini",
   noOpenBoothDesc:
     "Kawasan Sunmor Jogja umumnya buka Minggu 06.00–12.00 WIB (Malioboro buka Sabtu & Minggu 05.00–09.00 WIB). Katalog dan peta tetap bisa dijelajahi kapan saja.",
   statusFromSchedule: "Status dihitung dari jadwal buka dan update terakhir pedagang.",
   distanceFrom: "Jarak dihitung dari {label}.",
-  gpsActive: "GPS aktif",
-  simSouthGate: "simulasi gerbang Lembah UGM",
-  simDenied: "simulasi koridor — izin lokasi ditolak",
+  gpsActive: "lokasimu",
+  simSouthGate: "gerbang Lembah UGM",
+  simDenied: "area gerbang Lembah UGM",
   sortNearest: "Urutkan dari yang terdekat",
   checkDistance: "Cek jarak dari posisiku",
 
   // Banner & Halaman Pasar Quest
-  questBannerBadge: "JELAJAH PASAR & STAMP DIGITAL",
+  questBannerBadge: "JELAJAH PASAR",
   questBannerTitle: "Pasar Quest: Jelajahi Sunmor Jogja!",
   questBannerDesc:
-    "Check-in di lapak dari tiap zona berbeda di 6 kawasan Sunmor Yogyakarta untuk mengumpulkan stempel digital, lalu unduh kartu editorial untuk dibagikan ke Instagram Story!",
+    "Dapatkan 4 stand misi acak di Sunmor terdekat, kumpulkan stempelnya di lokasi, lalu unduh poster atau video jajanmu.",
   questBannerCta: "Buka Pasar Quest →",
   questPageEyebrow: "JELAJAH PASAR",
-  questPageTitle: "Pasar Quest & Stamp Digital.",
+  questPageTitle: "Pasar Quest",
   questPageDesc1:
-    "Jelajahi berbagai zona di kawasan pasar, check-in di lapak favorit, kumpulkan stempel digital, dan bagikan kartu ",
+    "Dapatkan 4 stand misi acak di Sunmor terdekat, klaim stempel saat tiba di lokasi, lalu bagikan ",
   questPageDescStrong: "Penakluk Sunmor",
-  questPageDesc2: " ke Instagram Story!",
+  questPageDesc2: " ke IG Story & TikTok.",
 
   // Masalah & Bukti + Pedagang
   problemEyebrow: "Masalah & Bukti",
@@ -162,7 +162,7 @@ const id = {
   merchantStep2:
     "Verifikasi di lokasi — tim mencocokkan data dan memotret tampak depan booth sebagai patokan, dengan izinmu.",
   merchantStep3:
-    "Dapat kode stand otomatis — booth tampil di katalog dan peta koridor, siap ditemukan pengunjung.",
+    "Dapat kode stand — booth tampil di katalog dan peta, siap ditemukan pengunjung.",
   freePilot: "Gratis untuk pedagang UMKM di 6 kawasan Sunmor Jogja.",
   roadmapEyebrow: "Cakupan Kawasan",
   roadmapTitle: "6 Kawasan Aktif di Jogja",
@@ -183,7 +183,7 @@ const id = {
   allZones: "Semua Zona",
   allStatuses: "Semua Status",
   allPrices: "Semua Harga",
-  startsUnder: "Mulai ≤ Rp{price}",
+  startsUnder: "Di bawah Rp{price}",
   sortCode: "Urut kode stand",
   sortCheap: "Harga termurah",
   sortName: "Nama A–Z",
@@ -211,7 +211,7 @@ const id = {
   stockLimited: "Stok terbatas",
   stockSoldOut: "Habis",
   verifiedBoothBadge: "Terverifikasi",
-  unverifiedBoothBadge: "Menunggu Verifikasi Lokasi",
+  unverifiedBoothBadge: "Menunggu Verifikasi",
   notFoundBadge: "404 · Halaman Tidak Ditemukan",
   notFoundHeadline: "Wah, sepertinya kamu nyasar di Sunmor!",
   notFoundBody:
@@ -249,9 +249,9 @@ const id = {
   step1Title: "1. Temukan kode stand",
   step1Body:
     "Setiap booth memiliki kode unik dan zona koridor. Cari langsung berdasarkan nama booth, menu, kategori, atau kode stand.",
-  step2Title: "2. Cek jadwal & status jujur",
+  step2Title: "2. Cek jadwal & status buka",
   step2Body:
-    "Status buka dihitung dari jadwal booth dan update terakhir pedagang, lengkap dengan waktu pembaruannya. Di luar jadwal tampil tutup beserta jadwal berikutnya — bukan klaim real-time.",
+    "Status buka dihitung dari jadwal booth dan pembaruan terakhir pedagang. Di luar jam operasional akan tampil tutup beserta jadwal buka berikutnya.",
   step3Title: "3. Ikuti rute jalan kaki",
   step3Body:
     "Lihat posisi booth di peta zona koridor Sunmor Yogyakarta dan estimasi rute jalan kaki menuju booth tujuan, lengkap dengan patokan lokasinya.",
@@ -287,8 +287,8 @@ const id = {
   stampClaimedGuest: "Stempel {code} diklaim! Lihat di halaman Quest.",
 
   // Halaman Tersimpan (/saved)
-  savedEyebrow: "BOOKMARK PENGUNJUNG",
-  savedTitle: "BOOTH TERSIMPAN.",
+  savedEyebrow: "FAVORITMU",
+  savedTitle: "Booth Tersimpan",
   savedDesc:
     "Simpan pedagang UMKM favoritmu agar mudah dicek status bukanya dan dinavigasikan saat berkunjung ke Sunmor Jogja.",
   exploreUmkm: "Jelajahi UMKM",
@@ -346,12 +346,12 @@ const id = {
   loadingAccount: "Memuat data akun...",
   notLoggedIn: "Belum Masuk",
   notLoggedInDesc:
-    "Masuk ke akun TitikLapak untuk mengelola bookmark booth favorit, profil pedagang, atau dashboard admin.",
+    "Masuk ke akun TitikLapak untuk melihat booth tersimpan, stempel misi, atau mengelola booth UMKM-mu.",
   registerAccount: "Daftar Akun",
   accountMenu: "Menu Akun",
   adminConsole: "Admin Console",
   merchantDashboard: "Dashboard Pedagang",
-  logoutFull: "Keluar (Logout)",
+  logoutFull: "Keluar",
 
   // Peta
   mapLoading: "Memuat peta kawasan...",
@@ -371,10 +371,10 @@ const id = {
   boothStatus: "Status booth",
   sunmorZone: "Zona Kawasan",
   outsideZone: "Di Luar Zona Kawasan",
-  gpsUnsupported: "Browser tidak mendukung GPS. Gunakan Simulasi Sunmor.",
-  gpsDeniedSim: "Izin GPS ditolak. Mengaktifkan simulasi lokasi di {place}.",
+  gpsUnsupported: "Lokasi tidak tersedia. Menggunakan titik awal kawasan.",
+  gpsDeniedSim: "Izin lokasi ditolak. Menggunakan titik awal {place}.",
   youAreHere: "Kamu di sini",
-  liveGps: "Live GPS",
+  liveGps: "Lokasi Aktif",
   simulation: "Simulasi",
   manual: "Manual",
   yourLocation: "Lokasi kamu: {zone}",
@@ -384,14 +384,14 @@ const id = {
   legendSoonMoved: "Segera / Pindah",
   legendClosed: "Tutup",
   nearestShort: "terdekat {code} ({n} m)",
-  useMyGps: "Gunakan GPS saya",
+  useMyGps: "Gunakan lokasi saya",
   arrived: "Kamu sudah sampai di booth tujuan!",
-  arrivedDesktop: "KAMU SUDAH DEKAT / SAMPAI DI STAND TUJUAN!",
+  arrivedDesktop: "Kamu sudah sampai di stand tujuan!",
   walkingRoute: "Rute Pejalan Kaki",
   calculating: "Menghitung...",
   meters: "{n} meter",
   estimate: "Estimasi: {duration}",
-  walkway: " · Jalur Walkway Sunmor",
+  walkway: " · Jalur Pejalan Kaki",
   simWalkCloser: "Simulasi Jalan Mendekat →",
   stopRoute: "Hentikan Rute",
   startNavigation: "Mulai Rute",
@@ -428,8 +428,8 @@ const id = {
   mHello: "HALO, {name}!",
   mNewStand: "Stand Baru",
   mRegisterNewStand: "Daftarkan Stand UMKM Baru",
-  mStandCodePlaceholder: "Kode Stand (otomatis)",
-  mAutoStandCodeHint: "Kode stand dibuat otomatis sesuai zona: {preview}",
+  mStandCodePlaceholder: "Kode Stand",
+  mAutoStandCodeHint: "Kode stand disiapkan sesuai zona: {preview}",
   mBusinessName: "Masukkan nama usaha / booth",
   mSaveNewStand: "Simpan Stand Baru",
   mNoStand: "Anda belum memiliki stand terdaftar",
@@ -442,11 +442,11 @@ const id = {
   mStatusControl: "Kontrol Status Operasional Stand",
   mLastUpdate: "Update terakhir: {ago}. Pilih status manual booth — tampilan di peta juga mengikuti jam operasional.",
   mOperatingStatus: "Status Operasional Stand",
-  mStatusOpen: "Buka Sekarang (OPEN)",
-  mStatusClosed: "Tutup (CLOSED)",
-  mStatusNotOpenYet: "Belum Buka (NOT OPEN YET)",
-  mStatusHoliday: "Sedang Libur (TEMP. UNAVAILABLE)",
-  mStatusRelocated: "Pindah Lokasi (RELOCATED)",
+  mStatusOpen: "Buka Sekarang",
+  mStatusClosed: "Tutup",
+  mStatusNotOpenYet: "Belum Buka",
+  mStatusHoliday: "Sedang Libur",
+  mStatusRelocated: "Pindah Lokasi",
   mNotePlaceholder: "Tulis catatan singkat operasional untuk pengunjung",
   mUpdateNote: "Update Catatan",
   mOpenOutsideSchedule: "Status manual sudah aktif di {status}, namun di peta pengunjung saat ini tampil {shown} karena sekarang di luar jam jadwal ({schedule}). Sesuaikan jam buka di Profil Stand jika buka di luar jadwal.",
@@ -490,8 +490,8 @@ const id = {
   mToastStandCreateFail: "Gagal membuat stand.",
   aLoading: "Memuat Admin Console...",
   aConsole: "KONSOL ADMIN TITIKLAPAK",
-  aMonitoring: "PEMANTAUAN EKOSISTEM",
-  aOpenLiveMap: "Buka Peta Live",
+  aMonitoring: "RINGKASAN DATA",
+  aOpenLiveMap: "Buka Peta",
   aTotalStands: "Total Stand UMKM",
   aOpenNow: "{n} Buka Sekarang",
   aTotalProducts: "Total Produk",
@@ -591,7 +591,7 @@ const en: Record<DictKey, string> = {
   menuMapDesc: "Zones, stand codes & routes",
   menuAboutDesc: "Our story, guide & market info",
   menuSavedDesc: "Your favorite booths",
-  menuQuestDesc: "Collect zone stamps & IG Story card",
+  menuQuestDesc: "Snack missions, stamps & story videos",
   language: "Language",
 
   // Common & Loading
@@ -615,7 +615,7 @@ const en: Record<DictKey, string> = {
     "Booth data is shown after on-site verification, with the owner's permission.",
   footerCopyright: "© 2026 TitikLapak · Made for MSME booths across Jogja Sunmor.",
   footerHonest:
-    "Opening status follows the schedule and the merchant's latest update — not a real-time claim.",
+    "Opening status follows area schedules and the merchant's latest update.",
 
   // Home
   heroEyebrow: "Sunday Morning Market · Yogyakarta",
@@ -623,7 +623,7 @@ const en: Record<DictKey, string> = {
   heroTitle2: "Find your favorite booth",
   heroTitleAccent: "without wandering around.",
   heroDesc:
-    "MSME booth information across Jogja's Sunday Morning markets used to be scattered: exact spot, menu, prices, and opening status. TitikLapak brings 6 active areas together with stand codes, corridor zone maps, and walking route estimates.",
+    "Find booth locations, menus, prices, opening hours, and walking routes across 6 Jogja Sunmor areas in one place.",
   findBooth: "Find a Booth",
   viewZoneMap: "View Zone Map",
   statLocations: "Sunmor areas in Jogja",
@@ -656,37 +656,37 @@ const en: Record<DictKey, string> = {
   featuredEyebrow: "Picks Across All Areas",
   featuredTitle: "Visitors' favorite stalls from 6 areas",
   featuredDesc:
-    "Every booth has a stand code and corridor zone, so it's easy to find on site and easy to tell a friend: “meet me at SM-B012, Zone B.”",
+    "Every booth has a stand code and zone, making it easy to find and share with friends.",
   allBooths: "All booths →",
   openStatusEyebrow: "Opening Status",
   openNowCount: "{n} booths open now",
   openSundayTitle: "Booths open every weekend morning",
   openStatusDesc:
-    "Status is calculated from each area & booth's schedule and the merchant's latest update — outside opening hours, booths show as closed with their next schedule. No unproven “real-time” claims.",
+    "Opening status follows each area's schedule and the merchant's latest update.",
   noOpenBooth: "No booths are open right now",
   noOpenBoothDesc:
     "Jogja Sunmor areas generally open Sunday 06:00–12:00 WIB (Malioboro opens Sat & Sun 05:00–09:00 WIB). You can browse the catalog and map anytime.",
   statusFromSchedule:
     "Status is calculated from opening schedules and merchants' latest updates.",
   distanceFrom: "Distance calculated from {label}.",
-  gpsActive: "active GPS",
-  simSouthGate: "simulated Lembah UGM gate",
-  simDenied: "simulated corridor — location permission denied",
+  gpsActive: "your location",
+  simSouthGate: "Lembah UGM gate",
+  simDenied: "Lembah UGM gate area",
   sortNearest: "Sort by nearest",
   checkDistance: "Check distance from me",
 
   // Pasar Quest Banner & Page
-  questBannerBadge: "MARKET EXPLORER & DIGITAL STAMPS",
+  questBannerBadge: "MARKET EXPLORER",
   questBannerTitle: "Pasar Quest: Explore Jogja Sunmor!",
   questBannerDesc:
-    "Check in at booths across different zones in 6 Jogja Sunmor areas to collect digital stamps, then download your editorial card to share on Instagram Stories!",
+    "Get 4 random mission booths at the nearest Sunmor, collect stamps on site, then download your poster or video.",
   questBannerCta: "Open Pasar Quest →",
   questPageEyebrow: "MARKET EXPLORER",
-  questPageTitle: "Pasar Quest & Digital Stamps.",
+  questPageTitle: "Pasar Quest",
   questPageDesc1:
-    "Explore zones across Jogja's Sunmor areas, check in at your favorite booths, collect digital stamps, and share your ",
+    "Get 4 random mission booths at the nearest Sunmor, claim stamps when you arrive, and share your ",
   questPageDescStrong: "Sunmor Conqueror",
-  questPageDesc2: " card on Instagram Stories!",
+  questPageDesc2: " card on IG Stories & TikTok.",
 
   // Problem & Evidence + Merchants
   problemEyebrow: "Problem & Evidence",
@@ -714,7 +714,7 @@ const en: Record<DictKey, string> = {
   merchantStep2:
     "On-site verification — our team checks the data and photographs your booth front as a landmark, with your permission.",
   merchantStep3:
-    "Get an auto-generated stand code — your booth goes live in the catalog and corridor map, ready to be found.",
+    "Get a stand code — your booth appears in the catalog and map, ready to be found.",
   freePilot: "Free for MSME merchants across all 6 Jogja Sunmor areas.",
   roadmapEyebrow: "Active Coverage",
   roadmapTitle: "6 Active Areas in Jogja",
@@ -735,7 +735,7 @@ const en: Record<DictKey, string> = {
   allZones: "All Zones",
   allStatuses: "All Statuses",
   allPrices: "All Prices",
-  startsUnder: "From ≤ Rp{price}",
+  startsUnder: "Under Rp{price}",
   sortCode: "Sort by stand code",
   sortCheap: "Lowest price",
   sortName: "Name A–Z",
@@ -763,7 +763,7 @@ const en: Record<DictKey, string> = {
   stockLimited: "Limited stock",
   stockSoldOut: "Sold out",
   verifiedBoothBadge: "Verified",
-  unverifiedBoothBadge: "Pending On-Site Verification",
+  unverifiedBoothBadge: "Pending Verification",
   notFoundBadge: "404 · Page Not Found",
   notFoundHeadline: "Looks like you wandered off the Sunmor path!",
   notFoundBody:
@@ -801,9 +801,9 @@ const en: Record<DictKey, string> = {
   step1Title: "1. Find the stand code",
   step1Body:
     "Every booth has a unique stand code and corridor zone. Search directly by booth name, menu, category, or stand code.",
-  step2Title: "2. Check honest schedule & status",
+  step2Title: "2. Check schedule & status",
   step2Body:
-    "Opening status is calculated from the booth's schedule and the merchant's latest update, with its update time. Outside opening hours it shows closed with the next schedule — not a real-time claim.",
+    "Opening status is based on the booth's schedule and the merchant's latest update. Outside opening hours, it shows closed along with the next schedule.",
   step3Title: "3. Follow the walking route",
   step3Body:
     "See the booth's position on the corridor zone map across all 6 Jogja Sunmor areas with a walking route estimate and landmarks.",
@@ -839,8 +839,8 @@ const en: Record<DictKey, string> = {
   stampClaimedGuest: "{code} stamp claimed! View it on the Quest page.",
 
   // Saved Page (/saved)
-  savedEyebrow: "VISITOR BOOKMARKS",
-  savedTitle: "SAVED BOOTHS.",
+  savedEyebrow: "YOUR FAVORITES",
+  savedTitle: "Saved Booths",
   savedDesc:
     "Save your favorite MSME booths so you can easily check their opening status and navigate straight to them at Jogja Sunmor.",
   exploreUmkm: "Explore Booths",
@@ -898,7 +898,7 @@ const en: Record<DictKey, string> = {
   loadingAccount: "Loading account details...",
   notLoggedIn: "Not Logged In",
   notLoggedInDesc:
-    "Log in to your TitikLapak account to manage saved booths, merchant profiles, or the admin console.",
+    "Log in to your TitikLapak account to view saved booths, mission stamps, or manage your MSME booth.",
   registerAccount: "Create Account",
   accountMenu: "Account Menu",
   adminConsole: "Admin Console",
@@ -922,10 +922,10 @@ const en: Record<DictKey, string> = {
   boothStatus: "Booth status",
   sunmorZone: "Area Zone",
   outsideZone: "Outside Area Zones",
-  gpsUnsupported: "Browser does not support GPS. Use Simulate instead.",
-  gpsDeniedSim: "GPS permission denied. Using simulated position at {place}.",
+  gpsUnsupported: "Location unavailable. Using the area starting point.",
+  gpsDeniedSim: "Location permission denied. Starting from {place}.",
   youAreHere: "You are here",
-  liveGps: "Live GPS",
+  liveGps: "Location Active",
   simulation: "Simulation",
   manual: "Manual",
   yourLocation: "Your location: {zone}",
@@ -935,14 +935,14 @@ const en: Record<DictKey, string> = {
   legendSoonMoved: "Soon / Moved",
   legendClosed: "Closed",
   nearestShort: "nearest {code} ({n} m)",
-  useMyGps: "Use my GPS",
+  useMyGps: "Use my location",
   arrived: "You've arrived at the booth!",
-  arrivedDesktop: "YOU'RE CLOSE / YOU'VE ARRIVED AT THE BOOTH!",
+  arrivedDesktop: "You've arrived at the booth!",
   walkingRoute: "Walking Route",
   calculating: "Calculating...",
   meters: "{n} meters",
   estimate: "Estimate: {duration}",
-  walkway: " · Sunmor Walkway",
+  walkway: " · Walking Path",
   simWalkCloser: "Simulate Walking Closer →",
   stopRoute: "Stop Route",
   startNavigation: "Start Route",
@@ -979,8 +979,8 @@ const en: Record<DictKey, string> = {
   mHello: "HELLO, {name}!",
   mNewStand: "New Booth",
   mRegisterNewStand: "Register a New MSME Booth",
-  mStandCodePlaceholder: "Booth Code (auto-generated)",
-  mAutoStandCodeHint: "Booth code is auto-generated by zone: {preview}",
+  mStandCodePlaceholder: "Booth Code",
+  mAutoStandCodeHint: "Booth code assigned by zone: {preview}",
   mBusinessName: "Enter booth / business name",
   mSaveNewStand: "Save New Booth",
   mNoStand: "You don't have a registered booth yet",
@@ -993,11 +993,11 @@ const en: Record<DictKey, string> = {
   mStatusControl: "Booth Operating Status Control",
   mLastUpdate: "Last update: {ago}. Choose the booth's manual status — the map display also follows operating hours.",
   mOperatingStatus: "Booth Operating Status",
-  mStatusOpen: "Open Now (OPEN)",
-  mStatusClosed: "Closed (CLOSED)",
-  mStatusNotOpenYet: "Not Open Yet (NOT OPEN YET)",
-  mStatusHoliday: "On Break (TEMP. UNAVAILABLE)",
-  mStatusRelocated: "Relocated (RELOCATED)",
+  mStatusOpen: "Open Now",
+  mStatusClosed: "Closed",
+  mStatusNotOpenYet: "Not Open Yet",
+  mStatusHoliday: "On Break",
+  mStatusRelocated: "Relocated",
   mNotePlaceholder: "Write a short operating note for visitors",
   mUpdateNote: "Update Note",
   mOpenOutsideSchedule: "Manual status is set to {status}, but visitors currently see {shown} on the map because it is outside scheduled hours ({schedule}). Adjust the opening hours in the Booth Profile if you open outside the schedule.",
@@ -1041,8 +1041,8 @@ const en: Record<DictKey, string> = {
   mToastStandCreateFail: "Failed to create booth.",
   aLoading: "Loading Admin Console...",
   aConsole: "TITIKLAPAK ADMIN CONSOLE",
-  aMonitoring: "ECOSYSTEM MONITORING",
-  aOpenLiveMap: "Open Live Map",
+  aMonitoring: "OVERVIEW",
+  aOpenLiveMap: "Open Map",
   aTotalStands: "Total MSME Booths",
   aOpenNow: "{n} Open Now",
   aTotalProducts: "Total Products",
