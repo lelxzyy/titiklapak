@@ -9,6 +9,8 @@ import {
   formatRelativeTime,
 } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
+import { getSessionUser } from "@/lib/auth";
+import { canViewStand } from "@/lib/stand-visibility";
 import { StandStatusBadge, StockStatusBadge } from "@/components/StatusBadge";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { QuestCheckInButton } from "@/components/QuestCheckInButton";
@@ -47,7 +49,7 @@ export async function generateMetadata({
     },
   });
 
-  if (!stand) {
+  if (!stand || !canViewStand(stand, await getSessionUser())) {
     return {
       title: "Booth Tidak Ditemukan",
       robots: { index: false, follow: false },
@@ -105,7 +107,7 @@ export default async function StandDetailPage({
     },
   });
 
-  if (!stand) {
+  if (!stand || !canViewStand(stand, await getSessionUser())) {
     notFound();
   }
 
@@ -161,7 +163,11 @@ export default async function StandDetailPage({
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <StandStatusBadge status={computed.status} />
-                  {stand.isVerified ? (
+                  {stand.isSample ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF3DF] text-[#17352B] border border-[#17352B]/40 px-2.5 py-1 text-[11px] font-bold">
+                      <T k="sampleBoothBadge" />
+                    </span>
+                  ) : stand.isVerified ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#dff2e4] text-[#11603f] border border-[#17624A]/40 px-2.5 py-1 text-[11px] font-bold">
                       <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
                       <T k="verifiedBoothBadge" />

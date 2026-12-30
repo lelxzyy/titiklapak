@@ -20,10 +20,12 @@ export async function GET(req: Request) {
         orderBy: { code: "asc" },
       }),
       prisma.stand.findMany({
-        where:
-          locationSlug && locationSlug !== "all"
+        where: {
+          isVerified: true,
+          ...(locationSlug && locationSlug !== "all"
             ? { location: { slug: locationSlug } }
-            : undefined,
+            : {}),
+        },
         include: {
           category: true,
           zone: true,

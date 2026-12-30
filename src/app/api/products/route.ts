@@ -19,7 +19,7 @@ export async function GET(req: Request) {
       );
     }
     const products = await prisma.product.findMany({
-      where: standId ? { standId } : undefined,
+      where: { ...(standId ? { standId } : {}), stand: { isVerified: true } },
       include: {
         stand: { select: { id: true, code: true, name: true } },
       },

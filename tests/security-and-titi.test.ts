@@ -34,6 +34,7 @@ import {
   validateOperatingHours,
 } from "../src/lib/validators";
 import { passwordHashFingerprint } from "../src/lib/auth";
+import { canViewStand } from "../src/lib/stand-visibility";
 import {
   damerauLevenshtein,
   getSearchSuggestions,
@@ -182,21 +183,47 @@ test("formatRetryDuration formats Indonesian and English wait durations", () => 
   assert.equal(formatRetryDuration(3600, "en"), "1 hour");
 });
 
-test("getClientIp prefers CDN/proxy IP headers in priority order", () => {
-  const req1 = new Request("http://localhost/api/auth/login", {
-    headers: {
-      "cf-connecting-ip": "203.0.113.5",
-      "x-forwarded-for": "198.51.100.1, 10.0.0.1",
-    },
-  });
-  assert.equal(getClientIp(req1), "203.0.113.5");
+test("getClientIp hanya memercayai header dari proxy tepercaya", () => {
+  const ip = (headers: Record<string, string>, env: Record<string, string> = {}) => {
+    const saved = { VERCEL: process.env.VERCEL, TRUSTED_IP_HEADER: process.env.TRUSTED_IP_HEADER };
+    delete process.env.VERCEL;
+    delete process.env.TRUSTED_IP_HEADER;
+    Object.assign(process.env, env);
+    try {
+      return getClientIp(new Request("http://localhost/api/auth/login", { headers }));
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  };
 
-  const req2 = new Request("http://localhost/api/auth/login", {
-    headers: {
-      "x-forwarded-for": "198.51.100.9, 10.0.0.1",
-    },
-  });
-  assert.equal(getClientIp(req2), "198.51.100.9");
+  // Header palsu dari klien tidak mengubah IP
+  const onVercel = { "x-vercel-forwarded-for": "198.51.100.9" };
+  assert.equal(ip(onVercel, { VERCEL: "1" }), "198.51.100.9");
+  assert.equal(
+    ip({ ...onVercel, "cf-connecting-ip": "1.1.1.1", "x-forwarded-for": "2.2.2.2" }, { VERCEL: "1" }),
+    "198.51.100.9"
+  );
+  assert.equal(ip({ "cf-connecting-ip": "1.1.1.1", "x-forwarded-for": "2.2.2.2, 198.51.100.9" }), "198.51.100.9");
+  assert.equal(ip({ "cf-connecting-ip": "1.1.1.1", "user-agent": "acak" }), "unknown");
+
+  // Cloudflare hanya dipercaya bila diaktifkan eksplisit
+  assert.equal(
+    ip({ "cf-connecting-ip": "203.0.113.5" }, { VERCEL: "1", TRUSTED_IP_HEADER: "cf-connecting-ip" }),
+    "203.0.113.5"
+  );
+});
+
+test("booth yang belum disetujui hanya terlihat pemilik dan admin", () => {
+  const pending = { isVerified: false, merchantId: "m1" };
+  assert.equal(canViewStand(pending, null), false);
+  assert.equal(canViewStand({ isVerified: false, merchantId: null }, null), false);
+  assert.equal(canViewStand(pending, { id: "m2", role: "MERCHANT" }), false);
+  assert.equal(canViewStand(pending, { id: "m1", role: "MERCHANT" }), true);
+  assert.equal(canViewStand(pending, { id: "a", role: "ADMIN" }), true);
+  assert.equal(canViewStand({ ...pending, isVerified: true }, null), true);
 });
 
 test("computeNextStandCode auto-generates next sequential code per zone across all Jogja Sunmor areas", () => {

@@ -51,6 +51,7 @@ export default async function MapPage({
     prisma.location.findMany({ orderBy: { createdAt: "asc" } }),
     prisma.zone.findMany({ orderBy: { code: "asc" } }),
     prisma.stand.findMany({
+      where: { isVerified: true },
       include: {
         category: true,
         zone: true,

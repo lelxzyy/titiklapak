@@ -264,6 +264,20 @@ export function planStandReconciliations(
 }
 
 /**
+ * Tandai booth bawaan seed sebagai data contoh di database yang dibuat sebelum ada isSample.
+ * Hanya mengisi booth yang labelnya belum pernah diatur, jadi pilihan admin tidak tertimpa.
+ */
+export async function labelSampleStands(prisma: PrismaClient): Promise<void> {
+  await prisma.stand.updateMany({
+    where: {
+      code: { in: Object.keys(CANONICAL_STAND_COORDS) },
+      isSample: { isSet: false },
+    },
+    data: { isSample: true },
+  });
+}
+
+/**
  * Menjalankan penertiban aman di database produksi maupun lokal tanpa menghapus data apa pun.
  */
 export async function reconcileStrayStands(prisma: PrismaClient): Promise<number> {

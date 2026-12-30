@@ -349,6 +349,7 @@ export async function POST(req: Request) {
   const [locations, rawStands] = await Promise.all([
     prisma.location.findMany({ orderBy: { createdAt: "asc" } }),
     prisma.stand.findMany({
+      where: { isVerified: true },
       include: {
         category: true,
         zone: true,

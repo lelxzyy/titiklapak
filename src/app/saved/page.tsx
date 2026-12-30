@@ -35,7 +35,7 @@ export default async function SavedStandsPage() {
   if (user) {
     await ensureSeeded();
     const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, stand: { isVerified: true } },
       include: {
         stand: {
           include: {

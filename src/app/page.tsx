@@ -38,10 +38,11 @@ export default async function HomePage() {
   await ensureSeeded();
   const [categories, stands, zones, locations, boundary] = await Promise.all([
     prisma.category.findMany({
-      include: { _count: { select: { stands: true } } },
+      include: { _count: { select: { stands: { where: { isVerified: true } } } } },
       orderBy: { name: "asc" },
     }),
     prisma.stand.findMany({
+      where: { isVerified: true },
       include: {
         category: true,
         zone: true,
@@ -52,7 +53,9 @@ export default async function HomePage() {
     }),
     prisma.zone.findMany({ orderBy: { code: "asc" } }),
     prisma.location.findMany({
-      include: { _count: { select: { stands: true, zones: true } } },
+      include: { _count: {
+          select: { stands: { where: { isVerified: true } }, zones: true },
+        } },
       orderBy: { createdAt: "asc" },
     }),
     prisma.mapBoundary.findFirst(),

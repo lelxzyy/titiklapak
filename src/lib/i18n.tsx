@@ -61,7 +61,7 @@ const id = {
   footerMerchants: "Pedagang UMKM",
   footerMerchantLogin: "Masuk sebagai Pedagang",
   footerVerified:
-    "Data booth ditampilkan setelah diverifikasi di lokasi, dengan izin pemilik.",
+    "Sebagian booth memakai data contoh untuk demo dan diberi label \"Data contoh\".",
   footerCopyright: "© 2026 TitikLapak · Dibuat untuk UMKM Sunmor Yogyakarta.",
   footerHonest:
     "Status buka mengikuti jadwal kawasan dan pembaruan terakhir pedagang.",
@@ -154,7 +154,7 @@ const id = {
     "Survei penjual masih berjalan dan belum ada respons yang masuk, jadi kebutuhan pedagang belum kami klaim dari survei. Bagian ini diperbarui setelah wawancara pedagang terkumpul.",
   fillAfterInterview: "Diperbarui mengikuti data lapangan",
   verifiedNote:
-    "Data booth pilot diverifikasi langsung di lokasi: nama booth, menu, harga, zona/kode stand, patokan, dan kontak dicatat dengan izin pemilik. Booth yang belum terverifikasi tidak diklaim sebagai data asli.",
+    "Booth berlabel \"Data contoh\" diisi tim untuk demo, bukan data asli pedagang. Booth yang didaftarkan pedagang baru tampil setelah disetujui admin.",
   readFullStory: "Baca cerita lengkapnya →",
   forMerchants: "Untuk Pedagang UMKM",
   merchantCtaTitle: "Booth-mu biar gampang ditemukan",
@@ -212,6 +212,7 @@ const id = {
   stockSoldOut: "Habis",
   verifiedBoothBadge: "Terverifikasi",
   unverifiedBoothBadge: "Menunggu Verifikasi",
+  sampleBoothBadge: "Data contoh",
   notFoundBadge: "404 · Halaman Tidak Ditemukan",
   notFoundHeadline: "Wah, sepertinya kamu nyasar di Sunmor!",
   notFoundBody:
@@ -243,7 +244,7 @@ const id = {
   merchantQuoteAbout:
     "Survei penjual masih berjalan dan belum ada respons yang masuk, jadi kebutuhan pedagang belum kami klaim dari survei. Bagian ini diperbarui setelah wawancara pedagang terkumpul.",
   dataMethod:
-    "Cara data booth dikumpulkan: tim mencatat langsung di lokasi — nama booth, menu, harga, zona/kode stand, patokan, jam buka, dan kontak — dengan izin pemilik. Booth yang belum terverifikasi tidak diklaim sebagai data asli, dan sebagian data katalog saat ini masih contoh untuk demo. Status dan stok menampilkan waktu pembaruan terakhirnya.",
+    "Tentang data booth: sebagian katalog saat ini masih data contoh untuk demo dan diberi label \"Data contoh\". Booth yang didaftarkan pedagang baru tampil setelah disetujui admin. Status dan stok menampilkan waktu pembaruan terakhirnya.",
   howEyebrow: "Cara Kerja",
   howTitle: "Dari gerbang, langsung ke booth-nya",
   step1Title: "1. Temukan kode stand",
@@ -491,7 +492,9 @@ const id = {
   mConfirmDeleteProduct: "Hapus produk \"{name}\" dari menu?",
   mToastProductDeleteFail: "Gagal menghapus produk.",
   mToastProductDeleted: "Produk dihapus.",
-  mToastStandCreated: "Stand {code} berhasil dibuat!",
+  mToastStandCreated: "Stand {code} terdaftar dan menunggu persetujuan admin.",
+  mPendingApproval:
+    "Booth ini menunggu persetujuan admin dan belum tampil ke pengunjung. Sambil menunggu, lengkapi menu dan jam bukanya.",
   mToastStandCreateFail: "Gagal membuat stand.",
   aLoading: "Memuat Admin Console...",
   aConsole: "KONSOL ADMIN TITIKLAPAK",
@@ -502,7 +505,7 @@ const id = {
   aTotalProducts: "Total Produk",
   aSoldOut: "{n} Habis",
   aRegisteredMerchants: "Pedagang Terdaftar",
-  aNeedVerification: "{n} Stand Perlu Verifikasi",
+  aNeedVerification: "{n} Stand Perlu Persetujuan",
   aTotalVisits: "Total Kunjungan Stand",
   aThisWeek: "Minggu Ini",
   aTabStands: "Stand & Status",
@@ -514,7 +517,7 @@ const id = {
   aColZone: "Zona",
   aColStatus: "Status",
   aColFeatured: "Unggulan",
-  aColVerified: "Terverifikasi",
+  aColVerified: "Persetujuan",
   aColAction: "Aksi",
   aManualStatus: "Status manual {code}",
   aOptOpen: "BUKA",
@@ -526,6 +529,8 @@ const id = {
   aRegular: "Reguler",
   aVerified: "Terverifikasi",
   aPending: "Menunggu",
+  aApproved: "Disetujui",
+  aRealData: "Data asli",
   aColName: "Nama",
   aColEmail: "Email",
   aColRole: "Peran",
@@ -617,7 +622,7 @@ const en: Record<DictKey, string> = {
   footerMerchants: "MSME Merchants",
   footerMerchantLogin: "Log in as a Merchant",
   footerVerified:
-    "Booth data is shown after on-site verification, with the owner's permission.",
+    "Some booths use sample data for demo purposes and are labeled \"Sample data\".",
   footerCopyright: "© 2026 TitikLapak · Made for MSME booths across Jogja Sunmor.",
   footerHonest:
     "Opening status follows area schedules and the merchant's latest update.",
@@ -711,7 +716,7 @@ const en: Record<DictKey, string> = {
     "Our merchant survey is still running with no responses yet, so we do not claim merchant needs from survey data. This section will be updated once merchant interviews are collected.",
   fillAfterInterview: "Updated as field data comes in",
   verifiedNote:
-    "Pilot booth data is verified on site: booth name, menu, prices, zone/stand code, landmarks, and contact recorded with the owner's permission. Unverified booths are never claimed as real data.",
+    "Booths labeled \"Sample data\" were filled in by our team for demo purposes, not by real vendors. Booths registered by vendors appear only after admin approval.",
   readFullStory: "Read the full story →",
   forMerchants: "For MSME Merchants",
   merchantCtaTitle: "Make your booth easy to find",
@@ -769,6 +774,7 @@ const en: Record<DictKey, string> = {
   stockSoldOut: "Sold out",
   verifiedBoothBadge: "Verified",
   unverifiedBoothBadge: "Pending Verification",
+  sampleBoothBadge: "Sample data",
   notFoundBadge: "404 · Page Not Found",
   notFoundHeadline: "Looks like you wandered off the Sunmor path!",
   notFoundBody:
@@ -800,7 +806,7 @@ const en: Record<DictKey, string> = {
   merchantQuoteAbout:
     "Our merchant survey is still running with no responses yet, so we do not claim merchant needs from survey data. This section will be updated once merchant interviews are collected.",
   dataMethod:
-    "How booth data is collected: our team records it on site — booth name, menu, prices, zone/stand code, landmarks, opening hours, and contact — with the owner's permission. Unverified booths are never claimed as real data, and some catalog data is currently sample data for demo purposes. Status and stock show when they were last updated.",
+    "About booth data: part of the catalog is still sample data for demo purposes and is labeled \"Sample data\". Booths registered by vendors appear only after admin approval. Status and stock show when they were last updated.",
   howEyebrow: "How It Works",
   howTitle: "From the gate, straight to the booth",
   step1Title: "1. Find the stand code",
@@ -1047,7 +1053,9 @@ const en: Record<DictKey, string> = {
   mConfirmDeleteProduct: "Delete product \"{name}\" from the menu?",
   mToastProductDeleteFail: "Failed to delete product.",
   mToastProductDeleted: "Product deleted.",
-  mToastStandCreated: "Booth {code} created successfully!",
+  mToastStandCreated: "Booth {code} is registered and waiting for admin approval.",
+  mPendingApproval:
+    "This booth is waiting for admin approval and is not visible to visitors yet. Meanwhile, complete its menu and opening hours.",
   mToastStandCreateFail: "Failed to create booth.",
   aLoading: "Loading Admin Console...",
   aConsole: "TITIKLAPAK ADMIN CONSOLE",
@@ -1058,7 +1066,7 @@ const en: Record<DictKey, string> = {
   aTotalProducts: "Total Products",
   aSoldOut: "{n} Sold Out",
   aRegisteredMerchants: "Registered Merchants",
-  aNeedVerification: "{n} Booths Need Verification",
+  aNeedVerification: "{n} Booths Need Approval",
   aTotalVisits: "Total Booth Visits",
   aThisWeek: "This Week",
   aTabStands: "Booths & Status",
@@ -1070,7 +1078,7 @@ const en: Record<DictKey, string> = {
   aColZone: "Zone",
   aColStatus: "Status",
   aColFeatured: "Featured",
-  aColVerified: "Verified",
+  aColVerified: "Approval",
   aColAction: "Action",
   aManualStatus: "Manual status {code}",
   aOptOpen: "OPEN",
@@ -1082,6 +1090,8 @@ const en: Record<DictKey, string> = {
   aRegular: "Regular",
   aVerified: "Verified",
   aPending: "Pending",
+  aApproved: "Approved",
+  aRealData: "Real data",
   aColName: "Name",
   aColEmail: "Email",
   aColRole: "Role",

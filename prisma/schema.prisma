@@ -94,7 +94,8 @@ model Stand {
   statusNote      String?
   statusUpdatedAt DateTime  @default(now())
   isFeatured      Boolean   @default(false)
-  isVerified      Boolean   @default(true)
+  isVerified      Boolean   @default(false) // booth hanya tampil publik setelah disetujui admin
+  isSample        Boolean? // true = data contoh untuk demo, bukan data asli pedagang
   visitCount      Int       @default(0)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime   @updatedAt

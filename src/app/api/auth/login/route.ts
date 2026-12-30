@@ -21,11 +21,14 @@ import {
 
 // Kebijakan anti brute-force berlapis (standar OWASP):
 // 1) Maks. 5 gagal / 15 menit per kombinasi IP + email
-// 2) Maks. 10 gagal / 30 menit per email (cegah brute-force terdistribusi banyak IP)
+// 2) Setelah 10 gagal / 30 menit per email, jatah tiap IP untuk email itu turun ke 3
+//    (cegah brute-force terdistribusi). Email TIDAK dikunci total, supaya orang lain
+//    tidak bisa mengunci pemilik akun hanya dengan sengaja salah password.
 // 3) Maks. 15 gagal / 15 menit per IP (cegah password spraying banyak email)
 const PAIR_LIMIT = 5;
 const PAIR_WINDOW_MS = 15 * 60 * 1000;
 
+const PAIR_LIMIT_UNDER_ATTACK = 3;
 const EMAIL_LIMIT = 10;
 const EMAIL_WINDOW_MS = 30 * 60 * 1000;
 
@@ -75,16 +78,16 @@ export async function POST(req: Request) {
     const emailKey = `login:email:${email}`;
     const ipKey = `login:ip:${ip}`;
 
-    const [pairCheck, emailCheck, ipCheck] = await Promise.all([
-      checkPersistentRateLimit(pairKey, PAIR_LIMIT),
-      checkPersistentRateLimit(emailKey, EMAIL_LIMIT),
+    const emailCheck = await checkPersistentRateLimit(emailKey, EMAIL_LIMIT);
+    const pairLimit = emailCheck.limited ? PAIR_LIMIT_UNDER_ATTACK : PAIR_LIMIT;
+    const [pairCheck, ipCheck] = await Promise.all([
+      checkPersistentRateLimit(pairKey, pairLimit),
       checkPersistentRateLimit(ipKey, IP_LIMIT),
     ]);
 
-    if (pairCheck.limited || emailCheck.limited || ipCheck.limited) {
+    if (pairCheck.limited || ipCheck.limited) {
       const retryAfterSeconds = Math.max(
         pairCheck.retryAfterSeconds,
-        emailCheck.retryAfterSeconds,
         ipCheck.retryAfterSeconds
       );
       const waitText = formatRetryDuration(retryAfterSeconds, lang);
@@ -111,16 +114,15 @@ export async function POST(req: Request) {
       : verifyPassword(password, DUMMY_HASH) && false;
 
     if (!user || !passwordOk) {
-      const [pairHit, emailHit, ipHit] = await Promise.all([
-        hitPersistentRateLimit(pairKey, PAIR_WINDOW_MS, PAIR_LIMIT),
-        hitPersistentRateLimit(emailKey, EMAIL_WINDOW_MS, EMAIL_LIMIT),
+      const [pairHit, ipHit] = await Promise.all([
+        hitPersistentRateLimit(pairKey, PAIR_WINDOW_MS, pairLimit),
         hitPersistentRateLimit(ipKey, IP_WINDOW_MS, IP_LIMIT),
+        hitPersistentRateLimit(emailKey, EMAIL_WINDOW_MS, EMAIL_LIMIT),
       ]);
 
-      if (pairHit.limited || emailHit.limited || ipHit.limited) {
+      if (pairHit.limited || ipHit.limited) {
         const retryAfterSeconds = Math.max(
           pairHit.retryAfterSeconds,
-          emailHit.retryAfterSeconds,
           ipHit.retryAfterSeconds
         );
         const waitText = formatRetryDuration(retryAfterSeconds, lang);

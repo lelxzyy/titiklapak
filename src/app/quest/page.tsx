@@ -30,6 +30,7 @@ async function QuestMission({ user }: { user: SessionUser }) {
       orderBy: { createdAt: "asc" },
     }),
     prisma.stand.findMany({
+      where: { isVerified: true },
       select: {
         code: true,
         name: true,

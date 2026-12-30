@@ -44,10 +44,12 @@ export async function GET(req: Request) {
         : null;
 
     const stands = await prisma.stand.findMany({
-      where:
-        locationSlug && locationSlug !== "all"
+      where: {
+        isVerified: true,
+        ...(locationSlug && locationSlug !== "all"
           ? { location: { slug: locationSlug } }
-          : undefined,
+          : {}),
+      },
       include: {
         category: true,
         zone: true,

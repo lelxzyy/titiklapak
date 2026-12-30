@@ -187,16 +187,21 @@ export function formatRetryDuration(seconds: number, lang: "id" | "en"): string 
     : `${hours} jam ${remMins} menit`;
 }
 
-/** IP klien dari header proxy (Cloudflare/Vercel/CDN), fallback sidik user-agent. */
+/**
+ * IP klien untuk kunci rate limit. Header hanya dipakai bila diisi oleh proxy tepercaya,
+ * karena header lain bisa dikirim bebas oleh klien untuk menghindari batas.
+ * - TRUSTED_IP_HEADER: isi manual bila ada CDN lain di depan (mis. "cf-connecting-ip"
+ *   untuk Cloudflare), dan hanya bila server tidak bisa diakses melewati CDN itu.
+ * - Vercel: menimpa x-vercel-forwarded-for, jadi nilainya tidak bisa dipalsukan.
+ * - Lainnya: entri terakhir x-forwarded-for, yaitu yang ditambahkan proxy terdekat.
+ */
 export function getClientIp(req: Request): string {
-  const cfIp = req.headers.get("cf-connecting-ip");
-  if (cfIp) return cfIp.trim().toLowerCase();
-  const vercelIp = req.headers.get("x-vercel-forwarded-for");
-  if (vercelIp) return vercelIp.split(",")[0].trim().toLowerCase();
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim().toLowerCase();
-  const realIp = req.headers.get("x-real-ip");
-  if (realIp) return realIp.trim().toLowerCase();
-  const ua = req.headers.get("user-agent") ?? "unknown";
-  return `ua:${ua.slice(0, 80)}`;
+  const customHeader = process.env.TRUSTED_IP_HEADER?.trim();
+  const raw = customHeader
+    ? req.headers.get(customHeader)
+    : process.env.VERCEL
+    ? req.headers.get("x-vercel-forwarded-for") ??
+      req.headers.get("x-real-ip")
+    : req.headers.get("x-forwarded-for")?.split(",").at(-1);
+  return raw?.split(",")[0].trim().toLowerCase() || "unknown";
 }

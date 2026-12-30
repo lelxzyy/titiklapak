@@ -13,6 +13,9 @@ import {
   validateOperatingHours,
 } from "@/lib/validators";
 
+/** Batas booth per akun pedagang agar katalog tidak bisa dibanjiri. */
+const MAX_STANDS_PER_MERCHANT = 3;
+
 export async function GET(req: Request) {
   try {
     await ensureSeeded();
@@ -39,6 +42,7 @@ export async function GET(req: Request) {
 
     const stands = await prisma.stand.findMany({
       where: {
+        ...(mine === "true" ? {} : { isVerified: true }),
         ...(merchantIdFilter ? { merchantId: merchantIdFilter } : {}),
         ...(featured === "true" ? { isFeatured: true } : {}),
         ...(category && category !== "all"
@@ -162,6 +166,24 @@ export async function POST(req: Request) {
       );
     }
 
+    if (user.role === "MERCHANT") {
+      const owned = await prisma.stand.findMany({
+        where: { merchantId: user.id },
+        select: { isSample: true },
+      });
+      if (owned.filter((s) => !s.isSample).length >= MAX_STANDS_PER_MERCHANT) {
+        const isEn = body.lang === "en";
+        return NextResponse.json(
+          {
+            error: isEn
+              ? `Each account can register up to ${MAX_STANDS_PER_MERCHANT} booths.`
+              : `Satu akun hanya bisa mendaftarkan maksimal ${MAX_STANDS_PER_MERCHANT} booth.`,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const zoneObj = await prisma.zone.findUnique({ where: { id: zoneId } });
     if (!zoneObj) {
       return NextResponse.json(
@@ -250,7 +272,9 @@ export async function POST(req: Request) {
             statusNote: "Baru terdaftar di Titik Lapak.",
             statusUpdatedAt: new Date(),
             isFeatured: user.role === "ADMIN" ? Boolean(body.isFeatured) : false,
-            isVerified: user.role === "ADMIN" ? true : user.isVerified,
+            // Booth pedagang selalu menunggu persetujuan admin sebelum tampil publik
+            isVerified: user.role === "ADMIN",
+            isSample: false,
           },
           include: { category: true, zone: true, products: true },
         });

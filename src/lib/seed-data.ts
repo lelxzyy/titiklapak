@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { randomBytes, scryptSync } from "crypto";
-import { reconcileStrayStands } from "./stand-reconcile";
+import { labelSampleStands, reconcileStrayStands } from "./stand-reconcile";
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -2186,7 +2186,7 @@ export async function seedDatabase(
   for (const s of standsData) {
     const { products, ...standFields } = s;
     const createdStand = await prisma.stand.create({
-      data: standFields,
+      data: { ...standFields, isSample: true },
     });
     if (products.length > 0) {
       await prisma.product.createMany({
@@ -2311,6 +2311,7 @@ export async function ensureLocationsBackfilled(prisma: PrismaClient) {
   if (locationCount > 0 || standCount > 0) {
     // Penertiban ringan & non-destruktif bila ada booth yang nyasar kawasan/zona/jam buka
     await reconcileStrayStands(prisma);
+    await labelSampleStands(prisma);
     return;
   }
 

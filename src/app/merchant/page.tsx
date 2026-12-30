@@ -70,7 +70,7 @@ const STATUS_OPTIONS = [
 ];
 
 export default function MerchantDashboardPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<{
@@ -444,6 +444,7 @@ export default function MerchantDashboardPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          lang,
           name: newStand.name,
           description: newStand.description,
           categoryId: newStand.categoryId,
@@ -652,6 +653,15 @@ export default function MerchantDashboardPage() {
           </div>
         ) : (
           <>
+            {!activeStand.isVerified && (
+              <p
+                role="status"
+                className="rounded-2xl bg-[#fff0c2] text-[#7a5600] border-[1.5px] border-[#d97c06] px-4 py-3 text-xs sm:text-sm font-bold"
+              >
+                {t("mPendingApproval")}
+              </p>
+            )}
+
             {/* Quick KPI Row */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               <div className="min-w-0 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">

@@ -14,7 +14,7 @@ export async function GET() {
     await ensureSeeded();
 
     const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, stand: { isVerified: true } },
       include: {
         stand: {
           include: {
@@ -93,9 +93,9 @@ export async function POST(req: Request) {
     }
 
     const stand = standId
-      ? await prisma.stand.findUnique({ where: { id: standId } })
+      ? await prisma.stand.findUnique({ where: { id: standId, isVerified: true } })
       : standCode
-      ? await prisma.stand.findUnique({ where: { code: standCode } })
+      ? await prisma.stand.findUnique({ where: { code: standCode, isVerified: true } })
       : null;
 
     if (!stand) {

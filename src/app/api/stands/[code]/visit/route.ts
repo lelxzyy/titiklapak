@@ -22,7 +22,7 @@ export async function POST(
 
     if (isRateLimited(rateKey, 1)) {
       const current = await prisma.stand.findUnique({
-        where: { code: standCode },
+        where: { code: standCode, isVerified: true },
         select: { code: true, visitCount: true },
       });
       if (!current) {
@@ -35,7 +35,7 @@ export async function POST(
     }
 
     const updated = await prisma.stand.update({
-      where: { code: standCode },
+      where: { code: standCode, isVerified: true },
       data: { visitCount: { increment: 1 } },
       select: { code: true, visitCount: true },
     });

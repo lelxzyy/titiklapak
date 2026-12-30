@@ -34,6 +34,7 @@ export default async function DiscoverPage({
 
   const [stands, categories, zones, locations, boundary] = await Promise.all([
     prisma.stand.findMany({
+      where: { isVerified: true },
       include: {
         category: true,
         zone: true,

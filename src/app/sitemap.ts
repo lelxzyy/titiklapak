@@ -17,6 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const stands = await prisma.stand.findMany({
+      where: { isVerified: true },
       select: { code: true, updatedAt: true },
       orderBy: { code: "asc" },
     });

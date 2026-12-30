@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { getSessionUser, requireRole } from "@/lib/auth";
+import { canViewStand } from "@/lib/stand-visibility";
 import { computeStandStatus } from "@/lib/stand-status";
 import {
   haversineMeters,
@@ -40,7 +41,7 @@ export async function GET(
       },
     });
 
-    if (!stand) {
+    if (!stand || !canViewStand(stand, await getSessionUser())) {
       return NextResponse.json(
         { error: "Booth tidak ditemukan." },
         { status: 404 }
@@ -338,6 +339,9 @@ export async function PATCH(
           : {}),
         ...(user.role === "ADMIN" && body.isVerified !== undefined
           ? { isVerified: Boolean(body.isVerified) }
+          : {}),
+        ...(user.role === "ADMIN" && body.isSample !== undefined
+          ? { isSample: Boolean(body.isSample) }
           : {}),
       },
       include: {

@@ -21,6 +21,7 @@ export interface StandCardData {
   minPrice?: number | null;
   availableCount?: number;
   isVerified?: boolean;
+  isSample?: boolean | null;
   computedStatus: {
     status: string;
     label: string;
@@ -105,6 +106,11 @@ export function StandCard({
       <div className="p-2.5 sm:p-3.5 pt-2 sm:pt-2.5 flex-1 flex flex-col gap-1">
         <div className="shrink-0 flex flex-wrap items-center gap-1.5">
           <StandStatusBadge status={stand.computedStatus.status} compact />
+          {stand.isSample && (
+            <span className="inline-flex items-center rounded-full bg-paper-2 text-ink-2 border border-ink/30 px-2 py-0.5 text-[10px] font-bold">
+              {lang === "en" ? "Sample data" : "Data contoh"}
+            </span>
+          )}
           {stand.isVerified === false && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#fff0c2] text-[#7a5600] border border-[#9a5608]/40 px-2 py-0.5 text-[10px] font-bold">
               <ShieldAlert className="w-2.5 h-2.5 shrink-0" />

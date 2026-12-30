@@ -106,7 +106,7 @@ export async function POST(req: Request) {
     }
 
     const stand = await prisma.stand.findUnique({
-      where: { code: standCode },
+      where: { code: standCode, isVerified: true },
       include: { zone: true },
     });
 

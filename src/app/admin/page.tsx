@@ -39,6 +39,7 @@ interface AdminOverview {
     manualStatus: string;
     isFeatured: boolean;
     isVerified: boolean;
+    isSample: boolean | null;
     visitCount: number;
     lat: number;
     lng: number;
@@ -161,7 +162,12 @@ export default function AdminDashboardPage() {
 
   async function toggleStandField(
     code: string,
-    payload: { isFeatured?: boolean; isVerified?: boolean; manualStatus?: string }
+    payload: {
+      isFeatured?: boolean;
+      isVerified?: boolean;
+      isSample?: boolean;
+      manualStatus?: string;
+    }
   ) {
     const prevData = data;
     setData((prev) =>
@@ -199,6 +205,7 @@ export default function AdminDashboardPage() {
                         manualStatus: json.stand.manualStatus,
                         isFeatured: json.stand.isFeatured,
                         isVerified: json.stand.isVerified,
+                        isSample: json.stand.isSample,
                         computedStatus: json.stand.computedStatus,
                       }
                     : s
@@ -543,7 +550,18 @@ export default function AdminDashboardPage() {
                         }`}
                       >
                         <CheckCircle className="w-3 h-3" />
-                        {stand.isVerified ? t("aVerified") : t("aPending")}
+                        {stand.isVerified ? t("aApproved") : t("aPending")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleStandField(stand.code, {
+                            isSample: !stand.isSample,
+                          })
+                        }
+                        className="ml-1.5 inline-flex items-center rounded-full border border-[#17352B] bg-[#FBF3DF] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer"
+                      >
+                        {stand.isSample ? t("sampleBoothBadge") : t("aRealData")}
                       </button>
                     </td>
                     <td className="p-3 text-right">
