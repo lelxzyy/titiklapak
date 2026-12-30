@@ -231,32 +231,46 @@ export default function AdminDashboardPage() {
     id: string,
     payload: { role?: string; isVerified?: boolean }
   ) {
-    const res = await fetch(`/api/admin/users/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) {
-      notify(t("aToastUserUpdated"));
-      await loadOverview();
+    try {
+      const res = await fetch(`/api/admin/users/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        notify(t("aToastUserUpdated"));
+        await loadOverview();
+      } else {
+        notify(json.error || t("dConnectionError"));
+      }
+    } catch {
+      notify(t("dConnectionError"));
     }
   }
 
   async function createCategory(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/categories", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newCat),
-    });
-    if (res.ok) {
-      setNewCat({
-        name: "",
-        image: "/images/bakso-bakar.jpg",
-        accentColor: "#F2A81D",
+    try {
+      const res = await fetch("/api/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newCat),
       });
-      notify(t("aToastCategoryAdded"));
-      await loadOverview();
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setNewCat({
+          name: "",
+          image: "/images/bakso-bakar.jpg",
+          accentColor: "#F2A81D",
+        });
+        notify(t("aToastCategoryAdded"));
+        await loadOverview();
+      } else {
+        notify(json.error || t("dConnectionError"));
+      }
+    } catch {
+      notify(t("dConnectionError"));
     }
   }
 
@@ -272,14 +286,21 @@ export default function AdminDashboardPage() {
   }
 
   async function saveZone(zoneId: string, name: string, color: string) {
-    const res = await fetch(`/api/zones/${zoneId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, color }),
-    });
-    if (res.ok) {
-      notify(t("aToastZoneUpdated"));
-      await loadOverview();
+    try {
+      const res = await fetch(`/api/zones/${zoneId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, color }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        notify(t("aToastZoneUpdated"));
+        await loadOverview();
+      } else {
+        notify(json.error || t("dConnectionError"));
+      }
+    } catch {
+      notify(t("dConnectionError"));
     }
   }
 
@@ -529,7 +550,9 @@ export default function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={() => deleteStand(stand.code)}
-                        className="p-1.5 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
+                        aria-label={`Hapus booth ${stand.code}`}
+                        title={`Hapus booth ${stand.code}`}
+                        className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -642,9 +665,11 @@ export default function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={() => deleteCategory(c.id)}
-                        className="p-1 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
+                        aria-label={`Hapus kategori ${c.name}`}
+                        title={`Hapus kategori ${c.name}`}
+                        className="p-1.5 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                       >
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
@@ -780,10 +805,11 @@ export default function AdminDashboardPage() {
                 {t("aBoundaryTitle")}
               </h2>
               <div>
-                <label className="block text-[10px] font-bold uppercase mb-1">
+                <label htmlFor="admin-boundary-name" className="block text-[11px] font-bold uppercase mb-1">
                   {t("aAreaName")}
                 </label>
                 <input
+                  id="admin-boundary-name"
                   type="text"
                   value={boundaryName}
                   onChange={(e) => setBoundaryName(e.target.value)}
@@ -791,10 +817,11 @@ export default function AdminDashboardPage() {
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold uppercase mb-1">
+                <label htmlFor="admin-boundary-poly" className="block text-[11px] font-bold uppercase mb-1">
                   {t("aPolygonCoords")}
                 </label>
                 <textarea
+                  id="admin-boundary-poly"
                   rows={7}
                   value={boundaryPoly}
                   onChange={(e) => setBoundaryPoly(e.target.value)}

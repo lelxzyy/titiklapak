@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Search,
   Navigation,
@@ -22,6 +23,8 @@ import {
   Check,
   RotateCcw,
   ExternalLink,
+  Stamp,
+  Award,
 } from "lucide-react";
 import type { MapLocation, MapStand, MapZone } from "./SunmorMap";
 import {
@@ -30,6 +33,11 @@ import {
   type LatLng,
 } from "@/lib/sunmor-graph";
 import { getLocationMeta } from "@/lib/locations-meta";
+import { smartSearchStands } from "@/lib/smart-search";
+import { safeImageSrc } from "@/lib/validators";
+import {
+  validateStampProximity,
+} from "@/lib/quest-proximity";
 import { StandStatusBadge } from "./StatusBadge";
 import { BookmarkButton } from "./BookmarkButton";
 import { useLanguage, localizeRelativeTime } from "@/lib/i18n";
@@ -60,6 +68,7 @@ export function MapExplorerClient({
   initialLocationSlug,
   initialStopCodes = [],
   initialUserPosition = null,
+  questMode = false,
 }: {
   boundaryPolygon: LatLng[];
   locations?: MapLocation[];
@@ -70,6 +79,7 @@ export function MapExplorerClient({
   initialLocationSlug?: string | null;
   initialStopCodes?: string[];
   initialUserPosition?: LatLng | null;
+  questMode?: boolean;
 }) {
   const { t, lang, categoryName } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
@@ -166,6 +176,7 @@ export function MapExplorerClient({
   const [userPosition, setUserPosition] = useState<LatLng | null>(
     initialUserPosition
   );
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsMode, setGpsMode] = useState<"off" | "live" | "simulated" | "manual">(
     initialUserPosition ? "live" : "off"
   );
@@ -174,20 +185,33 @@ export function MapExplorerClient({
   const watchIdRef = useRef<number | null>(null);
   const hasCenteredLiveGpsRef = useRef(false);
 
-  // Multi-stop "Titik Rute Jajan" state (2-4 stops)
+  // Pasar Quest in-map stamp sync state (agar tidak perlu bolak-balik ke /quest saat jalan)
+  const [questClaimedCodes, setQuestClaimedCodes] = useState<string[]>([]);
+  const [questClaimBusy, setQuestClaimBusy] = useState(false);
+  const [questToast, setQuestToast] = useState<string | null>(null);
+  const autoStartedSingleRef = useRef(false);
+
+  // Multi-stop "Titik Rute Jajan" state (2-4 stops dalam 1 kawasan yang sama)
   const initialStops = useMemo(() => {
     const out: MapStand[] = [];
+    let firstSlug: string | null = null;
     for (const c of initialStopCodes) {
       const found = stands.find((s) => s.code.toUpperCase() === c.toUpperCase());
-      if (found && !out.some((x) => x.code === found.code)) {
-        out.push(found);
+      if (!found || out.some((x) => x.code === found.code)) continue;
+      const slug = found.location?.slug ?? null;
+      if (!firstSlug) {
+        firstSlug = slug;
+      } else if (slug && slug !== firstSlug) {
+        continue;
       }
+      out.push(found);
     }
     return out.slice(0, 4);
   }, [initialStopCodes, stands]);
 
   const [crawlStops, setCrawlStops] = useState<MapStand[]>(initialStops);
   const [crawlActive, setCrawlActive] = useState(false);
+  const [crawlNotice, setCrawlNotice] = useState<string | null>(null);
   const [crawlLegs, setCrawlLegs] = useState<
     Array<{
       order: number;
@@ -198,6 +222,11 @@ export function MapExplorerClient({
     }>
   >([]);
   const autoStartedStopsRef = useRef(false);
+
+  // Kawasan yang dikunci oleh rute aktif (mencegah rute multi-stop nyasar lintas kawasan Sunmor)
+  const crawlLocationSlug = useMemo(() => {
+    return crawlStops[0]?.location?.slug ?? null;
+  }, [crawlStops]);
 
   const routeStopOrder = useMemo(() => {
     const map: Record<string, number> = {};
@@ -227,15 +256,16 @@ export function MapExplorerClient({
     return zones.filter((z) => z.locationId === activeLocationObj.id);
   }, [zones, selectedLocation, activeLocationObj]);
 
-  // Filter stands
-  const filteredStands = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+  // Filter stands (selalu sesuai kawasan aktif & terkunci ke kawasan rute saat mode multi-stop aktif)
+  const effectiveLocationFilter =
+    selectedLocation !== "all"
+      ? selectedLocation
+      : crawlLocationSlug ?? "all";
+
+  const facetStands = useMemo(() => {
     return stands.filter((s) => {
-      if (
-        selectedLocation !== "all" &&
-        s.location &&
-        s.location.slug !== selectedLocation
-      ) {
+      const standLocSlug = s.location?.slug ?? "";
+      if (effectiveLocationFilter !== "all" && standLocSlug !== effectiveLocationFilter) {
         return false;
       }
       if (selectedCategory !== "all" && s.category.slug !== selectedCategory) {
@@ -250,38 +280,31 @@ export function MapExplorerClient({
       if (selectedZone !== "ALL" && s.zone.code !== selectedZone) {
         return false;
       }
-      if (q) {
-        const hay = [
-          s.code,
-          s.name,
-          s.ownerName,
-          s.category.name,
-          s.zone.name,
-          s.location?.name ?? "",
-          ...s.products.map((p) => p.name),
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
     });
   }, [
     stands,
-    searchQuery,
     selectedCategory,
     selectedStatus,
     selectedZone,
-    selectedLocation,
+    effectiveLocationFilter,
   ]);
 
-  // Nearest stand & current zone based on userPosition
+  const mapSearchResult = useMemo(
+    () => smartSearchStands(facetStands, searchQuery),
+    [facetStands, searchQuery]
+  );
+
+  const filteredStands = mapSearchResult.items;
+
+  // Nearest stand & current zone based on userPosition (hanya di kawasan aktif agar tidak menunjuk booth di kota lain)
   const userLocationMeta = useMemo(() => {
     if (!userPosition) return null;
-    const zone = detectZone(userPosition, zones);
+    const zone = detectZone(userPosition, visibleZones.length > 0 ? visibleZones : zones);
+    const pool = filteredStands.length > 0 ? filteredStands : stands;
     let nearest: MapStand | null = null;
     let nearestDist = Infinity;
-    for (const s of stands) {
+    for (const s of pool) {
       const d = distanceMeters(userPosition, [s.lat, s.lng]);
       if (d < nearestDist) {
         nearestDist = d;
@@ -293,7 +316,7 @@ export function MapExplorerClient({
       nearestStand: nearest,
       nearestDistanceMeters: Math.round(nearestDist),
     };
-  }, [userPosition, zones, stands, t]);
+  }, [userPosition, visibleZones, zones, filteredStands, stands, t]);
 
   // Selected stand distance from user
   const selectedStandDistance = useMemo(() => {
@@ -338,6 +361,7 @@ export function MapExplorerClient({
       (pos) => {
         const next: LatLng = [pos.coords.latitude, pos.coords.longitude];
         setUserPosition(next);
+        setGpsAccuracy(Math.round(pos.coords.accuracy));
         if (!hasCenteredLiveGpsRef.current) {
           hasCenteredLiveGpsRef.current = true;
           setCenterOverride(next);
@@ -378,7 +402,14 @@ export function MapExplorerClient({
     setSelectedZone("ALL");
     setSelectedStand(null);
     setGpsError(null);
+    setCrawlNotice(null);
     stopNavigation();
+
+    // Jika pindah ke kawasan berbeda dari rute yang sedang dipilih, bersihkan rute lama agar tidak nyasar lintas kawasan
+    if (slug !== "all" && crawlLocationSlug && crawlLocationSlug !== slug) {
+      setCrawlStops([]);
+    }
+
     if (slug === "all") {
       setCenterOverride([-7.785, 110.382]);
       setZoomOverride(12);
@@ -479,10 +510,39 @@ export function MapExplorerClient({
   const toggleCrawlStop = (stand: MapStand) => {
     setCrawlActive(false);
     setCrawlLegs([]);
-    setCrawlStops((prev) => {
-      if (prev.some((s) => s.code === stand.code)) {
-        return prev.filter((s) => s.code !== stand.code);
+    setCrawlNotice(null);
+
+    const standLocSlug = stand.location?.slug ?? null;
+
+    // Hapus bila sudah ada di rute
+    if (crawlStops.some((s) => s.code === stand.code)) {
+      setCrawlStops((prev) => prev.filter((s) => s.code !== stand.code));
+      return;
+    }
+
+    // Cegah mencampur booth dari 2 kawasan Sunmor berbeda dalam 1 rute jalan kaki
+    if (crawlLocationSlug && standLocSlug && standLocSlug !== crawlLocationSlug) {
+      const lockedName = getLocationMeta(crawlLocationSlug).shortName;
+      setCrawlNotice(
+        lang === "en"
+          ? `Multi-stop route is locked to ${lockedName}. Reset the route first to switch areas.`
+          : `Rute jalan kaki hanya bisa untuk booth dalam 1 kawasan (${lockedName}). Klik Reset dulu bila ingin pindah kawasan.`
+      );
+      return;
+    }
+
+    // Jika sedang di mode "Semua Kawasan", otomatis fokuskan peta & daftar booth ke kawasan booth pertama ini
+    if (selectedLocation === "all" && standLocSlug) {
+      setSelectedLocation(standLocSlug);
+      setSelectedZone("ALL");
+      const loc = locations.find((l) => l.slug === standLocSlug);
+      if (loc) {
+        setCenterOverride([loc.centerLat, loc.centerLng]);
+        setZoomOverride(loc.defaultZoom || 16);
       }
+    }
+
+    setCrawlStops((prev) => {
       if (prev.length >= 4) {
         return [...prev.slice(1), stand];
       }
@@ -524,17 +584,27 @@ export function MapExplorerClient({
         });
         if (res.ok) {
           const data = await res.json();
+          setCrawlNotice(null);
           setRouteCoords(data.coordinates ?? []);
           setRouteDistance(data.distanceMeters ?? null);
           setRouteDuration(data.durationSeconds ?? null);
           setCrawlLegs(data.legs ?? []);
           setRouteSource("multi-stop-optimizer");
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          setCrawlActive(false);
+          setCrawlNotice(
+            errData.error ||
+              (lang === "en"
+                ? "Could not calculate multi-stop route for these booths."
+                : "Gagal menghitung rute multi-titik untuk booth terpilih.")
+          );
         }
       } finally {
         setRouteLoading(false);
       }
     },
-    [crawlStops, userPosition, activeLocationObj]
+    [crawlStops, userPosition, activeLocationObj, lang]
   );
 
   useEffect(() => {
@@ -546,6 +616,194 @@ export function MapExplorerClient({
       });
     }
   }, [initialStops, startMultiStopNavigation]);
+
+  // Mode Pasar Quest di peta: sinkronkan status stempel, aktifkan GPS live & auto-navigasi 1 stand bila ada
+  useEffect(() => {
+    if (!questMode) return;
+    let active = true;
+
+    Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const raw = localStorage.getItem("titik_lapak_daily_mission_v2");
+        if (raw) {
+          const parsed = JSON.parse(raw) as { claimedStandCodes?: string[] };
+          if (Array.isArray(parsed.claimedStandCodes)) {
+            setQuestClaimedCodes(parsed.claimedStandCodes);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    });
+
+    // Pantau GPS real-time secara diam-diam saat di mode Quest agar tombol stempel otomatis muncul di <= 15m
+    if (typeof navigator !== "undefined" && navigator.geolocation) {
+      stopLiveWatch();
+      hasCenteredLiveGpsRef.current = true; // pertahankan fokus kamera pada rute misi
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          if (!active) return;
+          setGpsMode("live");
+          setUserPosition([pos.coords.latitude, pos.coords.longitude]);
+          setGpsAccuracy(Math.round(pos.coords.accuracy));
+        },
+        () => {
+          // biarkan posisi awal yang sudah dikirim dari /quest tetap dipakai
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10_000 }
+      );
+    }
+
+    if (
+      !autoStartedSingleRef.current &&
+      initialStops.length < 2 &&
+      initialStand &&
+      initialUserPosition
+    ) {
+      autoStartedSingleRef.current = true;
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setIsNavigating(true);
+        fetchRoute(initialUserPosition, initialStand);
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [questMode, initialStops.length, initialStand, initialUserPosition, fetchRoute]);
+
+  // Deteksi stand misi yang sudah masuk radius <= 15m (hanya dari GPS asli, bukan mode simulasi/manual)
+  const questMissionPool: MapStand[] = !questMode
+    ? []
+    : crawlStops.length > 0
+    ? crawlStops
+    : selectedStand
+    ? [selectedStand]
+    : [];
+
+  let nearbyQuestStampTarget: { stand: MapStand; distanceMeters: number } | null =
+    null;
+  if (questMode && gpsMode === "live" && userPosition) {
+    for (const st of questMissionPool) {
+      if (questClaimedCodes.includes(st.code)) continue;
+      const check = validateStampProximity({
+        userLat: userPosition[0],
+        userLng: userPosition[1],
+        standLat: st.lat,
+        standLng: st.lng,
+        accuracyMeters: gpsAccuracy,
+      });
+      if (check.ok) {
+        nearbyQuestStampTarget = {
+          stand: st,
+          distanceMeters: check.distanceMeters ?? 0,
+        };
+        break;
+      }
+    }
+  }
+
+  const handleInMapQuestClaim = async (stand: MapStand) => {
+    if (questClaimBusy || !navigator.geolocation) return;
+    setQuestClaimBusy(true);
+    setQuestToast(null);
+    try {
+      const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 8_000,
+          maximumAge: 0,
+        });
+      });
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const accuracy = Math.round(pos.coords.accuracy);
+      setUserPosition([lat, lng]);
+      setGpsAccuracy(accuracy);
+
+      const check = validateStampProximity({
+        userLat: lat,
+        userLng: lng,
+        standLat: stand.lat,
+        standLng: stand.lng,
+        accuracyMeters: accuracy,
+      });
+      if (!check.ok) {
+        setQuestToast(
+          lang === "en"
+            ? `Move right in front of ${stand.name} to claim the stamp.`
+            : `Mendekatlah tepat ke depan ${stand.name} untuk klaim stempel.`
+        );
+        return;
+      }
+
+      const res = await fetch("/api/quest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ standCode: stand.code, lat, lng, accuracy }),
+      });
+      if (res.status === 403 || res.status === 400) {
+        const errData = await res.json().catch(() => ({}));
+        setQuestToast(errData.error || "Verifikasi jarak gagal.");
+        return;
+      }
+
+      setQuestClaimedCodes((prev) => {
+        const next = prev.includes(stand.code) ? prev : [...prev, stand.code];
+        try {
+          const raw = localStorage.getItem("titik_lapak_daily_mission_v2");
+          if (raw) {
+            const parsed = JSON.parse(raw) as {
+              dateKey: string;
+              locationSlug: string;
+              standCodes: string[];
+              claimedStandCodes?: string[];
+            };
+            const merged = Array.from(
+              new Set([...(parsed.claimedStandCodes ?? []), stand.code])
+            );
+            localStorage.setItem(
+              "titik_lapak_daily_mission_v2",
+              JSON.stringify({ ...parsed, claimedStandCodes: merged })
+            );
+          }
+          const guestRaw = localStorage.getItem("titik_lapak_guest_stamps");
+          const guestList = guestRaw ? JSON.parse(guestRaw) : [];
+          if (!guestList.some((g: { standCode: string }) => g.standCode === stand.code)) {
+            guestList.push({
+              zoneId: stand.zone.code,
+              zoneCode: stand.zone.code,
+              zoneName: stand.zone.name,
+              standCode: stand.code,
+              standName: stand.name,
+              verifiedDistanceMeters: check.distanceMeters ?? 0,
+              createdAt: new Date().toISOString(),
+            });
+            localStorage.setItem("titik_lapak_guest_stamps", JSON.stringify(guestList));
+          }
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+
+      setQuestToast(
+        lang === "en"
+          ? `Stamp unlocked for ${stand.name}!`
+          : `Stempel ${stand.name} berhasil diklaim!`
+      );
+    } catch {
+      setQuestToast(
+        lang === "en"
+          ? "Could not read your location right now."
+          : "Gagal membaca lokasi saat ini."
+      );
+    } finally {
+      setQuestClaimBusy(false);
+    }
+  };
 
   // Simulated step-forward along the route to test live navigation progress
   const stepCloserAlongRoute = () => {
@@ -575,7 +833,7 @@ export function MapExplorerClient({
     setSelectedCategory("all");
     setSelectedStatus("ALL");
     setSelectedZone("ALL");
-    handleSelectLocation("all");
+    setCrawlNotice(null);
   };
 
   const formatDuration = (sec: number | null) => {
@@ -711,6 +969,26 @@ export function MapExplorerClient({
               />
             </button>
           </div>
+
+          {searchQuery.trim() && mapSearchResult.suggestedQuery && filteredStands.length > 0 && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#eaf5ef] border border-[#17624A]/30 px-2.5 py-1.5 text-[11px] font-semibold text-[#17352B]">
+              <span className="truncate">
+                {lang === "en"
+                  ? `Closest match: "${mapSearchResult.suggestedQuery}"`
+                  : `Hasil terdekat: "${mapSearchResult.suggestedQuery}"`}
+              </span>
+              {mapSearchResult.suggestedQuery.toLowerCase() !==
+                searchQuery.trim().toLowerCase() && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery(mapSearchResult.suggestedQuery!)}
+                  className="shrink-0 text-[10px] font-extrabold text-[#17624A] hover:underline cursor-pointer"
+                >
+                  {lang === "en" ? "Use" : "Pakai"}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Hasil pencarian cepat (HP): ketuk untuk memilih booth */}
           {searchQuery.trim() && (
@@ -957,23 +1235,38 @@ export function MapExplorerClient({
         )}
 
         {/* TITIK RUTE JAJAN (Multi-Stop Food Crawl Planner) */}
-        {(crawlStops.length > 0 || crawlActive) && (
+        {(crawlStops.length > 0 || crawlActive || crawlNotice) && (
           <div className="pointer-events-auto mx-2.5 lg:m-3.5 lg:mb-0 p-3 bg-[#FFFDF7] border-[1.5px] border-[#17352B] rounded-2xl editorial-shadow-sm space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2A81D] border border-[#17352B] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
-                <Route className="w-3 h-3" /> {t("crawlTitle", { n: crawlStops.length })}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2A81D] border border-[#17352B] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
+                  <Route className="w-3 h-3" /> {t("crawlTitle", { n: crawlStops.length })}
+                </span>
+                {crawlLocationSlug && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#dff2e4] text-[#11603f] px-2 py-0.5 text-[10px] font-bold truncate">
+                    <MapPin className="w-2.5 h-2.5 shrink-0" />
+                    {getLocationMeta(crawlLocationSlug).shortName}
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   setCrawlStops([]);
+                  setCrawlNotice(null);
                   stopNavigation();
                 }}
-                className="text-[10px] font-extrabold uppercase text-[#C7432B] hover:underline cursor-pointer"
+                className="text-[10px] font-extrabold uppercase text-[#C7432B] hover:underline cursor-pointer shrink-0"
               >
                 Reset
               </button>
             </div>
+
+            {crawlNotice && (
+              <p role="alert" className="rounded-xl bg-[#f8e2dc] text-[#8d2c19] border border-[#C7432B]/40 px-2.5 py-2 text-[11px] font-semibold leading-snug">
+                {crawlNotice}
+              </p>
+            )}
 
             {crawlActive && crawlLegs.length > 0 ? (
               <div className="space-y-1.5">
@@ -1066,11 +1359,13 @@ export function MapExplorerClient({
                 </div>
               </div>
 
-              <div className="aspect-[16/9] w-full rounded-xl overflow-hidden border-[1.5px] border-[#17352B]">
-                <img
-                  src={selectedStand.image}
+              <div className="relative aspect-[16/9] w-full rounded-xl overflow-hidden border-[1.5px] border-[#17352B]">
+                <Image
+                  src={safeImageSrc(selectedStand.image)}
                   alt={selectedStand.name}
-                  className="w-full h-full object-cover"
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 380px"
+                  className="object-cover"
                 />
               </div>
 
@@ -1213,25 +1508,47 @@ export function MapExplorerClient({
                       {stand.name}
                     </p>
                     <p className="text-[10px] font-medium text-[#17352B]/65 truncate">
+                      {selectedLocation === "all" && stand.location?.slug
+                        ? `${getLocationMeta(stand.location.slug).shortName} · `
+                        : ""}
                       {categoryName(stand.category.slug, stand.category.name)} · {stand.zone.code}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleCrawlStop(stand);
-                      }}
-                      title={t("crawlAddRoute")}
-                      className={`px-2 py-1 rounded-full border border-[#17352B] text-[10px] font-extrabold uppercase cursor-pointer ${
-                        crawlStops.some((s) => s.code === stand.code)
-                          ? "bg-[#17624A] text-[#FFFDF7]"
-                          : "bg-[#FBF3DF] hover:bg-[#F2A81D]"
-                      }`}
-                    >
-                      {crawlStops.some((s) => s.code === stand.code) ? t("crawlShortAdded") : t("crawlShortAdd")}
-                    </button>
+                    {(() => {
+                      const inCrawl = crawlStops.some((s) => s.code === stand.code);
+                      const differentArea = Boolean(
+                        crawlLocationSlug &&
+                          stand.location?.slug &&
+                          stand.location.slug !== crawlLocationSlug
+                      );
+                      return (
+                        <button
+                          type="button"
+                          disabled={differentArea}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCrawlStop(stand);
+                          }}
+                          title={
+                            differentArea
+                              ? lang === "en"
+                                ? "Different Sunmor area from active route"
+                                : "Kawasan berbeda dari rute aktif"
+                              : t("crawlAddRoute")
+                          }
+                          className={`px-2 py-1 rounded-full border border-[#17352B] text-[10px] font-extrabold uppercase transition-colors ${
+                            differentArea
+                              ? "bg-[#FBF3DF] opacity-40 cursor-not-allowed"
+                              : inCrawl
+                              ? "bg-[#17624A] text-[#FFFDF7] cursor-pointer"
+                              : "bg-[#FBF3DF] hover:bg-[#F2A81D] cursor-pointer"
+                          }`}
+                        >
+                          {inCrawl ? t("crawlShortAdded") : t("crawlShortAdd")}
+                        </button>
+                      );
+                    })()}
                     <span className="text-xs font-black">→</span>
                   </div>
                 </div>
@@ -1281,6 +1598,80 @@ export function MapExplorerClient({
             {t("legendClosed")}
           </span>
         </div>
+
+        {/* Floating Pasar Quest HUD & Auto-Stamp Card on Map (tanpa perlu bolak-balik ke /quest) */}
+        {questMode && (
+          <div
+            className={`absolute left-2.5 right-2.5 sm:left-3 sm:right-auto lg:bottom-4 z-40 sm:max-w-sm space-y-2 pointer-events-auto ${
+              selectedStand
+                ? "bottom-[15.5rem] md:bottom-[12.5rem]"
+                : "bottom-[6.2rem] md:bottom-4"
+            }`}
+          >
+            {nearbyQuestStampTarget && (
+              <div className="rounded-2xl border-2 border-[#17352B] bg-[#eaf5ef] shadow-[0_8px_24px_rgba(23,53,43,0.28)] p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[#17624A]">
+                      {lang === "en" ? "ARRIVED AT BOOTH" : "TIBA DI STAND"}
+                    </p>
+                    <p className="text-sm font-black text-[#17352B] truncate">
+                      {nearbyQuestStampTarget.stand.code} · {nearbyQuestStampTarget.stand.name}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleInMapQuestClaim(nearbyQuestStampTarget.stand)}
+                  disabled={questClaimBusy}
+                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-[#17624A] text-[#FFFDF7] border-2 border-[#17352B] px-4 py-2 text-xs font-extrabold uppercase tracking-wider hover:bg-[#17352B] cursor-pointer disabled:opacity-65"
+                >
+                  <Stamp className="w-4 h-4 shrink-0" />
+                  <span>
+                    {questClaimBusy
+                      ? lang === "en"
+                        ? "Claiming..."
+                        : "Mengklaim..."
+                      : lang === "en"
+                      ? "Claim Stamp Now"
+                      : "Klaim Stempel Sekarang"}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {questToast && (
+              <div className="rounded-xl border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FFFDF7] px-3.5 py-2 text-xs font-bold flex items-center justify-between gap-2 shadow-lg">
+                <span>{questToast}</span>
+                <button
+                  type="button"
+                  onClick={() => setQuestToast(null)}
+                  aria-label="Tutup"
+                  className="p-0.5 hover:text-[#F2A81D] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            <div className="rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] shadow-[0_6px_18px_rgba(23,53,43,0.22)] px-3.5 py-2 flex items-center justify-between gap-3 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-[#17352B] truncate">
+                <Award className="w-4 h-4 text-[#C7432B] shrink-0" />
+                <span className="truncate">
+                  {lang === "en" ? "Quest Route" : "Rute Misi"} ·{" "}
+                  {questMissionPool.filter((s) => questClaimedCodes.includes(s.code)).length}/
+                  {questMissionPool.length}
+                </span>
+              </span>
+              <Link
+                href="/quest"
+                className="font-extrabold text-[#C7432B] hover:underline shrink-0 whitespace-nowrap"
+              >
+                {lang === "en" ? "← Pasar Quest" : "← Pasar Quest"}
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* MOBILE & TABLET BOTTOM SHEET FOR SELECTED STAND */}
         {selectedStand && (

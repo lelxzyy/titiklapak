@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test tests/stand-status.test.ts",
+    "test": "tsx --test tests/stand-status.test.ts tests/security-and-titi.test.ts",
     "postinstall": "prisma generate",
     "db:local": "node scripts/mongo-local.mjs"
   },

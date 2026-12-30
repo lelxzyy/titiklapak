@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { ensureSeeded, prisma } from "@/lib/db";
+
+export const metadata: Metadata = {
+  title: "Peta Zona & Rute Jalan Kaki 6 Kawasan Sunmor Jogja",
+  description:
+    "Peta interaktif koridor jalan Sunmor UGM, Stadion Maguwoharjo, SSA Bantul, Sudirman, Malioboro, dan Denggung lengkap dengan rute jalan kaki dan mode multi-stop.",
+};
 import { computeStandStatus } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
 import { MapExplorerClient } from "@/components/MapExplorerClient";
@@ -15,9 +22,10 @@ export default async function MapPage({
     stops?: string;
     lat?: string;
     lng?: string;
+    quest?: string;
   }>;
 }) {
-  const { stand, location, stops, lat, lng } = await searchParams;
+  const { stand, location, stops, lat, lng, quest } = await searchParams;
   await ensureSeeded();
 
   const initialStopCodes = stops
@@ -83,6 +91,7 @@ export default async function MapPage({
         initialLocationSlug={location ?? null}
         initialStopCodes={initialStopCodes}
         initialUserPosition={initialUserPosition}
+        questMode={quest === "1"}
       />
     </Shell>
   );

@@ -2,8 +2,10 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Dices, Navigation, Sparkles, Store } from "lucide-react";
 import { formatIDR } from "@/lib/stand-status";
+import { safeImageSrc } from "@/lib/validators";
 import { useLanguage } from "@/lib/i18n";
 import { StandStatusBadge } from "./StatusBadge";
 
@@ -75,8 +77,8 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
         </h3>
         <p className="text-xs sm:text-sm text-ink-2 leading-relaxed">
           {isEn
-            ? "Spin the wheel to randomly pick an OPEN booth, then get walking directions straight to it."
-            : "Putar roda lapak untuk memilih 1 booth yang sedang BUKA secara acak, lalu langsung ikuti rute jalan kaki ke lokasinya!"}
+            ? "Spin the wheel to pick one open booth at random, then follow the walking route."
+            : "Putar roda untuk memilih satu booth yang sedang buka secara acak, lalu langsung ikuti rutenya."}
         </p>
       </div>
 
@@ -86,11 +88,13 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
             spinning ? "scale-[0.98]" : "scale-100"
           }`}
         >
-          <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 border-2 border-ink rounded-xl bg-card overflow-hidden">
-            <img
-              src={selected.image}
+          <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 border-2 border-ink rounded-xl bg-card overflow-hidden">
+            <Image
+              src={safeImageSrc(selected.image)}
               alt={selected.name}
-              className="w-full h-full object-cover"
+              fill
+              sizes="96px"
+              className="object-cover"
             />
           </div>
           <div className="min-w-0 flex-1 space-y-1">

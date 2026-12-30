@@ -4,6 +4,12 @@ import {
   findWalkwayRoute,
   type LatLng,
 } from "@/lib/sunmor-graph";
+import {
+  getClientIp,
+  isRateLimited,
+  recordRateLimitHit,
+} from "@/lib/rate-limit";
+import { isValidCoord, parseSafeJsonObject } from "@/lib/validators";
 
 interface StopInput {
   code: string;
@@ -123,27 +129,80 @@ function optimizeStopOrder(start: LatLng, stops: StopInput[]): StopInput[] {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const from = body.from as LatLng | undefined;
-    const rawStops = (body.stops ?? []) as StopInput[];
+    const rateKey = `route-multi:${getClientIp(req)}`;
+    if (isRateLimited(rateKey, 25)) {
+      return NextResponse.json(
+        { error: "Terlalu banyak permintaan rute multi-titik. Tunggu sebentar ya." },
+        { status: 429, headers: { "Retry-After": "60" } }
+      );
+    }
+    recordRateLimitHit(rateKey, 60_000);
+
+    const parsed = await parseSafeJsonObject(req, 8_192);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.data;
+    const from = body.from as unknown;
+    const rawStopsInput = body.stops as unknown;
 
     if (
       !Array.isArray(from) ||
       from.length !== 2 ||
-      Number.isNaN(Number(from[0])) ||
-      Number.isNaN(Number(from[1]))
+      !isValidCoord(Number(from[0]), Number(from[1]))
     ) {
       return NextResponse.json(
-        { error: "Valid starting position [lat, lng] is required." },
+        { error: "Posisi awal [lat, lng] tidak valid." },
         { status: 400 }
       );
     }
 
-    if (!Array.isArray(rawStops) || rawStops.length < 2 || rawStops.length > 6) {
+    if (!Array.isArray(rawStopsInput) || rawStopsInput.length < 2 || rawStopsInput.length > 4) {
       return NextResponse.json(
         { error: "Pilih antara 2 sampai 4 lapak untuk Titik Rute Jajan." },
         { status: 400 }
       );
+    }
+
+    const rawStops: StopInput[] = [];
+    for (const item of rawStopsInput) {
+      if (!item || typeof item !== "object") {
+        return NextResponse.json(
+          { error: "Data titik berhenti tidak valid." },
+          { status: 400 }
+        );
+      }
+      const s = item as Record<string, unknown>;
+      const lat = Number(s.lat);
+      const lng = Number(s.lng);
+      const code = typeof s.code === "string" ? s.code.trim().slice(0, 20) : "";
+      const name = typeof s.name === "string" ? s.name.trim().slice(0, 80) : code;
+      if (!code || !isValidCoord(lat, lng)) {
+        return NextResponse.json(
+          { error: "Koordinat atau kode booth pada rute tidak valid." },
+          { status: 400 }
+        );
+      }
+      rawStops.push({ code, name, lat, lng });
+    }
+
+    // Tolak kombinasi booth lintas kawasan yang terlalu jauh (> 3 km antar-titik) untuk rute jalan kaki
+    for (let i = 0; i < rawStops.length; i++) {
+      for (let j = i + 1; j < rawStops.length; j++) {
+        const pairDist = distanceMeters(
+          [rawStops[i].lat, rawStops[i].lng],
+          [rawStops[j].lat, rawStops[j].lng]
+        );
+        if (pairDist > 3000) {
+          return NextResponse.json(
+            {
+              error:
+                "Booth yang dipilih berada di kawasan Sunmor yang berbeda. Pilih booth dalam 1 kawasan yang sama untuk rute jalan kaki.",
+            },
+            { status: 400 }
+          );
+        }
+      }
     }
 
     const start: LatLng = [Number(from[0]), Number(from[1])];

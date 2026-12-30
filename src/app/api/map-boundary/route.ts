@@ -1,19 +1,47 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
+import {
+  asStrictString,
+  isValidPolygonJson,
+  parseSafeJsonObject,
+} from "@/lib/validators";
 
 export async function PUT(req: Request) {
   try {
     const user = await requireRole(["ADMIN"]);
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Akses ditolak. Khusus Admin." },
+        { status: 401 }
+      );
     }
-    const body = await req.json();
-    const name = String(body.name ?? "Kawasan Resmi Sunmor UGM").trim();
+
+    const parsed = await parseSafeJsonObject(req, 120_000);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.data;
+    const name = (
+      asStrictString(body.name) ?? "Kawasan Resmi Sunmor UGM"
+    ).trim();
     const polygonJson =
       typeof body.polygonJson === "string"
-        ? body.polygonJson
+        ? body.polygonJson.trim()
         : JSON.stringify(body.polygon ?? []);
+
+    if (name.length < 2 || name.length > 140) {
+      return NextResponse.json(
+        { error: "Nama batas kawasan wajib 2–140 karakter." },
+        { status: 400 }
+      );
+    }
+    if (!isValidPolygonJson(polygonJson)) {
+      return NextResponse.json(
+        { error: "Poligon batas kawasan harus berupa array minimal 3 titik [lat, lng] valid." },
+        { status: 400 }
+      );
+    }
 
     const existing = await prisma.mapBoundary.findFirst();
     const boundary = existing
@@ -29,7 +57,7 @@ export async function PUT(req: Request) {
   } catch (err) {
     console.error("PUT /api/map-boundary error:", err);
     return NextResponse.json(
-      { error: "Failed to update map boundary." },
+      { error: "Gagal memperbarui batas peta." },
       { status: 500 }
     );
   }

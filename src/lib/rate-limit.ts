@@ -1,11 +1,23 @@
 /**
- * Rate limit sederhana in-memory per kunci (IP/email/kode stand).
- * Cukup untuk satu instance; reset saat server restart.
- * Bukan pengganti rate limit di level proxy/CDN untuk skala besar.
+ * Rate limiter hybrid: in-memory cache + persistensi MongoDB (Prisma RateLimitBucket).
+ * - Operasi sync tetap tersedia untuk rute ringan (chat/visit).
+ * - Operasi async (checkPersistentRateLimit / hitPersistentRateLimit / clearPersistentRateLimit)
+ *   digunakan untuk keamanan autentikasi (anti brute-force login & limit pembuatan akun)
+ *   agar batas tetap terjaga meski instance server restart atau multi-instance di Vercel.
  */
+
+import { prisma } from "@/lib/db";
 
 interface Bucket {
   count: number;
+  resetAt: number;
+}
+
+export interface RateLimitStatus {
+  limited: boolean;
+  count: number;
+  remaining: number;
+  retryAfterSeconds: number;
   resetAt: number;
 }
 
@@ -18,7 +30,7 @@ function prune(now: number) {
   }
 }
 
-/** True bila kunci sudah mencapai batas dalam jendela waktu berjalan. */
+/** True bila kunci sudah mencapai batas dalam jendela waktu berjalan (in-memory). */
 export function isRateLimited(key: string, limit: number): boolean {
   const now = Date.now();
   const bucket = buckets.get(key);
@@ -26,7 +38,7 @@ export function isRateLimited(key: string, limit: number): boolean {
   return bucket.count >= limit;
 }
 
-/** Catat satu kejadian untuk kunci; mengembalikan jumlah dalam jendela ini. */
+/** Catat satu kejadian untuk kunci (in-memory); mengembalikan jumlah dalam jendela ini. */
 export function recordRateLimitHit(key: string, windowMs: number): number {
   const now = Date.now();
   prune(now);
@@ -43,12 +55,148 @@ export function clearRateLimit(key: string) {
   buckets.delete(key);
 }
 
-/** IP klien dari header proxy (Vercel/CDN), fallback sidik user-agent. */
+/** Cek status rate limit secara persisten (MongoDB + mirror in-memory). */
+export async function checkPersistentRateLimit(
+  key: string,
+  limit: number
+): Promise<RateLimitStatus> {
+  const now = Date.now();
+  let count = 0;
+  let resetAt = now;
+
+  const mem = buckets.get(key);
+  if (mem && mem.resetAt > now) {
+    count = mem.count;
+    resetAt = mem.resetAt;
+  }
+
+  try {
+    const dbRow = await prisma.rateLimitBucket.findFirst({ where: { key } });
+    if (dbRow && dbRow.resetAt.getTime() > now) {
+      if (dbRow.count >= count) {
+        count = dbRow.count;
+        resetAt = dbRow.resetAt.getTime();
+        buckets.set(key, { count, resetAt });
+      }
+    }
+  } catch {
+    // Graceful fallback ke in-memory bila DB sementara belum tersedia
+  }
+
+  const limited = count >= limit;
+  const retryAfterSeconds = limited
+    ? Math.max(1, Math.ceil((resetAt - now) / 1000))
+    : 0;
+
+  return {
+    limited,
+    count,
+    remaining: Math.max(0, limit - count),
+    retryAfterSeconds,
+    resetAt,
+  };
+}
+
+/** Catat satu kejadian secara persisten (MongoDB + mirror in-memory). */
+export async function hitPersistentRateLimit(
+  key: string,
+  windowMs: number,
+  limit: number
+): Promise<RateLimitStatus> {
+  const now = Date.now();
+  prune(now);
+
+  let count = recordRateLimitHit(key, windowMs);
+  let resetAt = buckets.get(key)?.resetAt ?? now + windowMs;
+
+  try {
+    const existing = await prisma.rateLimitBucket.findFirst({ where: { key } });
+    if (!existing || existing.resetAt.getTime() <= now) {
+      const nextReset = new Date(now + windowMs);
+      if (existing) {
+        await prisma.rateLimitBucket.update({
+          where: { id: existing.id },
+          data: { count: 1, resetAt: nextReset },
+        });
+      } else {
+        await prisma.rateLimitBucket.create({
+          data: { key, count: 1, resetAt: nextReset },
+        });
+      }
+      count = Math.max(count, 1);
+      resetAt = nextReset.getTime();
+    } else {
+      const nextCount = Math.max(existing.count + 1, count);
+      await prisma.rateLimitBucket.update({
+        where: { id: existing.id },
+        data: { count: nextCount },
+      });
+      count = nextCount;
+      resetAt = existing.resetAt.getTime();
+    }
+    buckets.set(key, { count, resetAt });
+  } catch {
+    // Tetap gunakan counter in-memory
+  }
+
+  const limited = count >= limit;
+  const retryAfterSeconds = limited
+    ? Math.max(1, Math.ceil((resetAt - now) / 1000))
+    : 0;
+
+  return {
+    limited,
+    count,
+    remaining: Math.max(0, limit - count),
+    retryAfterSeconds,
+    resetAt,
+  };
+}
+
+/** Hapus catatan rate limit setelah autentikasi berhasil. */
+export async function clearPersistentRateLimit(key: string): Promise<void> {
+  buckets.delete(key);
+  try {
+    await prisma.rateLimitBucket.deleteMany({ where: { key } });
+  } catch {
+    // Ignore if missing
+  }
+}
+
+/** Format durasi tunggu manusiawi untuk pesan error ID/EN. */
+export function formatRetryDuration(seconds: number, lang: "id" | "en"): string {
+  const sec = Math.max(1, Math.ceil(seconds));
+  if (sec < 60) {
+    return lang === "en" ? `${sec} seconds` : `${sec} detik`;
+  }
+  const mins = Math.ceil(sec / 60);
+  if (mins < 60) {
+    return lang === "en"
+      ? `${mins} minute${mins === 1 ? "" : "s"}`
+      : `${mins} menit`;
+  }
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  if (remMins === 0) {
+    return lang === "en"
+      ? `${hours} hour${hours === 1 ? "" : "s"}`
+      : `${hours} jam`;
+  }
+  return lang === "en"
+    ? `${hours} hr ${remMins} min`
+    : `${hours} jam ${remMins} menit`;
+}
+
+/** IP klien dari header proxy (Cloudflare/Vercel/CDN), fallback sidik user-agent. */
 export function getClientIp(req: Request): string {
+  const cfIp = req.headers.get("cf-connecting-ip");
+  if (cfIp) return cfIp.trim().toLowerCase();
+  const vercelIp = req.headers.get("x-vercel-forwarded-for");
+  if (vercelIp) return vercelIp.split(",")[0].trim().toLowerCase();
   const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
+  if (forwarded) return forwarded.split(",")[0].trim().toLowerCase();
   const realIp = req.headers.get("x-real-ip");
-  if (realIp) return realIp.trim();
+  if (realIp) return realIp.trim().toLowerCase();
   const ua = req.headers.get("user-agent") ?? "unknown";
   return `ua:${ua.slice(0, 80)}`;
 }

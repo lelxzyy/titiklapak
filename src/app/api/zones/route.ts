@@ -1,33 +1,105 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
+import {
+  asStrictString,
+  isValidCoord,
+  isValidHexColor,
+  isValidObjectId,
+  isValidPolygonJson,
+  parseSafeJsonObject,
+} from "@/lib/validators";
 
 export async function POST(req: Request) {
   try {
     const user = await requireRole(["ADMIN"]);
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Akses ditolak. Khusus Admin." },
+        { status: 401 }
+      );
     }
-    const body = await req.json();
+
+    const parsed = await parseSafeJsonObject(req, 64_000);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.data;
+
+    const code = (asStrictString(body.code) ?? "").trim().toUpperCase();
+    const name = (asStrictString(body.name) ?? "").trim();
+    const description = (asStrictString(body.description) ?? "").trim().slice(0, 400);
+    const color = (asStrictString(body.color) ?? "#C7432B").trim();
+    const centerLat = Number(body.centerLat ?? -7.7705);
+    const centerLng = Number(body.centerLng ?? 110.3837);
+    const locationId = asStrictString(body.locationId)?.trim() || undefined;
+    const polygonJson =
+      typeof body.polygonJson === "string"
+        ? body.polygonJson.trim()
+        : JSON.stringify(body.polygon ?? []);
+
+    if (!/^[A-Z0-9-]{2,16}$/.test(code)) {
+      return NextResponse.json(
+        { error: "Kode zona wajib 2–16 karakter huruf/angka/tanda hubung." },
+        { status: 400 }
+      );
+    }
+    if (name.length < 2 || name.length > 100) {
+      return NextResponse.json(
+        { error: "Nama zona wajib 2–100 karakter." },
+        { status: 400 }
+      );
+    }
+    if (!isValidHexColor(color)) {
+      return NextResponse.json(
+        { error: "Warna zona harus format hex (mis. #C7432B)." },
+        { status: 400 }
+      );
+    }
+    if (!isValidCoord(centerLat, centerLng)) {
+      return NextResponse.json(
+        { error: "Koordinat pusat zona tidak valid." },
+        { status: 400 }
+      );
+    }
+    if (!isValidPolygonJson(polygonJson)) {
+      return NextResponse.json(
+        { error: "Poligon zona harus berupa array minimal 3 titik [lat, lng] valid." },
+        { status: 400 }
+      );
+    }
+    if (locationId && !isValidObjectId(locationId)) {
+      return NextResponse.json(
+        { error: "ID kawasan tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const exists = await prisma.zone.findUnique({ where: { code } });
+    if (exists) {
+      return NextResponse.json(
+        { error: `Kode zona ${code} sudah terdaftar.` },
+        { status: 409 }
+      );
+    }
+
     const zone = await prisma.zone.create({
       data: {
-        code: String(body.code ?? "").trim().toUpperCase(),
-        name: String(body.name ?? "").trim(),
-        description: String(body.description ?? "").trim(),
-        color: String(body.color ?? "#C7432B").trim(),
-        polygonJson:
-          typeof body.polygonJson === "string"
-            ? body.polygonJson
-            : JSON.stringify(body.polygon ?? []),
-        centerLat: Number(body.centerLat ?? -7.7705),
-        centerLng: Number(body.centerLng ?? 110.3837),
+        code,
+        name,
+        description,
+        color,
+        polygonJson,
+        centerLat,
+        centerLng,
+        ...(locationId ? { locationId } : {}),
       },
     });
     return NextResponse.json({ zone }, { status: 201 });
   } catch (err) {
     console.error("POST /api/zones error:", err);
     return NextResponse.json(
-      { error: "Failed to create zone." },
+      { error: "Gagal membuat zona baru." },
       { status: 500 }
     );
   }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { computeStandStatus } from "@/lib/stand-status";
+import { isValidObjectId, parseSafeJsonObject } from "@/lib/validators";
 
 export async function GET() {
   try {
@@ -19,6 +20,7 @@ export async function GET() {
           include: {
             category: true,
             zone: true,
+            location: true,
             products: { orderBy: { price: "asc" } },
           },
         },
@@ -67,12 +69,28 @@ export async function POST(req: Request) {
 
     await ensureSeeded();
 
-    const body = await req.json();
-    const standCode = body.standCode
-      ? String(body.standCode).trim().toUpperCase()
-      : null;
-    const standId = body.standId ? String(body.standId).trim() : null;
-    const action = String(body.action ?? "toggle").toLowerCase();
+    const parsed = await parseSafeJsonObject(req, 4_096);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.data;
+    const standCode =
+      typeof body.standCode === "string"
+        ? body.standCode.trim().toUpperCase()
+        : null;
+    const standId =
+      typeof body.standId === "string" ? body.standId.trim() : null;
+    const action =
+      typeof body.action === "string"
+        ? body.action.trim().toLowerCase()
+        : "toggle";
+
+    if (standId && !isValidObjectId(standId)) {
+      return NextResponse.json(
+        { error: "ID booth tidak valid." },
+        { status: 400 }
+      );
+    }
 
     const stand = standId
       ? await prisma.stand.findUnique({ where: { id: standId } })

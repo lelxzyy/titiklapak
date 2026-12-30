@@ -4,23 +4,48 @@ import {
   findWalkwayRoute,
   type LatLng,
 } from "@/lib/sunmor-graph";
+import {
+  getClientIp,
+  isRateLimited,
+  recordRateLimitHit,
+} from "@/lib/rate-limit";
+import { isValidCoord } from "@/lib/validators";
 
 function isInsideSunmorCore([lat, lng]: LatLng): boolean {
   return lat >= -7.775 && lat <= -7.766 && lng >= 110.38 && lng <= 110.389;
 }
 
 export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const fromLat = Number(searchParams.get("fromLat"));
-  const fromLng = Number(searchParams.get("fromLng"));
-  const toLat = Number(searchParams.get("toLat"));
-  const toLng = Number(searchParams.get("toLng"));
-
-  if (
-    [fromLat, fromLng, toLat, toLng].some((n) => Number.isNaN(n) || n === 0)
-  ) {
+  const rateKey = `route:${getClientIp(req)}`;
+  if (isRateLimited(rateKey, 45)) {
     return NextResponse.json(
-      { error: "Valid fromLat, fromLng, toLat, toLng are required." },
+      { error: "Terlalu banyak permintaan rute. Tunggu sebentar ya." },
+      { status: 429, headers: { "Retry-After": "60" } }
+    );
+  }
+  recordRateLimitHit(rateKey, 60_000);
+
+  const { searchParams } = new URL(req.url);
+  const rawFromLat = searchParams.get("fromLat");
+  const rawFromLng = searchParams.get("fromLng");
+  const rawToLat = searchParams.get("toLat");
+  const rawToLng = searchParams.get("toLng");
+
+  if (!rawFromLat || !rawFromLng || !rawToLat || !rawToLng) {
+    return NextResponse.json(
+      { error: "Koordinat asal dan tujuan wajib diisi." },
+      { status: 400 }
+    );
+  }
+
+  const fromLat = Number(rawFromLat);
+  const fromLng = Number(rawFromLng);
+  const toLat = Number(rawToLat);
+  const toLng = Number(rawToLng);
+
+  if (!isValidCoord(fromLat, fromLng) || !isValidCoord(toLat, toLng)) {
+    return NextResponse.json(
+      { error: "Koordinat rute tidak valid." },
       { status: 400 }
     );
   }
@@ -29,7 +54,7 @@ export async function GET(req: Request) {
   const to: LatLng = [toLat, toLng];
   const straightMeters = distanceMeters(from, to);
 
-  // Use dedicated Sunmor UGM pedestrian walkway graph (Lingkar Timur + Jl. Wirata Utara)
+  // Gunakan graf koridor jalan kaki Sunmor UGM (Lingkar Timur + Jl. Wirata Utara)
   if (isInsideSunmorCore(from) && isInsideSunmorCore(to) && straightMeters <= 1200) {
     const walkway = findWalkwayRoute(from, to);
     return NextResponse.json({
@@ -40,7 +65,7 @@ export async function GET(req: Request) {
     });
   }
 
-  // For other Sunmor & CFD locations (Maguwoharjo, SSA Bantul, CFD Sudirman, Malioboro, Denggung), query OSRM foot router
+  // Untuk kawasan Sunmor lainnya, gunakan OSRM foot router dengan timeout aman
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 2500);
@@ -64,7 +89,7 @@ export async function GET(req: Request) {
       }
     }
   } catch {
-    // Fall back gracefully if OSRM is unreachable
+    // Fallback mulus bila OSRM tidak terjangkau
   }
 
   const fallbackDist = Math.round(straightMeters);

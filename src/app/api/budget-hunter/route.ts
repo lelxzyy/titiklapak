@@ -25,7 +25,10 @@ export async function GET(req: Request) {
   try {
     await ensureSeeded();
     const { searchParams } = new URL(req.url);
-    const budget = Math.max(0, Number(searchParams.get("budget") ?? 20000));
+    const rawBudget = Number(searchParams.get("budget") ?? 20000);
+    const budget = Number.isFinite(rawBudget)
+      ? Math.min(10_000_000, Math.max(0, Math.round(rawBudget)))
+      : 20000;
     const locationSlug = (searchParams.get("location") ?? "all")
       .trim()
       .toLowerCase();

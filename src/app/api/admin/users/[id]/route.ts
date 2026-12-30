@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
+import { isValidObjectId, parseSafeJsonObject } from "@/lib/validators";
+
+const ALLOWED_ROLES = new Set(["VISITOR", "MERCHANT", "ADMIN"]);
 
 export async function PATCH(
   req: Request,
@@ -9,15 +12,55 @@ export async function PATCH(
   try {
     const admin = await requireRole(["ADMIN"]);
     if (!admin) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Akses ditolak. Khusus Admin." },
+        { status: 401 }
+      );
     }
+
     const { id } = await context.params;
-    const body = await req.json();
+    if (!isValidObjectId(id)) {
+      return NextResponse.json(
+        { error: "ID pengguna tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const parsed = await parseSafeJsonObject(req, 4_096);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.data;
+
+    let nextRole: string | undefined;
+    if (body.role !== undefined) {
+      if (typeof body.role !== "string") {
+        return NextResponse.json(
+          { error: "Peran pengguna tidak valid." },
+          { status: 400 }
+        );
+      }
+      const candidate = body.role.trim().toUpperCase();
+      if (!ALLOWED_ROLES.has(candidate)) {
+        return NextResponse.json(
+          { error: "Peran hanya boleh VISITOR, MERCHANT, atau ADMIN." },
+          { status: 400 }
+        );
+      }
+      // Cegah admin menurunkan peran akunnya sendiri secara tidak sengaja
+      if (id === admin.id && candidate !== "ADMIN") {
+        return NextResponse.json(
+          { error: "Admin tidak dapat menurunkan perannya sendiri." },
+          { status: 400 }
+        );
+      }
+      nextRole = candidate;
+    }
 
     const updated = await prisma.user.update({
       where: { id },
       data: {
-        ...(body.role !== undefined ? { role: String(body.role) } : {}),
+        ...(nextRole !== undefined ? { role: nextRole } : {}),
         ...(body.isVerified !== undefined
           ? { isVerified: Boolean(body.isVerified) }
           : {}),
@@ -35,7 +78,7 @@ export async function PATCH(
   } catch (err) {
     console.error("PATCH /api/admin/users/[id] error:", err);
     return NextResponse.json(
-      { error: "Failed to update user." },
+      { error: "Gagal memperbarui data pengguna." },
       { status: 500 }
     );
   }

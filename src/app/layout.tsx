@@ -18,7 +18,10 @@ const SITE_DESCRIPTION =
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://titiklapak.com"),
-  title: SITE_TITLE,
+  title: {
+    default: SITE_TITLE,
+    template: "%s | TitikLapak",
+  },
   description: SITE_DESCRIPTION,
   openGraph: {
     title: SITE_TITLE,

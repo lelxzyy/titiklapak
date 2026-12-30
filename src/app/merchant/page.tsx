@@ -14,6 +14,7 @@ import {
 import type { MapLocation, MapStand, MapZone } from "@/components/SunmorMap";
 import type { LatLng } from "@/lib/sunmor-graph";
 import { getLocationMeta } from "@/lib/locations-meta";
+import { formatAutoCodePreview } from "@/lib/stand-code";
 import {
   Store,
   Plus,
@@ -118,10 +119,10 @@ export default function MerchantDashboardPage() {
     stockQty: 25,
   });
 
-  // New Stand modal form
+  // New Stand modal form (kode stand selalu auto-generate di server berdasarkan zona)
   const [showNewStand, setShowNewStand] = useState(false);
+  const [creatingStand, setCreatingStand] = useState(false);
   const [newStand, setNewStand] = useState({
-    code: "",
     name: "",
     description: "",
     categoryId: "",
@@ -435,27 +436,36 @@ export default function MerchantDashboardPage() {
 
   async function createStand(e: React.FormEvent) {
     e.preventDefault();
-    const chosenZone = zones.find((z) => z.id === newStand.zoneId);
-    const res = await fetch("/api/stands", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...newStand,
-        ...(chosenZone
-          ? { lat: chosenZone.centerLat, lng: chosenZone.centerLng }
-          : {}),
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setShowNewStand(false);
-      setNewStand({ ...newStand, code: "", name: "", description: "" });
-      setSelectedCode(data.stand.code);
-      selectedCodeRef.current = data.stand.code;
-      notify(t("mToastStandCreated", { code: data.stand.code }));
-      await loadData();
-    } else {
-      notify(data.error || t("mToastStandCreateFail"));
+    if (creatingStand) return;
+    setCreatingStand(true);
+    try {
+      const chosenZone = zones.find((z) => z.id === newStand.zoneId);
+      const res = await fetch("/api/stands", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newStand.name,
+          description: newStand.description,
+          categoryId: newStand.categoryId,
+          zoneId: newStand.zoneId,
+          ...(chosenZone
+            ? { lat: chosenZone.centerLat, lng: chosenZone.centerLng }
+            : {}),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setShowNewStand(false);
+        setNewStand({ ...newStand, name: "", description: "" });
+        setSelectedCode(data.stand.code);
+        selectedCodeRef.current = data.stand.code;
+        notify(t("mToastStandCreated", { code: data.stand.code }));
+        await loadData();
+      } else {
+        notify(data.error || t("mToastStandCreateFail"));
+      }
+    } finally {
+      setCreatingStand(false);
     }
   }
 
@@ -549,38 +559,43 @@ export default function MerchantDashboardPage() {
         {showNewStand && (
           <form
             onSubmit={createStand}
-            className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 editorial-shadow-sm space-y-4"
+            className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] rounded-2xl p-5 editorial-shadow-sm space-y-4"
           >
-            <h2 className="text-base font-black uppercase">
-              {t("mRegisterNewStand")}
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h2 className="text-base font-black uppercase">
+                {t("mRegisterNewStand")}
+              </h2>
+              {(() => {
+                const chosenZone = zones.find((z) => z.id === newStand.zoneId);
+                if (!chosenZone) return null;
+                return (
+                  <span className="inline-flex items-center self-start sm:self-auto px-3 py-1 rounded-full bg-[#FBF3DF] border border-[#17352B]/25 text-[11px] font-semibold text-[#17352B]">
+                    {t("mAutoStandCodeHint", {
+                      preview: formatAutoCodePreview(chosenZone.code),
+                    })}
+                  </span>
+                );
+              })()}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <input
                 type="text"
                 required
-                placeholder={t("mStandCodePlaceholder")}
-                value={newStand.code}
-                onChange={(e) =>
-                  setNewStand({ ...newStand, code: e.target.value })
-                }
-                className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold uppercase"
-              />
-              <input
-                type="text"
-                required
+                minLength={2}
+                maxLength={80}
                 placeholder={t("mBusinessName")}
                 value={newStand.name}
                 onChange={(e) =>
                   setNewStand({ ...newStand, name: e.target.value })
                 }
-                className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
+                className="h-10 px-3.5 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
               />
               <select
                 value={newStand.categoryId}
                 onChange={(e) =>
                   setNewStand({ ...newStand, categoryId: e.target.value })
                 }
-                className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                className="h-10 px-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -605,9 +620,10 @@ export default function MerchantDashboardPage() {
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-5 py-2 text-xs font-extrabold uppercase cursor-pointer"
+                disabled={creatingStand}
+                className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-5 py-2 text-xs font-extrabold uppercase cursor-pointer disabled:opacity-60"
               >
-                {t("mSaveNewStand")}
+                {creatingStand ? t("dSaving") : t("mSaveNewStand")}
               </button>
               <button
                 type="button"
@@ -879,60 +895,65 @@ export default function MerchantDashboardPage() {
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
+                          aria-label={`Kurangi stok ${prod.name}`}
                           onClick={() =>
                             adjustProductStock(prod.id, {
                               stockQty: Math.max(0, prod.stockQty - 1),
                             })
                           }
-                          className="w-7 h-7 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
+                          className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
                         >
                           -1
                         </button>
                         <button
                           type="button"
+                          aria-label={`Tambah 1 stok ${prod.name}`}
                           onClick={() =>
                             adjustProductStock(prod.id, {
                               stockQty: prod.stockQty + 1,
                             })
                           }
-                          className="w-7 h-7 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
+                          className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
                         >
                           +1
                         </button>
                         <button
                           type="button"
+                          aria-label={`Tambah 5 stok ${prod.name}`}
                           onClick={() =>
                             adjustProductStock(prod.id, {
                               stockQty: prod.stockQty + 5,
                             })
                           }
-                          className="px-2 h-7 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[10px] font-black cursor-pointer"
+                          className="px-2.5 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[11px] font-black cursor-pointer"
                         >
                           +5
                         </button>
                         <button
                           type="button"
+                          aria-label={`Tandai habis ${prod.name}`}
                           onClick={() =>
                             adjustProductStock(prod.id, {
                               stockQty: 0,
                               stockStatus: "SOLD_OUT",
                             })
                           }
-                          className="px-2.5 h-7 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[10px] font-extrabold uppercase cursor-pointer"
+                          className="px-3 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[11px] font-extrabold uppercase cursor-pointer"
                         >
                           {t("mSoldOutBtn")}
                         </button>
                       </div>
 
-                      <div className="flex items-center gap-2 text-[10px] font-semibold text-[#17352B]/65">
+                      <div className="flex items-center gap-2 text-[11px] font-semibold text-[#17352B]/65">
                         <span>{formatRelativeTime(prod.stockUpdatedAt)}</span>
                         <button
                           type="button"
                           onClick={() => deleteProduct(prod.id, prod.name)}
                           title={t("mDeleteProduct")}
-                          className="p-1.5 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
+                          aria-label={`${t("mDeleteProduct")} ${prod.name}`}
+                          className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -953,11 +974,14 @@ export default function MerchantDashboardPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label htmlFor="m-stand-name" className="block text-[11px] font-bold uppercase mb-1">
                       {t("mStandName")}
                     </label>
                     <input
+                      id="m-stand-name"
                       type="text"
+                      minLength={2}
+                      maxLength={80}
                       value={profileForm.name}
                       onChange={(e) =>
                         setProfileForm({ ...profileForm, name: e.target.value })
@@ -966,11 +990,14 @@ export default function MerchantDashboardPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label htmlFor="m-owner-name" className="block text-[11px] font-bold uppercase mb-1">
                       {t("mOwnerName")}
                     </label>
                     <input
+                      id="m-owner-name"
                       type="text"
+                      minLength={2}
+                      maxLength={80}
                       value={profileForm.ownerName}
                       onChange={(e) =>
                         setProfileForm({
@@ -984,11 +1011,13 @@ export default function MerchantDashboardPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold uppercase mb-1">
+                  <label htmlFor="m-business-desc" className="block text-[11px] font-bold uppercase mb-1">
                     {t("mBusinessDesc")}
                   </label>
                   <textarea
+                    id="m-business-desc"
                     rows={3}
+                    maxLength={600}
                     value={profileForm.description}
                     onChange={(e) =>
                       setProfileForm({
@@ -1002,11 +1031,13 @@ export default function MerchantDashboardPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label htmlFor="m-open-days" className="block text-[11px] font-bold uppercase mb-1">
                       {t("mOpenDays")}
                     </label>
                     <input
+                      id="m-open-days"
                       type="text"
+                      maxLength={60}
                       value={profileForm.openDays}
                       onChange={(e) =>
                         setProfileForm({
@@ -1019,10 +1050,11 @@ export default function MerchantDashboardPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label htmlFor="m-open-time" className="block text-[11px] font-bold uppercase mb-1">
                       {t("mOpenTime")}
                     </label>
                     <input
+                      id="m-open-time"
                       type="time"
                       value={profileForm.openTime}
                       onChange={(e) =>
@@ -1035,10 +1067,11 @@ export default function MerchantDashboardPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label htmlFor="m-close-time" className="block text-[11px] font-bold uppercase mb-1">
                       {t("mCloseTime")}
                     </label>
                     <input
+                      id="m-close-time"
                       type="time"
                       value={profileForm.closeTime}
                       onChange={(e) =>
@@ -1054,10 +1087,11 @@ export default function MerchantDashboardPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label htmlFor="m-category" className="block text-[11px] font-bold uppercase mb-1">
                       {t("mCategory")}
                     </label>
                     <select
+                      id="m-category"
                       value={profileForm.categoryId}
                       onChange={(e) =>
                         setProfileForm({
@@ -1075,10 +1109,11 @@ export default function MerchantDashboardPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label htmlFor="m-area-zone" className="block text-[11px] font-bold uppercase mb-1">
                       {t("mAreaZone")}
                     </label>
                     <select
+                      id="m-area-zone"
                       value={profileForm.zoneId}
                       onChange={(e) => {
                         const nextZoneId = e.target.value;
@@ -1094,7 +1129,7 @@ export default function MerchantDashboardPage() {
                       }}
                       className="w-full h-10 pl-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                     >
-                      {zones.map((z) => (
+                      {activeMapZones.map((z) => (
                         <option key={z.id} value={z.id}>
                           {zoneOptionLabel(z)}
                         </option>

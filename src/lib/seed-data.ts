@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { randomBytes, scryptSync } from "crypto";
+import { reconcileStrayStands } from "./stand-reconcile";
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -17,21 +18,20 @@ const BOUNDARIES = {
 };
 
 export const MAP_DATA_VERSION_TAG = "[v2.6-osm]";
-const REQUIRED_LOCATION_SLUGS = [
-  "sunmor-ugm",
-  "sunmor-maguwoharjo",
-  "sunmor-ssa-bantul",
-  "cfd-sudirman",
-  "cfd-malioboro",
-  "sunmor-denggung",
-] as const;
-const DEPRECATED_LOCATION_SLUGS = new Set(["alkid-jogja", "pasar-kranggan"]);
 
 export async function seedDatabase(
   prisma: PrismaClient,
   options: { reset?: boolean; preserveUsers?: boolean } = {}
 ) {
   if (options.reset) {
+    if (
+      process.env.NODE_ENV === "production" &&
+      process.env.ALLOW_DESTRUCTIVE_SEED !== "true"
+    ) {
+      throw new Error(
+        "Reset database diblokir di lingkungan produksi. Set ALLOW_DESTRUCTIVE_SEED=true hanya jika benar-benar ingin reset manual."
+      );
+    }
     await prisma.questStamp.deleteMany();
     await prisma.bookmark.deleteMany();
     await prisma.product.deleteMany();
@@ -45,7 +45,12 @@ export async function seedDatabase(
     }
   }
 
-  // 1. Seed / Ensure Default Users (preserving any existing user accounts)
+  // 1. Seed akun awal secara aman: TIDAK ada password default hardcoded di repo.
+  //    Password dibaca dari env (SEED_ADMIN_PASSWORD / SEED_MERCHANT_PASSWORD / SEED_VISITOR_PASSWORD)
+  //    atau dibuat acak kriptografis (tidak dapat ditebak dari source code publik).
+  const randomSeedPass = () => randomBytes(24).toString("base64url");
+  const isProd = process.env.NODE_ENV === "production";
+
   const ensureUser = async (data: {
     name: string;
     email: string;
@@ -70,19 +75,24 @@ export async function seedDatabase(
     });
   };
 
-  await ensureUser({
-    name: "Admin TitikLapak Jogja",
-    email: "admin@smartsunmor.id",
-    password: "admin123",
-    role: "ADMIN",
-    phone: "081123456789",
-    isVerified: true,
-  });
+  // Di produksi, akun admin awal hanya dibuat jika SEED_ADMIN_PASSWORD eksplisit diatur.
+  const adminSeedPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (!isProd || adminSeedPassword) {
+    await ensureUser({
+      name: "Admin TitikLapak Jogja",
+      email: process.env.SEED_ADMIN_EMAIL?.trim() || "admin@titiklapak.com",
+      password: adminSeedPassword || randomSeedPass(),
+      role: "ADMIN",
+      phone: "081123456789",
+      isVerified: true,
+    });
+  }
 
+  const merchantSeedPass = process.env.SEED_MERCHANT_PASSWORD?.trim();
   const merchant1 = await ensureUser({
     name: "Cak Gendut",
-    email: "merchant@smartsunmor.id",
-    password: "merchant123",
+    email: "merchant@titiklapak.com",
+    password: merchantSeedPass || randomSeedPass(),
     role: "MERCHANT",
     phone: "081234567801",
     isVerified: true,
@@ -90,8 +100,8 @@ export async function seedDatabase(
 
   const merchant2 = await ensureUser({
     name: "Mas Bro",
-    email: "merchant2@smartsunmor.id",
-    password: "merchant123",
+    email: "merchant2@titiklapak.com",
+    password: merchantSeedPass || randomSeedPass(),
     role: "MERCHANT",
     phone: "081234567802",
     isVerified: true,
@@ -99,21 +109,24 @@ export async function seedDatabase(
 
   const merchant3 = await ensureUser({
     name: "Mbak Rara",
-    email: "rara@smartsunmor.id",
-    password: "merchant123",
+    email: "rara@titiklapak.com",
+    password: merchantSeedPass || randomSeedPass(),
     role: "MERCHANT",
     phone: "081234567803",
     isVerified: true,
   });
 
-  await ensureUser({
-    name: "Naufal Mahasiswa Jogja",
-    email: "visitor@smartsunmor.id",
-    password: "visitor123",
-    role: "VISITOR",
-    phone: "081234567899",
-    isVerified: true,
-  });
+  const visitorSeedPass = process.env.SEED_VISITOR_PASSWORD?.trim();
+  if (!isProd || visitorSeedPass) {
+    await ensureUser({
+      name: "Naufal Mahasiswa Jogja",
+      email: "visitor@titiklapak.com",
+      password: visitorSeedPass || randomSeedPass(),
+      role: "VISITOR",
+      phone: "081234567899",
+      isVerified: true,
+    });
+  }
 
   // 2. Seed 6 Active Sunmor & CFD Locations in Yogyakarta (exact OSM road/ring geometries)
   const locSunmor = await prisma.location.create({
@@ -2220,48 +2233,6 @@ async function ensureUniqueIndexes(prisma: PrismaClient) {
   }
 }
 
-async function isMapDataCurrent(prisma: PrismaClient): Promise<boolean> {
-  const [locations, boundary, zoneCount, standCount] = await Promise.all([
-    prisma.location.findMany({ select: { slug: true, boundaryJson: true } }),
-    prisma.mapBoundary.findFirst({
-      orderBy: { updatedAt: "desc" },
-      select: { name: true },
-    }),
-    prisma.zone.count(),
-    prisma.stand.count(),
-  ]);
-
-  if (locations.length === 0 || zoneCount === 0 || standCount === 0) {
-    return false;
-  }
-
-  const seenSlugs = new Set<string>();
-  for (const loc of locations) {
-    if (DEPRECATED_LOCATION_SLUGS.has(loc.slug)) return false;
-    if (seenSlugs.has(loc.slug)) return false; // ada duplikat lokasi
-    seenSlugs.add(loc.slug);
-  }
-
-  for (const required of REQUIRED_LOCATION_SLUGS) {
-    if (!seenSlugs.has(required)) return false;
-  }
-
-  const ugm = locations.find((l) => l.slug === "sunmor-ugm");
-  if (!ugm) return false;
-  try {
-    const pts = JSON.parse(ugm.boundaryJson) as unknown[];
-    if (!Array.isArray(pts) || pts.length < 50) return false;
-  } catch {
-    return false;
-  }
-
-  if (!boundary?.name?.includes(MAP_DATA_VERSION_TAG)) {
-    return false;
-  }
-
-  return true;
-}
-
 const LOCK_COLLECTION = "_titiklapak_migrations";
 const LOCK_ID = "map-sync-v2.6-osm";
 const LOCK_TTL_MS = 90_000;
@@ -2325,26 +2296,44 @@ async function releaseMigrationLock(
   }
 }
 
+/**
+ * Bootstrap awal yang AMAN:
+ * - HANYA mengisi data awal apabila database benar-benar kosong (0 lokasi & 0 booth).
+ * - TIDAK PERNAH menghapus atau menimpa data produksi yang sudah ada (meskipun admin
+ *   mengubah nama MapBoundary, menambah kawasan baru, atau mengedit data booth).
+ */
 export async function ensureLocationsBackfilled(prisma: PrismaClient) {
-  if (await isMapDataCurrent(prisma)) return;
+  const [locationCount, standCount] = await Promise.all([
+    prisma.location.count(),
+    prisma.stand.count(),
+  ]);
+
+  if (locationCount > 0 || standCount > 0) {
+    // Penertiban ringan & non-destruktif bila ada booth yang nyasar kawasan/zona/jam buka
+    await reconcileStrayStands(prisma);
+    return;
+  }
 
   const lock = await acquireMigrationLock(prisma);
   if (lock === "busy") {
-    // Request serverless lain sedang menjalankan migrasi — tunggu sebentar hingga selesai
     for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 500));
-      if (await isMapDataCurrent(prisma)) return;
+      const count = await prisma.location.count();
+      if (count > 0) return;
     }
     return;
   }
 
   try {
-    // Cek ulang setelah mendapat lock (double-checked locking)
-    if (await isMapDataCurrent(prisma)) {
+    const [recheckLoc, recheckStand] = await Promise.all([
+      prisma.location.count(),
+      prisma.stand.count(),
+    ]);
+    if (recheckLoc > 0 || recheckStand > 0) {
       if (lock === "acquired") await releaseMigrationLock(prisma, "done");
       return;
     }
-    await seedDatabase(prisma, { reset: true, preserveUsers: true });
+    await seedDatabase(prisma, { reset: false, preserveUsers: true });
     if (lock === "acquired") await releaseMigrationLock(prisma, "done");
   } catch (err) {
     if (lock === "acquired") await releaseMigrationLock(prisma, "failed");

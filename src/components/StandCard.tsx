@@ -3,11 +3,13 @@
 import React from "react";
 import { useLanguage, localizeSchedule } from "@/lib/i18n";
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import Image from "next/image";
+import { MapPin, ShieldAlert } from "lucide-react";
 import { StandStatusBadge } from "./StatusBadge";
 import { BookmarkButton } from "./BookmarkButton";
 import { formatIDR } from "@/lib/stand-status";
 import { getLocationMeta } from "@/lib/locations-meta";
+import { safeImageSrc } from "@/lib/validators";
 
 export interface StandCardData {
   code: string;
@@ -18,6 +20,7 @@ export interface StandCardData {
   location?: { slug: string; name: string } | null;
   minPrice?: number | null;
   availableCount?: number;
+  isVerified?: boolean;
   computedStatus: {
     status: string;
     label: string;
@@ -28,13 +31,13 @@ export interface StandCardData {
   distanceMeters?: number | null;
 }
 
-/** Warna kepala karcis mengikuti zona booth. */
+/** Warna kepala karcis mengikuti zona booth (kontras WCAG AA >= 4.5:1 dengan teks putih). */
 function zoneColor(zoneCode: string): string {
   const suffix = zoneCode.toUpperCase().split("-").pop() ?? "";
-  if (suffix === "A") return "#c7432b";
+  if (suffix === "A") return "#b83a24";
   if (suffix === "B") return "#17624a";
-  if (suffix === "C") return "#7a4fa3";
-  if (suffix === "D") return "#d97c06";
+  if (suffix === "C") return "#6e4296";
+  if (suffix === "D") return "#9a5608";
   return "#17624a";
 }
 
@@ -79,18 +82,19 @@ export function StandCard({
         className="relative block h-28 sm:h-36 lg:h-40 bg-paper overflow-hidden shrink-0"
         aria-label={`${t("seeDetail")}: ${stand.name}`}
       >
-        <img
-          src={stand.image}
+        <Image
+          src={safeImageSrc(stand.image)}
           alt={stand.name}
-          className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-          loading="lazy"
+          fill
+          sizes="(max-width: 640px) 46vw, (max-width: 1280px) 33vw, 25vw"
+          className="object-cover group-hover:scale-105 transition-transform duration-300"
         />
         {typeof stand.distanceMeters === "number" && (
           <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-ink text-white px-2 py-0.5 text-[10px] font-bold">
             <MapPin className="w-2.5 h-2.5 text-sun shrink-0" />
             {stand.distanceMeters < 1000
-              ? `±${Math.round(stand.distanceMeters)} m`
-              : `±${(stand.distanceMeters / 1000).toFixed(1)} km`}
+              ? `${Math.round(stand.distanceMeters)} m`
+              : `${(stand.distanceMeters / 1000).toFixed(1)} km`}
           </span>
         )}
       </Link>
@@ -99,8 +103,14 @@ export function StandCard({
 
       {/* Isi karcis — semua baris dibatasi & punya tinggi tetap agar kartu sejajar */}
       <div className="p-2.5 sm:p-3.5 pt-2 sm:pt-2.5 flex-1 flex flex-col gap-1">
-        <div className="shrink-0">
+        <div className="shrink-0 flex flex-wrap items-center gap-1.5">
           <StandStatusBadge status={stand.computedStatus.status} compact />
+          {stand.isVerified === false && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#fff0c2] text-[#7a5600] border border-[#9a5608]/40 px-2 py-0.5 text-[10px] font-bold">
+              <ShieldAlert className="w-2.5 h-2.5 shrink-0" />
+              {lang === "en" ? "Unverified" : "Belum Diverifikasi"}
+            </span>
+          )}
         </div>
 
         <h3 className="font-extrabold text-[13px] sm:text-[15px] leading-snug line-clamp-2 min-h-[2.25rem] sm:min-h-[2.6rem] mt-0.5">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { LatLng } from "@/lib/sunmor-graph";
@@ -108,6 +108,12 @@ export default function SunmorMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const hasFitRouteForRef = useRef<string | null>(null);
+  const initialMapConfigRef = useRef({
+    center: centerOverride ?? ([-7.7711, 110.3841] as LatLng),
+    zoom,
+    interactive,
+  });
+  const [currentZoom, setCurrentZoom] = useState<number>(zoom);
   const layersRef = useRef<{
     boundary: L.LayerGroup;
     zones: L.LayerGroup;
@@ -119,18 +125,23 @@ export default function SunmorMap({
   // Initialize Leaflet Map once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+    const {
+      center: initCenter,
+      zoom: initZoom,
+      interactive: initInteractive,
+    } = initialMapConfigRef.current;
 
     const map = L.map(containerRef.current, {
-      center: centerOverride ?? [-7.7711, 110.3841],
-      zoom,
+      center: initCenter,
+      zoom: initZoom,
       zoomControl: false,
-      dragging: interactive,
-      scrollWheelZoom: interactive,
-      doubleClickZoom: interactive,
+      dragging: initInteractive,
+      scrollWheelZoom: initInteractive,
+      doubleClickZoom: initInteractive,
       attributionControl: true,
     });
 
-    if (interactive) {
+    if (initInteractive) {
       L.control.zoom({ position: "bottomright" }).addTo(map);
     }
 
@@ -151,11 +162,15 @@ export default function SunmorMap({
     mapRef.current = map;
     layersRef.current = layers;
 
+    const handleZoom = () => setCurrentZoom(map.getZoom());
+    map.on("zoomend", handleZoom);
+
     // Ukuran kontainer berubah saat panel dibuka/ditutup atau HP diputar
     const resizeObserver = new ResizeObserver(() => map.invalidateSize());
     resizeObserver.observe(containerRef.current);
 
     return () => {
+      map.off("zoomend", handleZoom);
       resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
@@ -279,20 +294,43 @@ export default function SunmorMap({
     }
   }, [boundaryPolygon, extraBoundaries, zones]);
 
-  // Render Stand Markers
+  // Render Stand Markers dengan clustering piksel layar saat zoom jauh
+  // agar marker tidak bertumpuk di HP maupun tampilan seluruh kawasan.
   useEffect(() => {
     const layers = layersRef.current;
-    if (!layers) return;
+    const map = mapRef.current;
+    if (!layers || !map) return;
 
     layers.stands.clearLayers();
 
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+    const shouldCluster =
+      stands.length > 2 &&
+      !pickLocationMode &&
+      (currentZoom <= 15 || (isMobile && currentZoom <= 16));
+    const clusterRadiusPx =
+      currentZoom <= 13 ? 64 : currentZoom <= 15 ? (isMobile ? 56 : 44) : 40;
+
+    const pinnedStands: MapStand[] = [];
+    const clusterCandidates: MapStand[] = [];
+
     for (const stand of stands) {
+      const isSelected = stand.code === selectedStandCode;
+      const stopOrder = routeStopOrder[stand.code];
+      if (!shouldCluster || isSelected || stopOrder) {
+        pinnedStands.push(stand);
+      } else {
+        clusterCandidates.push(stand);
+      }
+    }
+
+    const renderSingleStand = (stand: MapStand) => {
       const isSelected = stand.code === selectedStandCode;
       const stopOrder = routeStopOrder[stand.code];
       const statusColor = stand.computedStatus.colorHex;
       const bg = isSelected || stopOrder ? "#C7432B" : "#FFFDF7";
       const text = isSelected || stopOrder ? "#FFFDF7" : "#17352B";
-      const scale = isSelected ? "transform: scale(1.16);" : "";
+      const scale = isSelected ? "transform: scale(1.14);" : "";
 
       const orderBadge = stopOrder
         ? `<span style="width:15px;height:15px;border-radius:9999px;background:#17352B;color:#FFFDF7;font-size:9px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;">${stopOrder}</span>`
@@ -320,7 +358,7 @@ export default function SunmorMap({
 
       const marker = L.marker([stand.lat, stand.lng], {
         icon,
-        zIndexOffset: isSelected ? 900 : stopOrder ? 700 : 100,
+        zIndexOffset: isSelected ? 900 : stopOrder ? 700 : 120,
       }).addTo(layers.stands);
 
       marker.on("click", (ev) => {
@@ -329,8 +367,83 @@ export default function SunmorMap({
           onSelectStand(stand);
         }
       });
+    };
+
+    if (clusterCandidates.length > 0) {
+      const clusters: Array<{ centerPx: L.Point; items: MapStand[] }> = [];
+
+      for (const stand of clusterCandidates) {
+        const pt = map.latLngToLayerPoint([stand.lat, stand.lng]);
+        let matched = false;
+        for (const c of clusters) {
+          if (pt.distanceTo(c.centerPx) <= clusterRadiusPx) {
+            c.items.push(stand);
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) {
+          clusters.push({ centerPx: pt, items: [stand] });
+        }
+      }
+
+      for (const c of clusters) {
+        if (c.items.length === 1) {
+          renderSingleStand(c.items[0]);
+          continue;
+        }
+        const avgLat =
+          c.items.reduce((sum, s) => sum + s.lat, 0) / c.items.length;
+        const avgLng =
+          c.items.reduce((sum, s) => sum + s.lng, 0) / c.items.length;
+        const openCount = c.items.filter(
+          (s) => s.computedStatus.isOpenNow
+        ).length;
+        const dotColor = openCount > 0 ? "#17624A" : "#F2A81D";
+
+        const html = `
+          <div style="display:inline-flex;align-items:center;gap:5px;background:#17352B;color:#FBF3DF;border:2px solid #FFFDF7;border-radius:9999px;padding:4px 9px;font-family:Poppins,sans-serif;font-size:11px;font-weight:800;box-shadow:0 3px 0 rgba(23,53,43,0.45),0 0 0 2px #17352B;white-space:nowrap;">
+            <span style="width:7px;height:7px;border-radius:9999px;background:${dotColor};display:inline-block;"></span>
+            <span>${c.items.length} booth</span>
+          </div>
+        `;
+
+        const clusterIcon = L.divIcon({
+          className: "smart-stand-marker",
+          html,
+          iconSize: [78, 28],
+          iconAnchor: [39, 14],
+        });
+
+        const clusterMarker = L.marker([avgLat, avgLng], {
+          icon: clusterIcon,
+          zIndexOffset: 240,
+        }).addTo(layers.stands);
+
+        clusterMarker.on("click", (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          const bounds = L.latLngBounds(
+            c.items.map((s) => [s.lat, s.lng] as L.LatLngExpression)
+          );
+          if (bounds.isValid()) {
+            map.fitBounds(bounds, {
+              padding: [52, 52],
+              maxZoom: Math.max(currentZoom + 2, 17),
+              animate: true,
+            });
+          } else {
+            map.setView([avgLat, avgLng], Math.min(currentZoom + 2, 18), {
+              animate: true,
+            });
+          }
+        });
+      }
     }
-  }, [stands, selectedStandCode, routeStopOrder, onSelectStand]);
+
+    for (const stand of pinnedStands) {
+      renderSingleStand(stand);
+    }
+  }, [stands, selectedStandCode, routeStopOrder, onSelectStand, currentZoom, pickLocationMode]);
 
   // Render User Position Marker
   useEffect(() => {
