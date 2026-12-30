@@ -41,7 +41,8 @@ export async function sendPasswordResetOtpEmail(params: {
 }): Promise<SendOtpResult> {
   const { to, name, otp, lang } = params;
   const from =
-    process.env.MAIL_FROM?.trim() || "TitikLapak <onboarding@resend.dev>";
+    process.env.MAIL_FROM?.trim() ||
+    "TitikLapak <noreply@mail.titiklapak.com>";
 
   const subject =
     lang === "en"
@@ -79,25 +80,45 @@ export async function sendPasswordResetOtpEmail(params: {
 
   const resendKey = process.env.RESEND_API_KEY?.trim();
   if (resendKey) {
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${resendKey}`,
-        },
-        body: JSON.stringify({ from, to: [to], subject, html, text }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!res.ok) {
+    const idempotencyKey = `otp-${crypto.randomUUID()}`;
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${resendKey}`,
+            "Idempotency-Key": idempotencyKey,
+          },
+          body: JSON.stringify({ from, to: [to], subject, html, text }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (res.ok) {
+          return { ok: true, mode: "resend" };
+        }
         const body = await res.text().catch(() => "");
         console.error("Resend error:", res.status, body.slice(0, 200));
-        return { ok: false, mode: "resend", error: "Resend API failed" };
+
+        // Retry only on 429 or 5xx; never retry other 4xx client errors
+        const retryable = res.status === 429 || res.status >= 500;
+        if (!retryable || attempt === maxAttempts) {
+          return { ok: false, mode: "resend", error: "Resend API failed" };
+        }
+        const retryAfterHeader = res.headers.get("retry-after");
+        const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+        const delayMs =
+          !Number.isNaN(retryAfterSec) && retryAfterSec > 0
+            ? Math.min(retryAfterSec * 1000, 5000)
+            : 400 * attempt;
+        await new Promise((r) => setTimeout(r, delayMs));
+      } catch (err) {
+        console.error("Resend fetch error:", err);
+        if (attempt === maxAttempts) {
+          return { ok: false, mode: "resend", error: "Resend network error" };
+        }
+        await new Promise((r) => setTimeout(r, 400 * attempt));
       }
-      return { ok: true, mode: "resend" };
-    } catch (err) {
-      console.error("Resend fetch error:", err);
-      return { ok: false, mode: "resend", error: "Resend network error" };
     }
   }
 
