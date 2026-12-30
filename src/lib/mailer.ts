@@ -1,0 +1,149 @@
+import crypto from "crypto";
+
+export interface SendOtpResult {
+  ok: boolean;
+  mode: "resend" | "brevo" | "dev" | "unconfigured";
+  error?: string;
+}
+
+function getOtpSecret(): string {
+  return (
+    process.env.JWT_SECRET?.trim() ||
+    "titiklapak-dev-otp-secret-change-in-production"
+  );
+}
+
+export function hashOtpCode(email: string, otp: string): string {
+  const normalized = email.trim().toLowerCase();
+  return crypto
+    .createHmac("sha256", getOtpSecret())
+    .update(`${normalized}:${otp.trim()}`)
+    .digest("hex");
+}
+
+export function verifyOtpHash(
+  email: string,
+  otp: string,
+  expectedHash: string
+): boolean {
+  const candidate = hashOtpCode(email, otp);
+  const a = Buffer.from(candidate, "hex");
+  const b = Buffer.from(expectedHash, "hex");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export async function sendPasswordResetOtpEmail(params: {
+  to: string;
+  name: string;
+  otp: string;
+  lang: "id" | "en";
+}): Promise<SendOtpResult> {
+  const { to, name, otp, lang } = params;
+  const from =
+    process.env.MAIL_FROM?.trim() || "TitikLapak <onboarding@resend.dev>";
+
+  const subject =
+    lang === "en"
+      ? `Your TitikLapak Password Reset OTP: ${otp}`
+      : `Kode OTP Reset Password TitikLapak: ${otp}`;
+
+  const text =
+    lang === "en"
+      ? `Hi ${name},\n\nYour TitikLapak password reset OTP code is: ${otp}\nThis code expires in 10 minutes. If you didn't request this, ignore this email.`
+      : `Halo ${name},\n\nKode OTP reset password TitikLapak kamu adalah: ${otp}\nKode ini berlaku selama 10 menit. Jika kamu tidak meminta reset password, abaikan email ini.`;
+
+  const html = `
+    <div style="font-family: 'Poppins', Arial, sans-serif; background:#fbf3df; padding:24px; color:#17352b;">
+      <div style="max-width:460px; margin:0 auto; background:#fffdf7; border:2px solid #17352b; border-radius:20px; padding:24px;">
+        <p style="margin:0 0 8px; font-size:12px; font-weight:700; letter-spacing:0.12em; color:#c7432b; text-transform:uppercase;">TitikLapak</p>
+        <h2 style="margin:0 0 12px; font-size:20px; font-weight:800;">${
+          lang === "en" ? "Password Reset OTP" : "Kode OTP Reset Password"
+        }</h2>
+        <p style="margin:0 0 16px; font-size:14px; line-height:1.6;">${
+          lang === "en"
+            ? `Hi <strong>${name}</strong>, use the 6-digit code below to reset your password:`
+            : `Halo <strong>${name}</strong>, masukkan kode 6 digit berikut untuk mengatur ulang password kamu:`
+        }</p>
+        <div style="background:#fbf3df; border:2px dashed #17352b; border-radius:14px; padding:14px; text-align:center; font-size:28px; font-weight:900; letter-spacing:0.25em; color:#17352b; margin-bottom:16px;">
+          ${otp}
+        </div>
+        <p style="margin:0; font-size:12px; color:#31584c;">${
+          lang === "en"
+            ? "Valid for 10 minutes. Ignore this email if you didn't request a password reset."
+            : "Berlaku selama 10 menit. Abaikan email ini jika kamu tidak merasa meminta reset password."
+        }</p>
+      </div>
+    </div>
+  `;
+
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${resendKey}`,
+        },
+        body: JSON.stringify({ from, to: [to], subject, html, text }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        console.error("Resend error:", res.status, body.slice(0, 200));
+        return { ok: false, mode: "resend", error: "Resend API failed" };
+      }
+      return { ok: true, mode: "resend" };
+    } catch (err) {
+      console.error("Resend fetch error:", err);
+      return { ok: false, mode: "resend", error: "Resend network error" };
+    }
+  }
+
+  const brevoKey = process.env.BREVO_API_KEY?.trim();
+  if (brevoKey) {
+    const emailMatch = from.match(/<([^>]+)>/);
+    const senderEmail = emailMatch ? emailMatch[1] : from;
+    const senderName = emailMatch
+      ? from.replace(/<[^>]+>/, "").trim() || "TitikLapak"
+      : "TitikLapak";
+    try {
+      const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "api-key": brevoKey,
+        },
+        body: JSON.stringify({
+          sender: { name: senderName, email: senderEmail },
+          to: [{ email: to, name }],
+          subject,
+          htmlContent: html,
+          textContent: text,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        console.error("Brevo error:", res.status, body.slice(0, 200));
+        return { ok: false, mode: "brevo", error: "Brevo API failed" };
+      }
+      return { ok: true, mode: "brevo" };
+    } catch (err) {
+      console.error("Brevo fetch error:", err);
+      return { ok: false, mode: "brevo", error: "Brevo network error" };
+    }
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    console.info(`[DEV OTP] ${to} -> ${otp}`);
+    return { ok: true, mode: "dev" };
+  }
+
+  return {
+    ok: false,
+    mode: "unconfigured",
+    error: "Email service is not configured",
+  };
+}

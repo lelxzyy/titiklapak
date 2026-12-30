@@ -148,3 +148,15 @@ model RateLimitBucket {
   resetAt   DateTime
   updatedAt DateTime @updatedAt
 }
+
+model PasswordResetOtp {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  email     String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+}

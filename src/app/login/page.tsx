@@ -8,7 +8,7 @@ import { Shell } from "@/components/Shell";
 import { clearBookmarkCache } from "@/components/BookmarkButton";
 import { sanitizeSafeNextPath } from "@/lib/validators";
 import { useLanguage } from "@/lib/i18n";
-import { Loader2, Eye, EyeOff, ShieldAlert, KeyRound } from "lucide-react";
+import { Loader2, Eye, EyeOff, ShieldAlert } from "lucide-react";
 
 function formatCountdown(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -23,7 +23,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
-  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -201,37 +200,23 @@ export default function LoginPage() {
               </div>
 
               {/* Remember Me + Forgot Password */}
-              <div className="space-y-2.5 pt-0.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-ink-2 hover:text-ink cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded accent-leaf border-line cursor-pointer"
-                    />
-                    <span>{t("rememberMe")}</span>
-                  </label>
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-ink-2 hover:text-ink cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-4 h-4 rounded accent-leaf border-line cursor-pointer"
+                  />
+                  <span>{t("rememberMe")}</span>
+                </label>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowForgotHelp((v) => !v)}
-                    className="text-xs sm:text-sm font-medium text-brick hover:text-ink hover:underline underline-offset-2 cursor-pointer"
-                  >
-                    {lang === "en" ? "Forgot password?" : "Lupa password?"}
-                  </button>
-                </div>
-
-                {showForgotHelp && (
-                  <div className="rounded-xl border border-line bg-paper-2 p-3 text-xs text-ink-2 leading-relaxed flex items-start gap-2">
-                    <KeyRound className="w-4 h-4 text-brick shrink-0 mt-0.5" />
-                    <p>
-                      {lang === "en"
-                        ? "For account security, password resets are verified by the TitikLapak admin team. Already signed in on another device? Change your password directly on the Account page."
-                        : "Demi keamanan akun, reset password diverifikasi langsung oleh tim Admin TitikLapak di lokasi atau kontak resmi. Jika masih masuk di perangkat lain, kamu bisa langsung ganti password di halaman Akun."}
-                    </p>
-                  </div>
-                )}
+                <Link
+                  href="/forgot-password"
+                  className="text-xs sm:text-sm font-medium text-brick hover:text-ink hover:underline underline-offset-2"
+                >
+                  {lang === "en" ? "Forgot password?" : "Lupa password?"}
+                </Link>
               </div>
 
               {/* Full-Width Primary Button */}
