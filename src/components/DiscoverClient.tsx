@@ -428,10 +428,7 @@ export function DiscoverClient({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <p className="font-bold text-ink-2" aria-live="polite">
-            {t("foundBooths", { n: filtered.length })}{q.trim() ? t("foundFor", { q: q.trim() }) : ""}
-          </p>
+        <div>
           {hasFilter && (
             <button type="button" onClick={resetFilters}
               className="inline-flex items-center gap-1 text-xs sm:text-sm font-extrabold text-brick hover:underline cursor-pointer shrink-0 whitespace-nowrap">
