@@ -79,10 +79,25 @@ export async function sendOtpEmail(params: {
     ? `Hi <strong>${name}</strong>, use the 6-digit code below to reset your password:`
     : `Halo <strong>${name}</strong>, masukkan kode 6 digit berikut untuk mengatur ulang password kamu:`;
 
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://titiklapak.com"
+  ).replace(/\/+$/, "");
+  const logoUrl = `${siteUrl}/titiklapak-logo-teal.png`;
+
   const html = `
     <div style="font-family: 'Poppins', Arial, sans-serif; background:#fbf3df; padding:24px; color:#17352b;">
       <div style="max-width:460px; margin:0 auto; background:#fffdf7; border:2px solid #17352b; border-radius:20px; padding:24px;">
-        <p style="margin:0 0 8px; font-size:12px; font-weight:700; letter-spacing:0.12em; color:#c7432b; text-transform:uppercase;">TitikLapak</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px;">
+          <tr>
+            <td style="vertical-align:middle; padding-right:10px;">
+              <img src="${logoUrl}" alt="TitikLapak" width="36" height="36" style="display:block; width:36px; height:36px; border-radius:10px; border:1.5px solid #17352b; background:#fbf3df;" />
+            </td>
+            <td style="vertical-align:middle;">
+              <div style="font-size:15px; font-weight:800; line-height:1.1; color:#17352b;">TitikLapak</div>
+              <div style="font-size:10px; font-weight:700; letter-spacing:0.14em; color:#c7432b; text-transform:uppercase;">Sunmor Jogja</div>
+            </td>
+          </tr>
+        </table>
         <h2 style="margin:0 0 12px; font-size:20px; font-weight:800;">${heading}</h2>
         <p style="margin:0 0 16px; font-size:14px; line-height:1.6;">${intro}</p>
         <div style="background:#fbf3df; border:2px dashed #17352b; border-radius:14px; padding:14px; text-align:center; font-size:28px; font-weight:900; letter-spacing:0.25em; color:#17352b; margin-bottom:16px;">
