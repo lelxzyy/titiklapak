@@ -9,7 +9,7 @@ import { StandStatusBadge } from "./StatusBadge";
 import { BookmarkButton } from "./BookmarkButton";
 import { formatIDR } from "@/lib/stand-status";
 import { getLocationMeta } from "@/lib/locations-meta";
-import { safeImageSrc } from "@/lib/validators";
+import { isDataImageUrl, safeImageSrc } from "@/lib/validators";
 
 export interface StandCardData {
   code: string;
@@ -87,6 +87,7 @@ export function StandCard({
           src={safeImageSrc(stand.image)}
           alt={stand.name}
           fill
+          unoptimized={isDataImageUrl(safeImageSrc(stand.image))}
           sizes="(max-width: 640px) 46vw, (max-width: 1280px) 33vw, 25vw"
           className="object-cover group-hover:scale-105 transition-transform duration-300"
         />

@@ -39,15 +39,92 @@ const VALID_STATUSES: StandOperationalStatus[] = [
 
 /* Nama hari (EN/ID) -> indeks getDay() */
 const DAY_INDEX: Record<string, number> = {
-  sunday: 0, minggu: 0,
+  sunday: 0, minggu: 0, ahad: 0,
   monday: 1, senin: 1,
   tuesday: 2, selasa: 2,
   wednesday: 3, rabu: 3,
   thursday: 4, kamis: 4,
-  friday: 5, jumat: 5,
+  friday: 5, jumat: 5, "jum'at": 5,
   saturday: 6, sabtu: 6,
 };
 const DAY_ID = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const DAY_EN = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+export const WEEKDAY_OPTIONS = [
+  { index: 0, key: "Sunday", id: "Minggu", idShort: "Min", en: "Sunday", enShort: "Sun" },
+  { index: 1, key: "Monday", id: "Senin", idShort: "Sen", en: "Monday", enShort: "Mon" },
+  { index: 2, key: "Tuesday", id: "Selasa", idShort: "Sel", en: "Tuesday", enShort: "Tue" },
+  { index: 3, key: "Wednesday", id: "Rabu", idShort: "Rab", en: "Wednesday", enShort: "Wed" },
+  { index: 4, key: "Thursday", id: "Kamis", idShort: "Kam", en: "Thursday", enShort: "Thu" },
+  { index: 5, key: "Friday", id: "Jumat", idShort: "Jum", en: "Friday", enShort: "Fri" },
+  { index: 6, key: "Saturday", id: "Sabtu", idShort: "Sab", en: "Saturday", enShort: "Sat" },
+] as const;
+
+export interface ParsedOpenDays {
+  valid: boolean;
+  days: number[];
+  isDaily: boolean;
+  normalized: string;
+}
+
+/**
+ * Validasi & normalisasi ketat daftar hari buka.
+ * Menolak teks ngawur seperti "zzz" atau "Sunday, xyz" (tidak lagi dianggap buka setiap hari).
+ */
+export function parseOpenDays(openDays: string): ParsedOpenDays {
+  const raw = openDays.trim().toLowerCase();
+  if (!raw) {
+    return { valid: false, days: [], isDaily: false, normalized: "" };
+  }
+  if (raw === "every day" || raw === "everyday" || raw === "setiap hari" || raw === "daily") {
+    return {
+      valid: true,
+      days: [0, 1, 2, 3, 4, 5, 6],
+      isDaily: true,
+      normalized: "Every day",
+    };
+  }
+
+  const tokens = raw
+    .split(/[,/&]|\bdan\b|\band\b/i)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  if (tokens.length === 0) {
+    return { valid: false, days: [], isDaily: false, normalized: "" };
+  }
+
+  const daySet = new Set<number>();
+  for (const token of tokens) {
+    const idx = DAY_INDEX[token];
+    if (idx === undefined) {
+      return { valid: false, days: [], isDaily: false, normalized: "" };
+    }
+    daySet.add(idx);
+  }
+
+  const days = Array.from(daySet).sort((a, b) => a - b);
+  const isDaily = days.length === 7;
+  const normalized = isDaily ? "Every day" : days.map((d) => DAY_EN[d]).join(", ");
+  return { valid: true, days, isDaily, normalized };
+}
+
+export function formatOpenDaysSelection(days: number[]): string {
+  const unique = Array.from(
+    new Set(days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))
+  ).sort((a, b) => a - b);
+  if (unique.length === 0) return "";
+  if (unique.length === 7) return "Every day";
+  return unique.map((d) => DAY_EN[d]).join(", ");
+}
 
 function parseMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map((n) => parseInt(n, 10));
@@ -75,13 +152,9 @@ function jakartaNow(): { day: number; minutes: number } {
 }
 
 function openDayIndexes(openDays: string): number[] | "daily" {
-  const raw = openDays.trim().toLowerCase();
-  if (raw === "every day" || raw === "setiap hari" || raw === "daily") return "daily";
-  const days = raw
-    .split(/[,/&]| dan /)
-    .map((d) => DAY_INDEX[d.trim()])
-    .filter((d): d is number => d !== undefined);
-  return days.length ? days : "daily";
+  const parsed = parseOpenDays(openDays);
+  if (!parsed.valid) return [];
+  return parsed.isDaily ? "daily" : parsed.days;
 }
 
 export function formatRelativeTime(dateInput: Date | string): string {
@@ -124,13 +197,22 @@ export function computeStandStatus(stand: StandStatusInput): ComputedStandStatus
   }
 
   const dayLabel =
-    days === "daily" ? "Setiap hari" : days.map((d) => DAY_ID[d]).join(", ");
-  const scheduleSummary = `${dayLabel} · ${stand.openTime}–${stand.closeTime} WIB`;
+    days === "daily"
+      ? "Setiap hari"
+      : days.length > 0
+      ? days.map((d) => DAY_ID[d]).join(", ")
+      : "Jadwal belum valid";
+  const scheduleSummary =
+    days === "daily" || days.length > 0
+      ? `${dayLabel} · ${stand.openTime}–${stand.closeTime} WIB`
+      : "Jadwal belum valid";
 
   const updatedDate =
     typeof stand.statusUpdatedAt === "string"
       ? new Date(stand.statusUpdatedAt)
       : stand.statusUpdatedAt;
+
+  const hasValidDays = days === "daily" || days.length > 0;
 
   const metaMap: Record<
     StandOperationalStatus,
@@ -144,7 +226,10 @@ export function computeStandStatus(stand: StandStatusInput): ComputedStandStatus
       textClass: "text-[#11603f]",
     },
     CLOSED: {
-      label: isOpenDay ? "Tutup" : `Tutup · Buka ${dayLabel} ${stand.openTime}`,
+      label:
+        isOpenDay || !hasValidDays
+          ? "Tutup"
+          : `Tutup · Buka ${dayLabel} ${stand.openTime}`,
       shortLabel: "Tutup",
       colorHex: "#d97c06",
       bgClass: "bg-[#f3e3d3]",

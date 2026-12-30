@@ -33,6 +33,7 @@ export function Footer() {
             <p><Link href="/quest" className="hover:text-sun">Pasar Quest</Link></p>
             <p><Link href="/saved" className="hover:text-sun">{t("navSavedBooth")}</Link></p>
             <p><Link href="/about" className="hover:text-sun">{t("navAbout")}</Link></p>
+            <p><Link href="/privacy" className="hover:text-sun">{t("navPrivacy")}</Link></p>
           </div>
           <div className="space-y-2.5">
             <p className="font-extrabold text-white">{t("footerMerchants")}</p>
@@ -51,7 +52,12 @@ export function Footer() {
       <div className="border-t border-white/15">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 pb-28 md:pb-4 text-xs text-[#c9d8cd] flex flex-col sm:flex-row justify-between gap-2">
           <span>{t("footerCopyright")}</span>
-          <span>{t("footerHonest")}</span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>{t("footerHonest")}</span>
+            <Link href="/privacy" className="underline underline-offset-2 hover:text-sun">
+              {t("navPrivacy")}
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

@@ -17,7 +17,7 @@ import { QuestCheckInButton } from "@/components/QuestCheckInButton";
 import { SunburstRadiate } from "@/components/DoodleAccents";
 import { VisitTracker } from "@/components/VisitTracker";
 import { T, CategoryName, ScheduleText, RelativeTimeText } from "@/lib/i18n";
-import { safeImageSrc } from "@/lib/validators";
+import { isDataImageUrl, safeImageSrc } from "@/lib/validators";
 import {
   MapPin,
   Clock,
@@ -69,6 +69,9 @@ export async function generateMetadata({
     160
   );
 
+  const shareableImage =
+    stand.image && !isDataImageUrl(stand.image) ? stand.image : undefined;
+
   return {
     title,
     description,
@@ -76,15 +79,15 @@ export async function generateMetadata({
       title: socialTitle,
       description,
       type: "website",
-      images: stand.image
-        ? [{ url: stand.image, alt: `${stand.name} — TitikLapak` }]
+      images: shareableImage
+        ? [{ url: shareableImage, alt: `${stand.name} — TitikLapak` }]
         : undefined,
     },
     twitter: {
       card: "summary_large_image",
       title: socialTitle,
       description,
-      images: stand.image ? [stand.image] : undefined,
+      images: shareableImage ? [shareableImage] : undefined,
     },
   };
 }
@@ -119,7 +122,7 @@ export default async function StandDetailPage({
 
   return (
     <Shell>
-      <VisitTracker standCode={stand.code} />
+      {stand.isVerified && <VisitTracker standCode={stand.code} />}
 
       <div className="py-5 sm:py-8 space-y-6 sm:space-y-8">
         {/* Top Back Breadcrumb */}
@@ -147,6 +150,7 @@ export default async function StandDetailPage({
                   alt={stand.name}
                   fill
                   priority
+                  unoptimized={isDataImageUrl(safeImageSrc(stand.image))}
                   sizes="(max-width: 640px) 240px, 288px"
                   className="object-cover"
                 />
@@ -259,7 +263,9 @@ export default async function StandDetailPage({
                   <Navigation className="w-4 h-4 shrink-0" />
                   <T k="findOnMap" />
                 </Link>
-                <BookmarkButton standCode={stand.code} variant="pill" className="whitespace-nowrap" />
+                {stand.isVerified && (
+                  <BookmarkButton standCode={stand.code} variant="pill" className="whitespace-nowrap" />
+                )}
                 <Link
                   href="/map"
                   className="inline-flex items-center justify-center rounded-full bg-[#FBF3DF] text-[#17352B] border-2 border-[#17352B] px-5 py-3 text-xs font-extrabold uppercase tracking-[0.08em] hover:bg-[#F2A81D] transition-colors whitespace-nowrap"
@@ -268,13 +274,15 @@ export default async function StandDetailPage({
                 </Link>
               </div>
 
-              <div className="pt-3 border-t border-dashed border-[#E3D3AE]">
-                <QuestCheckInButton
-                  standCode={stand.code}
-                  standLat={stand.lat}
-                  standLng={stand.lng}
-                />
-              </div>
+              {stand.isVerified && (
+                <div className="pt-3 border-t border-dashed border-[#E3D3AE]">
+                  <QuestCheckInButton
+                    standCode={stand.code}
+                    standLat={stand.lat}
+                    standLng={stand.lng}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -295,63 +303,72 @@ export default async function StandDetailPage({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {stand.products.map((product) => (
-              <article
-                key={product.id}
-                className="bg-[#FFFDF7] border-2 border-[#17352B] rounded-2xl shadow-[0_4px_0_rgba(23,53,43,0.85)] flex flex-col overflow-hidden"
-              >
-                <div className="relative h-44 sm:h-48 border-b-2 border-[#17352B] bg-[#FBF3DF] overflow-hidden">
-                  <Image
-                    src={safeImageSrc(product.image)}
-                    alt={product.name}
-                    fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="object-cover"
-                  />
-                  <div className="absolute top-3 left-3">
-                    <StockStatusBadge
-                      status={product.stockStatus}
-                      qty={product.stockQty}
+          {stand.products.length === 0 ? (
+            <div className="rounded-2xl border-2 border-dashed border-[#E3D3AE] bg-[#FFFDF7] p-8 text-center">
+              <p className="text-sm font-extrabold text-[#17352B]">
+                <T k="emptyProductCatalog" />
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {stand.products.map((product) => (
+                <article
+                  key={product.id}
+                  className="bg-[#FFFDF7] border-2 border-[#17352B] rounded-2xl shadow-[0_4px_0_rgba(23,53,43,0.85)] flex flex-col overflow-hidden"
+                >
+                  <div className="relative h-44 sm:h-48 border-b-2 border-[#17352B] bg-[#FBF3DF] overflow-hidden">
+                    <Image
+                      src={safeImageSrc(product.image)}
+                      alt={product.name}
+                      fill
+                      unoptimized={isDataImageUrl(safeImageSrc(product.image))}
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="object-cover"
                     />
+                    <div className="absolute top-3 left-3">
+                      <StockStatusBadge
+                        status={product.stockStatus}
+                        qty={product.stockQty}
+                      />
+                    </div>
                   </div>
-                </div>
 
-                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-[15px] font-extrabold tracking-tight text-[#17352B] leading-snug">
-                        {product.name}
-                      </h3>
-                      <span className="text-[15px] font-black text-[#C7432B] shrink-0">
-                        {formatIDR(product.price)}
+                  <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-[15px] font-extrabold tracking-tight text-[#17352B] leading-snug">
+                          {product.name}
+                        </h3>
+                        <span className="text-[15px] font-black text-[#C7432B] shrink-0">
+                          {formatIDR(product.price)}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs text-[#17352B]/75 leading-relaxed">
+                        {product.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-dashed border-[#E3D3AE] flex items-center justify-between text-[11px] font-semibold text-[#17352B]/70">
+                      <span>
+                        <T k="stockLabel" />{" "}
+                        <strong className="text-[#17352B]">
+                          {product.stockStatus === "SOLD_OUT" ? (
+                            <T k="stockSoldOut" />
+                          ) : (
+                            <T k="stockUnit" vars={{ n: product.stockQty }} />
+                          )}
+                        </strong>
+                      </span>
+                      <span>
+                        <T k="updatedPrefix" />{" "}
+                        <RelativeTimeText ago={formatRelativeTime(product.stockUpdatedAt)} />
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs text-[#17352B]/75 leading-relaxed">
-                      {product.description}
-                    </p>
                   </div>
-
-                  <div className="pt-2.5 border-t border-dashed border-[#E3D3AE] flex items-center justify-between text-[11px] font-semibold text-[#17352B]/70">
-                    <span>
-                      <T k="stockLabel" />{" "}
-                      <strong className="text-[#17352B]">
-                        {product.stockStatus === "SOLD_OUT" ? (
-                          <T k="stockSoldOut" />
-                        ) : (
-                          <T k="stockUnit" vars={{ n: product.stockQty }} />
-                        )}
-                      </strong>
-                    </span>
-                    <span>
-                      <T k="updatedPrefix" />{" "}
-                      <RelativeTimeText ago={formatRelativeTime(product.stockUpdatedAt)} />
-                    </span>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </Shell>

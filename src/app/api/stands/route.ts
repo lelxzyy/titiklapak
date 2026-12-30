@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
-import { computeStandStatus } from "@/lib/stand-status";
+import { computeStandStatus, parseOpenDays } from "@/lib/stand-status";
 import { computeNextStandCode, getZoneCodePrefix } from "@/lib/stand-code";
 import { smartSearchStands } from "@/lib/smart-search";
+import {
+  checkPersistentRateLimit,
+  hitPersistentRateLimit,
+} from "@/lib/rate-limit";
 import {
   asStrictString,
   haversineMeters,
@@ -57,9 +61,19 @@ export async function GET(req: Request) {
         category: true,
         zone: true,
         location: true,
-        products: {
-          orderBy: { price: "asc" },
-        },
+        products:
+          mine === "true"
+            ? { orderBy: { price: "asc" } }
+            : {
+                select: {
+                  id: true,
+                  name: true,
+                  price: true,
+                  stockQty: true,
+                  stockStatus: true,
+                },
+                orderBy: { price: "asc" },
+              },
       },
       orderBy: [{ isFeatured: "desc" }, { code: "asc" }],
     });
@@ -117,7 +131,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const parsed = await parseSafeJsonObject(req, 12_288);
+    const rateKey = `stands:create:${user.id}`;
+    const rl = await checkPersistentRateLimit(rateKey, 10);
+    if (rl.limited) {
+      return NextResponse.json(
+        { error: "Terlalu banyak permintaan pembuatan booth. Coba lagi sebentar." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+    await hitPersistentRateLimit(rateKey, 15 * 60_000, 10);
+
+    const parsed = await parseSafeJsonObject(req, 260_000);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }
@@ -184,7 +208,16 @@ export async function POST(req: Request) {
       }
     }
 
-    const zoneObj = await prisma.zone.findUnique({ where: { id: zoneId } });
+    const [categoryObj, zoneObj] = await Promise.all([
+      prisma.category.findUnique({ where: { id: categoryId } }),
+      prisma.zone.findUnique({ where: { id: zoneId } }),
+    ]);
+    if (!categoryObj) {
+      return NextResponse.json(
+        { error: "Kategori tidak ditemukan." },
+        { status: 400 }
+      );
+    }
     if (!zoneObj) {
       return NextResponse.json(
         { error: "Zona kawasan tidak ditemukan." },
@@ -192,12 +225,35 @@ export async function POST(req: Request) {
       );
     }
 
+    let resolvedMerchantId = user.id;
+    if (user.role === "ADMIN" && body.merchantId !== undefined) {
+      const candidateId = (asStrictString(body.merchantId) ?? "").trim();
+      if (!isValidObjectId(candidateId)) {
+        return NextResponse.json(
+          { error: "ID akun pedagang tidak valid." },
+          { status: 400 }
+        );
+      }
+      const merchantObj = await prisma.user.findUnique({
+        where: { id: candidateId },
+        select: { id: true },
+      });
+      if (!merchantObj) {
+        return NextResponse.json(
+          { error: "Akun pedagang tidak ditemukan." },
+          { status: 400 }
+        );
+      }
+      resolvedMerchantId = merchantObj.id;
+    }
+
     // Selalu ikuti locationId milik zona yang dipilih agar booth tidak pernah nyasar ke kawasan lain
     const locationId = zoneObj.locationId ?? null;
+    const requestedLocationId = asStrictString(body.locationId)?.trim();
     if (
-      body.locationId &&
+      requestedLocationId &&
       locationId &&
-      String(body.locationId).trim() !== locationId
+      requestedLocationId !== locationId
     ) {
       return NextResponse.json(
         {
@@ -221,9 +277,27 @@ export async function POST(req: Request) {
       lat = zoneObj.centerLat;
       lng = zoneObj.centerLng;
     }
-    const openDays = String(body.openDays ?? "Sunday").trim().slice(0, 60);
-    const openTime = String(body.openTime ?? "06:00").trim();
-    const closeTime = String(body.closeTime ?? "11:30").trim();
+    const rawOpenDays = (
+      body.openDays === undefined
+        ? "Sunday"
+        : (asStrictString(body.openDays) ?? "")
+    ).trim();
+    const parsedOpenDays = parseOpenDays(rawOpenDays);
+    if (!parsedOpenDays.valid) {
+      return NextResponse.json(
+        { error: "Pilih minimal satu hari buka yang valid." },
+        { status: 400 }
+      );
+    }
+    const openDays = parsedOpenDays.normalized;
+    const openTime = (
+      body.openTime === undefined ? "06:00" : (asStrictString(body.openTime) ?? "")
+    ).trim();
+    const closeTime = (
+      body.closeTime === undefined
+        ? "11:30"
+        : (asStrictString(body.closeTime) ?? "")
+    ).trim();
     const hoursCheck = validateOperatingHours(openTime, closeTime);
     if (!hoursCheck.valid) {
       return NextResponse.json({ error: hoursCheck.error }, { status: 400 });
@@ -256,13 +330,7 @@ export async function POST(req: Request) {
             categoryId,
             zoneId,
             ...(locationId ? { locationId } : {}),
-            merchantId:
-              user.role === "MERCHANT"
-                ? user.id
-                : typeof body.merchantId === "string" &&
-                  isValidObjectId(body.merchantId)
-                ? body.merchantId
-                : user.id,
+            merchantId: resolvedMerchantId,
             lat,
             lng,
             openDays,
@@ -271,7 +339,7 @@ export async function POST(req: Request) {
             manualStatus: "OPEN",
             statusNote: "Baru terdaftar di Titik Lapak.",
             statusUpdatedAt: new Date(),
-            isFeatured: user.role === "ADMIN" ? Boolean(body.isFeatured) : false,
+            isFeatured: user.role === "ADMIN" ? body.isFeatured === true : false,
             // Booth pedagang selalu menunggu persetujuan admin sebelum tampil publik
             isVerified: user.role === "ADMIN",
             isSample: false,

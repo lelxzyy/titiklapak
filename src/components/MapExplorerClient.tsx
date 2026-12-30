@@ -36,7 +36,7 @@ import {
 import { getLocationMeta } from "@/lib/locations-meta";
 import { claimQuestStamp } from "@/lib/quest-claim";
 import { smartSearchStands } from "@/lib/smart-search";
-import { safeImageSrc } from "@/lib/validators";
+import { isDataImageUrl, safeImageSrc } from "@/lib/validators";
 import {
   validateStampProximity,
 } from "@/lib/quest-proximity";
@@ -808,7 +808,7 @@ export function MapExplorerClient({
   };
 
   return (
-    <div className="relative -mx-4 sm:-mx-6 lg:mx-0 flex flex-col h-[calc(100dvh-4rem)] lg:h-auto lg:min-h-[calc(100vh-7.5rem)] lg:grid lg:grid-cols-12 bg-[#FBF3DF] overflow-hidden lg:overflow-visible">
+    <div className="relative -mx-4 sm:-mx-6 lg:mx-0 flex flex-col h-[calc(100dvh-4.15rem)] md:h-[calc(100dvh-6.75rem)] lg:h-auto lg:min-h-[calc(100vh-7.5rem)] lg:grid lg:grid-cols-12 bg-[#FBF3DF] overflow-hidden lg:overflow-visible">
       {/* LEFT SIDEBAR (Desktop) / TOP CONTROLS (Mobile & Tablet) */}
       <aside className="absolute inset-x-0 top-0 z-30 pointer-events-none lg:pointer-events-auto lg:static lg:col-span-4 xl:col-span-4 lg:border-r-[1.5px] border-[#17352B] bg-transparent lg:bg-[#FBF3DF] flex flex-col max-h-[82dvh] overflow-y-auto lg:max-h-[calc(100vh-7.5rem)]">
         {/* Top Search & Kawasan Toolbar */}
@@ -1317,6 +1317,7 @@ export function MapExplorerClient({
                       setSelectedStand(null);
                       stopNavigation();
                     }}
+                    aria-label={t("closeBoothPanel")}
                     className="p-1 rounded-full border-[1.5px] border-[#17352B] hover:bg-[#17352B] hover:text-[#FFFDF7] cursor-pointer"
                   >
                     <X className="w-4 h-4" />
@@ -1329,13 +1330,21 @@ export function MapExplorerClient({
                   src={safeImageSrc(selectedStand.image)}
                   alt={selectedStand.name}
                   fill
+                  unoptimized={isDataImageUrl(safeImageSrc(selectedStand.image))}
                   sizes="(max-width: 1024px) 100vw, 380px"
                   className="object-cover"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <StandStatusBadge status={selectedStand.computedStatus.status} />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <StandStatusBadge status={selectedStand.computedStatus.status} />
+                  {selectedStand.isSample && (
+                    <span className="inline-flex items-center rounded-full bg-[#FBF3DF] text-[#17352B] border border-[#17352B]/30 px-2 py-0.5 text-[10px] font-bold">
+                      {t("sampleBoothBadge")}
+                    </span>
+                  )}
+                </div>
                 <span className="text-[11px] font-semibold text-[#17352B]/70 flex items-center gap-1">
                   <Clock className="w-3 h-3" />
                   {t("updated", {
@@ -1460,7 +1469,7 @@ export function MapExplorerClient({
                   className="w-full text-left rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-3 hover:bg-[#F2A81D]/25 transition-colors cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
                       <span className="text-[10px] font-black uppercase text-[#C7432B]">
                         {stand.code}
                       </span>
@@ -1468,6 +1477,11 @@ export function MapExplorerClient({
                         status={stand.computedStatus.status}
                         compact
                       />
+                      {stand.isSample && (
+                        <span className="inline-flex items-center rounded-full bg-[#FBF3DF] text-[#17352B]/80 border border-[#17352B]/25 px-1.5 py-0.5 text-[9px] font-bold">
+                          {t("sampleBoothBadge")}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs font-extrabold uppercase truncate">
                       {stand.name}
@@ -1546,6 +1560,12 @@ export function MapExplorerClient({
           fitBoundsTrigger={selectedStand ? null : selectedLocation}
           zoom={activeLocationObj?.defaultZoom ?? 16}
           youAreHereLabel={t("youAreHere")}
+          clusterBoothUnit={lang === "en" ? "booths" : "booth"}
+          mapAriaLabel={
+            lang === "en"
+              ? "Interactive Jogja Sunmor map"
+              : "Peta interaktif Sunmor Jogja"
+          }
         />
 
         {/* Floating Map Legend (Top Right) — warna mengikuti colorHex di stand-status.ts */}
@@ -1619,7 +1639,7 @@ export function MapExplorerClient({
                 <button
                   type="button"
                   onClick={() => setQuestToast(null)}
-                  aria-label="Tutup"
+                  aria-label={lang === "en" ? "Close notification" : "Tutup notifikasi"}
                   className="p-0.5 hover:text-[#F2A81D] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1651,7 +1671,7 @@ export function MapExplorerClient({
           <div className="lg:hidden fixed bottom-[6rem] md:bottom-4 left-2.5 right-2.5 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-full md:max-w-lg z-40 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] shadow-[0_16px_40px_rgba(23,53,43,0.3)] p-3 space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] font-black text-[#C7432B]">
                     {selectedStand.code}
                   </span>
@@ -1659,6 +1679,11 @@ export function MapExplorerClient({
                     status={selectedStand.computedStatus.status}
                     compact
                   />
+                  {selectedStand.isSample && (
+                    <span className="inline-flex items-center rounded-full bg-[#FBF3DF] text-[#17352B] border border-[#17352B]/30 px-2 py-0.5 text-[9.5px] font-bold">
+                      {t("sampleBoothBadge")}
+                    </span>
+                  )}
                   {selectedStandDistance !== null && (
                     <span className="text-[10px] font-extrabold text-[#17352B]/75">
                       · {selectedStandDistance} m

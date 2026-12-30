@@ -39,7 +39,16 @@ export default async function DiscoverPage({
         category: true,
         zone: true,
         location: true,
-        products: { orderBy: { price: "asc" } },
+        products: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            stockQty: true,
+            stockStatus: true,
+          },
+          orderBy: { price: "asc" },
+        },
       },
       orderBy: [{ isFeatured: "desc" }, { code: "asc" }],
     }),
@@ -103,6 +112,11 @@ export default async function DiscoverPage({
                 <MapPin className="w-3.5 h-3.5" /> <T k="viewZoneMap" />
               </Link>
             </div>
+            {enriched.some((s) => s.isSample) && (
+              <p className="mt-3 text-xs text-ink-2">
+                <T k="catalogSampleNotice" />
+              </p>
+            )}
           </div>
 
           <div className="lg:col-span-5 min-w-0 w-full overflow-hidden bg-card border-2 border-ink rounded-3xl p-3.5 shadow-[6px_6px_0_rgba(23,53,43,0.9)]">

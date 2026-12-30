@@ -30,7 +30,16 @@ export async function GET(req: Request) {
           category: true,
           zone: true,
           location: true,
-          products: { orderBy: { price: "asc" } },
+          products: {
+            select: {
+              id: true,
+              name: true,
+              price: true,
+              stockQty: true,
+              stockStatus: true,
+            },
+            orderBy: { price: "asc" },
+          },
         },
         orderBy: { code: "asc" },
       }),

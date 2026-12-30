@@ -27,6 +27,7 @@ export interface QuestStandOption {
   locationSlug: string | null;
   locationName: string | null;
   isOpenNow?: boolean;
+  isSample?: boolean | null;
 }
 
 export interface NearestLocationResult {
@@ -145,10 +146,14 @@ export function generateLocationQuestMission(
   return picked;
 }
 
+/** Tanggal hari ini di Asia/Jakarta (YYYY-MM-DD) agar pergantian misi tidak bergeser karena UTC. */
 export function getTodayMissionDateKey(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }

@@ -1,6 +1,12 @@
 import type { PrismaClient } from "@prisma/client";
 import { randomBytes, scryptSync } from "crypto";
-import { labelSampleStands, reconcileStrayStands } from "./stand-reconcile";
+import {
+  CANONICAL_SAMPLE_STAND_IMAGES,
+  labelSampleStands,
+  reconcileStrayStands,
+  resolveSampleProductImage,
+  syncSampleStandImages,
+} from "./stand-reconcile";
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -2185,13 +2191,16 @@ export async function seedDatabase(
 
   for (const s of standsData) {
     const { products, ...standFields } = s;
+    const resolvedStandImage =
+      CANONICAL_SAMPLE_STAND_IMAGES[standFields.code] ?? standFields.image;
     const createdStand = await prisma.stand.create({
-      data: { ...standFields, isSample: true },
+      data: { ...standFields, image: resolvedStandImage, isSample: true },
     });
     if (products.length > 0) {
       await prisma.product.createMany({
         data: products.map((p) => ({
           ...p,
+          image: resolveSampleProductImage(p.name, resolvedStandImage),
           standId: createdStand.id,
           stockUpdatedAt: minsAgo(Math.floor(Math.random() * 25) + 2),
         })),
@@ -2205,14 +2214,40 @@ export async function seedDatabase(
 async function ensureUniqueIndexes(prisma: PrismaClient) {
   const indexSpecs: Array<{
     collection: string;
-    field: string;
+    key: Record<string, 1 | -1>;
     name: string;
+    unique?: boolean;
+    expireAfterSeconds?: number;
   }> = [
-    { collection: "Location", field: "slug", name: "Location_slug_key" },
-    { collection: "Zone", field: "code", name: "Zone_code_key" },
-    { collection: "Stand", field: "code", name: "Stand_code_key" },
-    { collection: "Category", field: "slug", name: "Category_slug_key" },
-    { collection: "User", field: "email", name: "User_email_key" },
+    { collection: "Location", key: { slug: 1 }, name: "Location_slug_key", unique: true },
+    { collection: "Zone", key: { code: 1 }, name: "Zone_code_key", unique: true },
+    { collection: "Stand", key: { code: 1 }, name: "Stand_code_key", unique: true },
+    { collection: "Category", key: { slug: 1 }, name: "Category_slug_key", unique: true },
+    { collection: "User", key: { email: 1 }, name: "User_email_key", unique: true },
+    {
+      collection: "Bookmark",
+      key: { userId: 1, standId: 1 },
+      name: "Bookmark_userId_standId_key",
+      unique: true,
+    },
+    {
+      collection: "QuestStamp",
+      key: { userId: 1, standCode: 1 },
+      name: "QuestStamp_userId_standCode_key",
+      unique: true,
+    },
+    {
+      collection: "RateLimitBucket",
+      key: { key: 1 },
+      name: "RateLimitBucket_key_key",
+      unique: true,
+    },
+    {
+      collection: "RateLimitBucket",
+      key: { resetAt: 1 },
+      name: "RateLimitBucket_resetAt_ttl",
+      expireAfterSeconds: 0,
+    },
   ];
 
   for (const spec of indexSpecs) {
@@ -2221,9 +2256,12 @@ async function ensureUniqueIndexes(prisma: PrismaClient) {
         createIndexes: spec.collection,
         indexes: [
           {
-            key: { [spec.field]: 1 },
+            key: spec.key,
             name: spec.name,
-            unique: true,
+            ...(spec.unique ? { unique: true } : {}),
+            ...(spec.expireAfterSeconds !== undefined
+              ? { expireAfterSeconds: spec.expireAfterSeconds }
+              : {}),
           },
         ],
       });
@@ -2312,6 +2350,8 @@ export async function ensureLocationsBackfilled(prisma: PrismaClient) {
     // Penertiban ringan & non-destruktif bila ada booth yang nyasar kawasan/zona/jam buka
     await reconcileStrayStands(prisma);
     await labelSampleStands(prisma);
+    await syncSampleStandImages(prisma);
+    await ensureUniqueIndexes(prisma);
     return;
   }
 

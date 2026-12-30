@@ -12,6 +12,7 @@ import { SpinLapakWidget } from "@/components/SpinLapakWidget";
 import { BudgetHunterWidget } from "@/components/BudgetHunterWidget";
 import { MiniMapPreview } from "@/components/MiniMapPreview";
 import { HorizontalCarousel } from "@/components/HorizontalCarousel";
+import { SunmorOverviewSection } from "@/components/SunmorOverviewSection";
 import type { LatLng } from "@/lib/sunmor-graph";
 import {
   MapPin,
@@ -34,8 +35,9 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default async function HomePage() {
+async function loadHomeData() {
   await ensureSeeded();
+  const weekCutoffMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const [categories, stands, zones, locations, boundary] = await Promise.all([
     prisma.category.findMany({
       include: { _count: { select: { stands: { where: { isVerified: true } } } } },
@@ -47,19 +49,36 @@ export default async function HomePage() {
         category: true,
         zone: true,
         location: true,
-        products: { orderBy: { price: "asc" } },
+        products: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            stockQty: true,
+            stockStatus: true,
+          },
+          orderBy: { price: "asc" },
+        },
       },
       orderBy: [{ isFeatured: "desc" }, { visitCount: "desc" }],
     }),
     prisma.zone.findMany({ orderBy: { code: "asc" } }),
     prisma.location.findMany({
-      include: { _count: {
+      include: {
+        _count: {
           select: { stands: { where: { isVerified: true } }, zones: true },
-        } },
+        },
+      },
       orderBy: { createdAt: "asc" },
     }),
     prisma.mapBoundary.findFirst(),
   ]);
+  return { categories, stands, zones, locations, boundary, weekCutoffMs };
+}
+
+export default async function HomePage() {
+  const { categories, stands, zones, locations, boundary, weekCutoffMs } =
+    await loadHomeData();
 
   const enrichedStands = stands.map((s) => ({
     ...s,
@@ -124,28 +143,6 @@ export default async function HomePage() {
               <MapPin className="w-4 h-4" /> <T k="viewZoneMap" />
             </Link>
           </div>
-          <dl className="mt-7 grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-4">
-            <div className="min-w-0">
-              <dt className="sr-only">Kawasan Sunmor &amp; CFD</dt>
-              <dd className="font-display font-black text-2xl sm:text-3xl leading-none">{locations.length}</dd>
-              <dd className="text-xs sm:text-[13px] font-bold text-ink-2 mt-1 leading-snug"><T k="statLocations" /></dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="sr-only">Booth terdaftar</dt>
-              <dd className="font-display font-black text-2xl sm:text-3xl leading-none">{enrichedStands.length}</dd>
-              <dd className="text-xs sm:text-[13px] font-bold text-ink-2 mt-1 leading-snug"><T k="statBooths" /></dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="sr-only">Zona koridor</dt>
-              <dd className="font-display font-black text-2xl sm:text-3xl leading-none">{zones.length}</dd>
-              <dd className="text-xs sm:text-[13px] font-bold text-ink-2 mt-1 leading-snug"><T k="statZones" /></dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="sr-only">Kategori</dt>
-              <dd className="font-display font-black text-2xl sm:text-3xl leading-none">{categories.length}</dd>
-              <dd className="text-xs sm:text-[13px] font-bold text-ink-2 mt-1 leading-snug"><T k="statCategories" /></dd>
-            </div>
-          </dl>
         </div>
 
         <div className="min-w-0 w-full overflow-hidden bg-card border-2 border-ink rounded-3xl p-3.5 sm:p-4 shadow-[6px_6px_0_rgba(23,53,43,0.9)] lg:shadow-[8px_8px_0_rgba(23,53,43,0.9)] lg:rotate-[0.4deg]">
@@ -157,6 +154,37 @@ export default async function HomePage() {
           />
         </div>
       </section>
+
+      {/* IKHTISAR SUNMOR JOGJA — Editorial-Civic Overview */}
+      <SunmorOverviewSection
+        locations={locations.map((l) => ({
+          id: l.id,
+          slug: l.slug,
+          name: l.name,
+          city: l.city,
+        }))}
+        zones={zones.map((z) => ({
+          id: z.id,
+          code: z.code,
+          name: z.name,
+          locationId: z.locationId,
+        }))}
+        categories={categories.map((c) => ({
+          id: c.id,
+          slug: c.slug,
+          name: c.name,
+        }))}
+        stands={enrichedStands.map((s) => ({
+          code: s.code,
+          locationSlug: s.location?.slug ?? null,
+          zoneCode: s.zone.code,
+          categorySlug: s.category.slug,
+          manualStatus: s.manualStatus,
+          isOpenNow: s.computedStatus.isOpenNow,
+          isNewThisWeek: s.createdAt.getTime() >= weekCutoffMs,
+          isSample: Boolean(s.isSample),
+        }))}
+      />
 
       {/* PENCARIAN */}
       <section className="bg-ink text-white rounded-3xl p-6 sm:p-8 shadow-[0_10px_30px_rgba(23,53,43,0.18)]">
@@ -304,7 +332,7 @@ export default async function HomePage() {
               <div className="relative aspect-square overflow-hidden bg-paper">
                 <Image
                   src={safeImageSrc(cat.image)}
-                  alt={cat.name}
+                  alt=""
                   fill
                   sizes="(max-width: 640px) 44vw, (max-width: 1024px) 25vw, 180px"
                   className="object-cover group-hover:scale-105 transition-transform duration-300"

@@ -11,6 +11,9 @@ const EMAIL_REGEX = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$
 const CONTROL_CHAR_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const UNSAFE_NAME_CHAR_REGEX = /[<>`$;\\{}[\]]/;
 const SAFE_PHONE_REGEX = /^[0-9+\-\s()]{6,20}$/;
+const SAFE_DATA_IMAGE_REGEX =
+  /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+export const MAX_DATA_IMAGE_URL_CHARS = 220_000;
 
 const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -126,6 +129,16 @@ export function isSafePhoneInput(value: unknown): boolean {
   return SAFE_PHONE_REGEX.test(trimmed);
 }
 
+/** Validasi nomor WhatsApp wajib untuk pendaftaran pedagang (9–15 digit angka). */
+export function isValidMerchantWhatsApp(value: unknown): value is string {
+  const str = asStrictString(value);
+  if (str === null) return false;
+  const trimmed = str.trim();
+  if (!trimmed || !SAFE_PHONE_REGEX.test(trimmed)) return false;
+  const digits = trimmed.replace(/\D/g, "");
+  return digits.length >= 9 && digits.length <= 15;
+}
+
 export function isValidObjectId(value: string): boolean {
   return OBJECT_ID_REGEX.test(value.trim());
 }
@@ -223,15 +236,48 @@ export function validateOperatingHours(
   return { valid: true };
 }
 
+export function isDataImageUrl(raw: string): boolean {
+  const value = raw.trim();
+  if (value.length > MAX_DATA_IMAGE_URL_CHARS) return false;
+  return SAFE_DATA_IMAGE_REGEX.test(value);
+}
+
+function isPrivateOrLocalHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return true;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".home.arpa")
+  ) {
+    return true;
+  }
+  // Tolak semua literal IPv6 (seperti ::1, fc00::, fe80::) dan literal IPv4 (mencegah SSRF ke 127.0.0.1 / 169.254.169.254 / 10.x / 192.168.x)
+  if (host.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || /^\d+$/.test(host)) {
+    return true;
+  }
+  if (!host.includes(".")) return true;
+  return false;
+}
+
 export function isSafeImageUrl(raw: string): boolean {
   const value = raw.trim();
-  if (!value || value.length > 500) return false;
+  if (!value) return false;
+  if (value.startsWith("data:")) {
+    return isDataImageUrl(value);
+  }
+  if (value.length > 500) return false;
   if (value.startsWith("/")) {
     return !value.startsWith("//") && !value.includes("..") && !/[\r\n\s<>'"]/.test(value);
   }
   try {
     const parsed = new URL(value);
-    return parsed.protocol === "https:";
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password) return false;
+    if (isPrivateOrLocalHostname(parsed.hostname)) return false;
+    return true;
   } catch {
     return false;
   }

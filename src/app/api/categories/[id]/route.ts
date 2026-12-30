@@ -29,7 +29,7 @@ export async function PATCH(
       );
     }
 
-    const parsed = await parseSafeJsonObject(req, 4_096);
+    const parsed = await parseSafeJsonObject(req, 260_000);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }
@@ -81,6 +81,12 @@ export async function PATCH(
     });
     return NextResponse.json({ category });
   } catch (err) {
+    if ((err as { code?: string })?.code === "P2025") {
+      return NextResponse.json(
+        { error: "Kategori tidak ditemukan." },
+        { status: 404 }
+      );
+    }
     console.error("PATCH /api/categories/[id] error:", err);
     return NextResponse.json(
       { error: "Gagal memperbarui kategori." },
@@ -118,6 +124,12 @@ export async function DELETE(
     await prisma.category.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (err) {
+    if ((err as { code?: string })?.code === "P2025") {
+      return NextResponse.json(
+        { error: "Kategori tidak ditemukan." },
+        { status: 404 }
+      );
+    }
     console.error("DELETE /api/categories/[id] error:", err);
     return NextResponse.json(
       { error: "Gagal menghapus kategori." },

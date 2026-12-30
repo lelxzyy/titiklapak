@@ -5,8 +5,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/discover", "/map", "/quest", "/about", "/stands/"],
-        disallow: ["/api/", "/admin", "/merchant", "/account"],
+        allow: ["/", "/discover", "/map", "/quest", "/about", "/privacy", "/stands/"],
+        disallow: ["/api/", "/admin", "/merchant", "/account", "/saved", "/login", "/register"],
       },
     ],
     sitemap: "https://titiklapak.com/sitemap.xml",

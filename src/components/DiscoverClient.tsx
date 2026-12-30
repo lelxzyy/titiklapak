@@ -197,6 +197,8 @@ export function DiscoverClient({
           <div ref={searchBoxRef} className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 sm:w-5 sm:h-5 text-ink-2 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
+              id="discover-search-input"
+              name="q"
               type="search"
               value={q}
               onFocus={() => setShowSuggestions(true)}
@@ -302,7 +304,11 @@ export function DiscoverClient({
 
         {filterOpen && (
           <div className="pt-2 border-t border-dashed border-line space-y-3">
-            <div className="flex flex-wrap gap-1.5 sm:gap-2" aria-label="Filter kategori">
+            <div
+              className="flex flex-wrap gap-1.5 sm:gap-2"
+              role="group"
+              aria-label={lang === "en" ? "Category filter" : "Filter kategori"}
+            >
               <button type="button" onClick={() => setCategory("all")} className={chipClass(category === "all")}>
                 {t("all")} ({stands.length})
               </button>
@@ -323,20 +329,41 @@ export function DiscoverClient({
                   setZone("ALL");
                 }}
                 className={selectClass}
-                aria-label="Filter kawasan"
+                aria-label={lang === "en" ? "Filter area" : "Filter kawasan"}
               >
                 <option value="ALL">{t("allAreas")}</option>
                 {locations.map((loc) => (
                   <option key={loc.id} value={loc.slug}>{getLocationMeta(loc.slug).shortName}</option>
                 ))}
               </select>
-              <select id="discover-zone-filter" name="zone" value={zone} onChange={(e) => setZone(e.target.value)} className={selectClass} aria-label="Filter zona">
+              <select
+                id="discover-zone-filter"
+                name="zone"
+                value={zone}
+                onChange={(e) => setZone(e.target.value)}
+                className={selectClass}
+                aria-label={lang === "en" ? "Filter zone" : "Filter zona"}
+              >
                 <option value="ALL">{t("allZones")}</option>
-                {visibleZones.map((z) => (
-                  <option key={z.id} value={z.code}>{z.name.split("–")[0].trim()}</option>
-                ))}
+                {visibleZones.map((z) => {
+                  const baseName = z.name.split("–")[0].trim();
+                  const label =
+                    lang === "en" ? baseName.replace(/^Zona\b/i, "Zone") : baseName;
+                  return (
+                    <option key={z.id} value={z.code}>
+                      {label}
+                    </option>
+                  );
+                })}
               </select>
-              <select id="discover-status-filter" name="status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass} aria-label="Filter status">
+              <select
+                id="discover-status-filter"
+                name="status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className={selectClass}
+                aria-label={lang === "en" ? "Filter status" : "Filter status"}
+              >
                 <option value="ALL">{t("allStatuses")}</option>
                 <option value="OPEN">{t("statusOpen")}</option>
                 <option value="NOT_OPEN_YET">{t("statusNotYet")}</option>
@@ -344,13 +371,27 @@ export function DiscoverClient({
                 <option value="TEMPORARILY_UNAVAILABLE">{t("statusHoliday")}</option>
                 <option value="RELOCATED">{t("statusRelocated")}</option>
               </select>
-              <select id="discover-price-filter" name="maxPrice" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className={selectClass} aria-label="Filter harga maksimum">
+              <select
+                id="discover-price-filter"
+                name="maxPrice"
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+                className={selectClass}
+                aria-label={lang === "en" ? "Filter max price" : "Filter harga maksimum"}
+              >
                 <option value="">{t("allPrices")}</option>
                 <option value="10000">{t("startsUnder", { price: "10.000" })}</option>
                 <option value="15000">{t("startsUnder", { price: "15.000" })}</option>
                 <option value="25000">{t("startsUnder", { price: "25.000" })}</option>
               </select>
-              <select id="discover-sort-filter" name="sort" value={sort} onChange={(e) => setSort(e.target.value)} className={`${selectClass} sm:col-span-2 lg:col-span-1`} aria-label="Urutkan hasil">
+              <select
+                id="discover-sort-filter"
+                name="sort"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className={`${selectClass} sm:col-span-2 lg:col-span-1`}
+                aria-label={lang === "en" ? "Sort results" : "Urutkan hasil"}
+              >
                 <option value="code">{t("sortCode")}</option>
                 <option value="cheap">{t("sortCheap")}</option>
                 <option value="name">{t("sortName")}</option>
@@ -403,7 +444,7 @@ export function DiscoverClient({
         <div
           className="inline-flex items-center rounded-full border-2 border-ink bg-paper-2 p-0.5 shrink-0"
           role="group"
-          aria-label="Mode tampilan katalog"
+          aria-label={lang === "en" ? "Catalog view mode" : "Mode tampilan katalog"}
         >
           <button
             type="button"

@@ -175,7 +175,11 @@ export async function POST(req: Request) {
       clearPersistentRateLimit(emailKey),
     ]);
 
-    const token = await signToken(sessionUser, user.passwordHash);
+    const token = await signToken(
+      sessionUser,
+      user.passwordHash,
+      rememberMe ? "7d" : "12h"
+    );
     const res = NextResponse.json({ user: sessionUser });
     res.cookies.set(TOKEN_COOKIE_NAME, token, {
       httpOnly: true,

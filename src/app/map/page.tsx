@@ -8,6 +8,7 @@ export const metadata: Metadata = {
     "Peta interaktif koridor jalan Sunmor UGM, Stadion Maguwoharjo, SSA Bantul, Sudirman, Malioboro, dan Denggung lengkap dengan rute jalan kaki dan mode multi-stop.",
 };
 import { computeStandStatus } from "@/lib/stand-status";
+import { isValidCoord } from "@/lib/validators";
 import { Shell } from "@/components/Shell";
 import { MapExplorerClient } from "@/components/MapExplorerClient";
 import type { LatLng } from "@/lib/sunmor-graph";
@@ -42,9 +43,7 @@ export default async function MapPage({
   const parsedLat = lat ? Number(lat) : NaN;
   const parsedLng = lng ? Number(lng) : NaN;
   const initialUserPosition: [number, number] | null =
-    !Number.isNaN(parsedLat) && !Number.isNaN(parsedLng)
-      ? [parsedLat, parsedLng]
-      : null;
+    isValidCoord(parsedLat, parsedLng) ? [parsedLat, parsedLng] : null;
 
   const [boundaries, locations, zones, stands, categories] = await Promise.all([
     prisma.mapBoundary.findMany({ orderBy: { updatedAt: "desc" }, take: 1 }),
@@ -56,7 +55,16 @@ export default async function MapPage({
         category: true,
         zone: true,
         location: true,
-        products: { orderBy: { price: "asc" } },
+        products: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            stockQty: true,
+            stockStatus: true,
+          },
+          orderBy: { price: "asc" },
+        },
       },
       orderBy: { code: "asc" },
     }),

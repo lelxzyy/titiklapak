@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
 import { distanceMeters, type LatLng } from "@/lib/sunmor-graph";
+import { isValidCoord } from "@/lib/validators";
 
 export interface BudgetSingleItem {
   id: string;
@@ -19,6 +20,7 @@ export interface BudgetSingleItem {
   distanceMeters?: number | null;
   image: string;
   stockStatus: string;
+  isSample: boolean;
 }
 
 export async function GET(req: Request) {
@@ -38,8 +40,7 @@ export async function GET(req: Request) {
     const userLoc: LatLng | null =
       userLat !== null &&
       userLng !== null &&
-      !Number.isNaN(userLat) &&
-      !Number.isNaN(userLng)
+      isValidCoord(userLat, userLng)
         ? [userLat, userLng]
         : null;
 
@@ -89,6 +90,7 @@ export async function GET(req: Request) {
             : null,
           image: p.image,
           stockStatus: p.stockStatus,
+          isSample: Boolean(s.isSample),
         };
         allItems.push(entry);
         if (cat === "food" || cat === "snacks") {
@@ -118,6 +120,7 @@ export async function GET(req: Request) {
       return NextResponse.json({
         budget,
         mode,
+        openBoothCount: openStands.length,
         combos: [],
         items: filteredItems.slice(0, 9),
       });
@@ -175,6 +178,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       budget,
       mode,
+      openBoothCount: openStands.length,
       combos: diverseCombos,
       items: [],
     });

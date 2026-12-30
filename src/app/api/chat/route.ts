@@ -11,6 +11,7 @@ import {
   evaluateUserInput,
   guardAssistantOutput,
   sanitizeConversationHistory,
+  sanitizePromptField,
 } from "@/lib/titi-guard";
 import { parseBudgetIDR } from "@/lib/budget";
 import { smartSearchStands } from "@/lib/smart-search";
@@ -335,9 +336,10 @@ export async function POST(req: Request) {
       text: m.text.trim().slice(0, 500),
     }));
 
-  const messages = sanitizeConversationHistory(parsedMessages);
-  const latestUserMsg = [...messages].reverse().find((m) => m.role === "user");
-  if (!latestUserMsg) {
+  const latestRawUserMsg = [...parsedMessages]
+    .reverse()
+    .find((m) => m.role === "user");
+  if (!latestRawUserMsg) {
     return NextResponse.json(
       { error: "Pesan tidak boleh kosong." },
       { status: 400 }
@@ -354,7 +356,15 @@ export async function POST(req: Request) {
         category: true,
         zone: true,
         location: true,
-        products: { orderBy: { price: "asc" } },
+        products: {
+          select: {
+            name: true,
+            price: true,
+            stockQty: true,
+            stockStatus: true,
+          },
+          orderBy: { price: "asc" },
+        },
       },
       orderBy: [{ isFeatured: "desc" }, { code: "asc" }],
     }),
@@ -384,15 +394,20 @@ export async function POST(req: Request) {
     };
   });
 
-  // LAYER 1 & 2: Anti-Jailbreak + Strict TitikLapak Web-Context Guard
+  // LAYER 1 & 2: Anti-Jailbreak + Strict TitikLapak Web-Context Guard pada pesan terbaru
   const knownDbTerms = buildKnownDbTerms(locations, standsSummary);
-  const guard = evaluateUserInput(latestUserMsg.text, knownDbTerms);
+  const guard = evaluateUserInput(latestRawUserMsg.text, knownDbTerms);
   if (!guard.allowed) {
     return NextResponse.json({
       reply: buildScopeRefusal(guard.reason ?? "off_topic", lang),
       mode: "guarded",
     });
   }
+
+  // Sanitasi seluruh riwayat percakapan (user & assistant) agar multi-turn jailbreak dibuang
+  const messages = sanitizeConversationHistory(parsedMessages);
+  const latestUserMsg =
+    [...messages].reverse().find((m) => m.role === "user") ?? latestRawUserMsg;
 
   const groqApiKey = process.env.GROQ_API_KEY?.trim();
   if (!groqApiKey) {
@@ -403,7 +418,10 @@ export async function POST(req: Request) {
   }
 
   const locationContext = locations
-    .map((l) => `- ${l.name} (${l.slug}): ${l.description}`)
+    .map(
+      (l) =>
+        `- ${sanitizePromptField(l.name, 80)} (${sanitizePromptField(l.slug, 40)}): ${sanitizePromptField(l.description, 160)}`
+    )
     .join("\n");
 
   const standContext = standsSummary
@@ -411,15 +429,16 @@ export async function POST(req: Request) {
       const prods = s.products
         .map(
           (p) =>
-            `${p.name} ${formatIDR(p.price)} (${formatStockHuman(
+            `${sanitizePromptField(p.name, 60)} ${formatIDR(p.price)} (${formatStockHuman(
               p.stockStatus,
               p.stockQty,
               lang
             )})`
         )
         .join(", ");
-      const note = s.statusNote ? ` | Catatan: ${s.statusNote}` : "";
-      return `${s.code} | ${s.name} | ${s.categoryName} | ${s.locationName} (Zona ${s.zoneCode}) | Status: ${humanizeStatus(
+      const safeNote = sanitizePromptField(s.statusNote, 120);
+      const note = safeNote ? ` | Catatan: ${safeNote}` : "";
+      return `${sanitizePromptField(s.code, 20)} | ${sanitizePromptField(s.name, 80)} | ${sanitizePromptField(s.categoryName, 40)} | ${sanitizePromptField(s.locationName, 60)} (Zona ${sanitizePromptField(s.zoneCode, 20)}) | Status: ${humanizeStatus(
         s.status,
         lang
       )} | Buka: ${humanizeDays(s.openDays, lang)} ${s.openTime}-${s.closeTime} WIB${note} | Produk: ${prods || "-"}`;

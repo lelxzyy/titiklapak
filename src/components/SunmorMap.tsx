@@ -48,6 +48,7 @@ export interface MapStand {
   location?: { id: string; slug: string; name: string } | null;
   minPrice?: number | null;
   availableCount?: number;
+  isSample?: boolean | null;
   computedStatus: {
     status: string;
     label: string;
@@ -84,6 +85,8 @@ interface SunmorMapProps {
   zoom?: number;
   interactive?: boolean;
   youAreHereLabel?: string;
+  clusterBoothUnit?: string;
+  mapAriaLabel?: string;
 }
 
 export default function SunmorMap({
@@ -104,6 +107,8 @@ export default function SunmorMap({
   zoom = 16,
   interactive = true,
   youAreHereLabel = "Kamu di sini",
+  clusterBoothUnit = "booth",
+  mapAriaLabel = "Peta interaktif Sunmor Jogja",
 }: SunmorMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -401,10 +406,16 @@ export default function SunmorMap({
         ).length;
         const dotColor = openCount > 0 ? "#17624A" : "#F2A81D";
 
+        const safeUnit = clusterBoothUnit
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+
         const html = `
           <div style="display:inline-flex;align-items:center;gap:5px;background:#17352B;color:#FBF3DF;border:2px solid #FFFDF7;border-radius:9999px;padding:4px 9px;font-family:Poppins,sans-serif;font-size:11px;font-weight:800;box-shadow:0 3px 0 rgba(23,53,43,0.45),0 0 0 2px #17352B;white-space:nowrap;">
             <span style="width:7px;height:7px;border-radius:9999px;background:${dotColor};display:inline-block;"></span>
-            <span>${c.items.length} booth</span>
+            <span>${c.items.length} ${safeUnit}</span>
           </div>
         `;
 
@@ -443,7 +454,7 @@ export default function SunmorMap({
     for (const stand of pinnedStands) {
       renderSingleStand(stand);
     }
-  }, [stands, selectedStandCode, routeStopOrder, onSelectStand, currentZoom, pickLocationMode]);
+  }, [stands, selectedStandCode, routeStopOrder, onSelectStand, currentZoom, pickLocationMode, clusterBoothUnit]);
 
   // Render User Position Marker
   useEffect(() => {
@@ -522,7 +533,7 @@ export default function SunmorMap({
     <div
       ref={containerRef}
       className="w-full h-full min-h-[260px] isolate relative z-0"
-      aria-label="Peta interaktif Sunmor Jogja"
+      aria-label={mapAriaLabel}
     />
   );
 }

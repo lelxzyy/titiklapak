@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell } from "@/components/Shell";
@@ -9,12 +10,17 @@ import { StandStatusBadge, StockStatusBadge } from "@/components/StatusBadge";
 import {
   computeStandStatus,
   formatIDR,
+  formatOpenDaysSelection,
   formatRelativeTime,
+  parseOpenDays,
+  WEEKDAY_OPTIONS,
 } from "@/lib/stand-status";
 import type { MapLocation, MapStand, MapZone } from "@/components/SunmorMap";
 import type { LatLng } from "@/lib/sunmor-graph";
 import { getLocationMeta } from "@/lib/locations-meta";
 import { formatAutoCodePreview } from "@/lib/stand-code";
+import { compressUploadedImage } from "@/lib/image-upload";
+import { isDataImageUrl, safeImageSrc } from "@/lib/validators";
 import {
   Store,
   Plus,
@@ -24,9 +30,18 @@ import {
   Eye,
   Package,
   ExternalLink,
+  Camera,
+  Pencil,
+  Loader2,
+  X,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
-import { useLanguage, type DictKey } from "@/lib/i18n";
+import {
+  localizeRelativeTime,
+  localizeSchedule,
+  useLanguage,
+  type DictKey,
+} from "@/lib/i18n";
 
 const SunmorMap = dynamic(() => import("@/components/SunmorMap"), {
   ssr: false,
@@ -70,7 +85,7 @@ const STATUS_OPTIONS = [
 ];
 
 export default function MerchantDashboardPage() {
-  const { t, lang } = useLanguage();
+  const { t, lang, categoryName } = useLanguage();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<{
@@ -119,6 +134,24 @@ export default function MerchantDashboardPage() {
     stockQty: 25,
   });
 
+  // Inline Edit Product state (nama, harga, deskripsi & foto produk)
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [editProdForm, setEditProdForm] = useState({
+    name: "",
+    price: 0,
+    description: "",
+    image: "/images/es-teh-jumbo.jpg",
+  });
+  const [savingEditProd, setSavingEditProd] = useState(false);
+
+  // Upload loading states & file input refs
+  const [uploadingStandPhoto, setUploadingStandPhoto] = useState(false);
+  const [uploadingNewProdPhoto, setUploadingNewProdPhoto] = useState(false);
+  const [uploadingEditProdPhoto, setUploadingEditProdPhoto] = useState(false);
+  const standPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const newProdPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const editProdPhotoInputRef = useRef<HTMLInputElement | null>(null);
+
   // New Stand modal form (kode stand selalu auto-generate di server berdasarkan zona)
   const [showNewStand, setShowNewStand] = useState(false);
   const [creatingStand, setCreatingStand] = useState(false);
@@ -135,12 +168,13 @@ export default function MerchantDashboardPage() {
   };
 
   const syncProfileForm = useCallback((stand: DashboardStand) => {
+    const parsedDays = parseOpenDays(stand.openDays);
     setProfileForm({
       name: stand.name,
       ownerName: stand.ownerName,
       description: stand.description,
       image: stand.image,
-      openDays: stand.openDays,
+      openDays: parsedDays.valid ? parsedDays.normalized : "Sunday",
       openTime: stand.openTime,
       closeTime: stand.closeTime,
       statusNote: stand.statusNote ?? "",
@@ -149,7 +183,111 @@ export default function MerchantDashboardPage() {
       zoneId: stand.zoneId,
       categoryId: stand.categoryId,
     });
+    setEditingProductId(null);
   }, []);
+
+  async function handlePhotoPick(
+    file: File | undefined,
+    onCompressed: (dataUrl: string) => void,
+    setBusy: (v: boolean) => void
+  ) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const { dataUrl } = await compressUploadedImage(file, lang);
+      onCompressed(dataUrl);
+      notify(t("mToastPhotoReady"));
+    } catch (err) {
+      notify(err instanceof Error ? err.message : t("mToastPhotoFail"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const parsedSelectedDays = parseOpenDays(profileForm.openDays);
+  const selectedDayIndices = parsedSelectedDays.valid
+    ? parsedSelectedDays.days
+    : [0];
+
+  function toggleOpenDay(dayIdx: number) {
+    const exists = selectedDayIndices.includes(dayIdx);
+    if (exists && selectedDayIndices.length <= 1) {
+      notify(t("mToastMinOneDay"));
+      return;
+    }
+    const next = exists
+      ? selectedDayIndices.filter((d) => d !== dayIdx)
+      : [...selectedDayIndices, dayIdx];
+    setProfileForm((prev) => ({
+      ...prev,
+      openDays: formatOpenDaysSelection(next),
+    }));
+  }
+
+  function selectEveryDay() {
+    setProfileForm((prev) => ({
+      ...prev,
+      openDays: "Every day",
+    }));
+  }
+
+  function startEditProduct(prod: DashboardStand["products"][number]) {
+    setEditingProductId(prod.id);
+    setEditProdForm({
+      name: prod.name,
+      price: prod.price,
+      description: prod.description,
+      image: prod.image,
+    });
+  }
+
+  async function saveProductEdit(e: React.FormEvent, productId: string) {
+    e.preventDefault();
+    if (!activeStand || savingEditProd) return;
+    const trimmedName = editProdForm.name.trim();
+    if (trimmedName.length < 2) {
+      notify(t("mToastProductEditFail"));
+      return;
+    }
+    setSavingEditProd(true);
+    try {
+      const res = await fetch(`/api/products/${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          price: Number(editProdForm.price),
+          description: editProdForm.description.trim(),
+          image: editProdForm.image,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data?.error || t("mToastProductEditFail"));
+        return;
+      }
+      if (data?.product) {
+        setStands((prev) =>
+          prev.map((s) =>
+            s.code !== activeStand.code
+              ? s
+              : {
+                  ...s,
+                  products: s.products.map((p) =>
+                    p.id === productId ? { ...p, ...data.product } : p
+                  ),
+                }
+          )
+        );
+      }
+      setEditingProductId(null);
+      notify(t("mToastProductSaved"));
+    } catch {
+      notify(t("dConnectionError"));
+    } finally {
+      setSavingEditProd(false);
+    }
+  }
 
   const loadData = useCallback(async () => {
     try {
@@ -537,7 +675,7 @@ export default function MerchantDashboardPage() {
                   const found = stands.find((s) => s.code === code);
                   if (found) syncProfileForm(found);
                 }}
-                className="h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-extrabold uppercase"
+                className="h-10 pl-4 pr-9 max-w-full rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-extrabold uppercase cursor-pointer"
               >
                 {stands.map((s) => (
                   <option key={s.code} value={s.code}>
@@ -584,6 +722,7 @@ export default function MerchantDashboardPage() {
                 required
                 minLength={2}
                 maxLength={80}
+                aria-label={t("mStandName")}
                 placeholder={t("mBusinessName")}
                 value={newStand.name}
                 onChange={(e) =>
@@ -596,11 +735,12 @@ export default function MerchantDashboardPage() {
                 onChange={(e) =>
                   setNewStand({ ...newStand, categoryId: e.target.value })
                 }
-                className="h-10 px-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                aria-label={t("mCategory")}
+                className="h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {categoryName(c.slug, c.name)}
                   </option>
                 ))}
               </select>
@@ -609,7 +749,8 @@ export default function MerchantDashboardPage() {
                 onChange={(e) =>
                   setNewStand({ ...newStand, zoneId: e.target.value })
                 }
-                className="h-10 pl-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                aria-label={t("mAreaZone")}
+                className="h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
               >
                 {zones.map((z) => (
                   <option key={z.id} value={z.id}>
@@ -638,7 +779,7 @@ export default function MerchantDashboardPage() {
         )}
 
         {!activeStand ? (
-          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-10 text-center space-y-3">
+          <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-10 text-center space-y-3">
             <Store className="w-8 h-8 mx-auto text-[#C7432B]" />
             <p className="text-lg font-black uppercase">
               {t("mNoStand")}
@@ -717,7 +858,9 @@ export default function MerchantDashboardPage() {
                     {t("mStatusControl")}
                   </h2>
                   <p className="text-xs text-[#17352B]/70">
-                    {t("mLastUpdate", { ago: activeStand.computedStatus.updatedAgo })}
+                    {t("mLastUpdate", {
+                      ago: localizeRelativeTime(activeStand.computedStatus.updatedAgo, lang),
+                    })}
                   </p>
                 </div>
                 <span
@@ -740,7 +883,7 @@ export default function MerchantDashboardPage() {
                     id="merchant-status-select"
                     value={activeStand.manualStatus}
                     onChange={(e) => updateStandStatus(e.target.value)}
-                    className="w-full h-11 pl-4 rounded-full border-2 border-[#17352B] bg-[#FBF3DF] text-xs font-extrabold text-[#17352B] cursor-pointer focus:outline-none focus:border-[#17624A]"
+                    className="w-full h-11 pl-4 pr-9 rounded-full border-2 border-[#17352B] bg-[#FBF3DF] text-xs font-extrabold text-[#17352B] cursor-pointer focus:outline-none focus:border-[#17624A]"
                   >
                     {STATUS_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -753,6 +896,7 @@ export default function MerchantDashboardPage() {
                 <div className="md:col-span-8 flex flex-col sm:flex-row gap-2 min-w-0">
                   <input
                     type="text"
+                    aria-label={t("mNotePlaceholder")}
                     value={profileForm.statusNote}
                     onChange={(e) =>
                       setProfileForm({ ...profileForm, statusNote: e.target.value })
@@ -776,8 +920,14 @@ export default function MerchantDashboardPage() {
                   <p className="rounded-xl border border-[#D97C06]/50 bg-[#FFF0C2]/70 px-3.5 py-2 text-xs font-semibold text-[#7A5600]">
                     {t("mOpenOutsideSchedule", {
                       status: t("mStatusOpen"),
-                      shown: activeStand.computedStatus.shortLabel,
-                      schedule: activeStand.computedStatus.scheduleSummary,
+                      shown:
+                        activeStand.computedStatus.status === "NOT_OPEN_YET"
+                          ? t("statusNotYet")
+                          : t("statusClosed"),
+                      schedule: localizeSchedule(
+                        activeStand.computedStatus.scheduleSummary,
+                        lang
+                      ),
                     })}
                   </p>
                 )}
@@ -796,7 +946,18 @@ export default function MerchantDashboardPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowNewProduct((v) => !v)}
+                  onClick={() => {
+                    setShowNewProduct((v) => {
+                      const next = !v;
+                      if (next && activeStand) {
+                        setNewProd((prev) => ({
+                          ...prev,
+                          image: activeStand.image,
+                        }));
+                      }
+                      return next;
+                    });
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-4 py-2 text-xs font-extrabold uppercase cursor-pointer self-start"
                 >
                   <Plus className="w-3.5 h-3.5" /> {t("mAddProduct")}
@@ -806,169 +967,421 @@ export default function MerchantDashboardPage() {
               {showNewProduct && (
                 <form
                   onSubmit={addProduct}
-                  className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+                  className="rounded-2xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-4 space-y-3"
                 >
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
-                      {t("mProductName")}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={newProd.name}
-                      onChange={(e) =>
-                        setNewProd({ ...newProd, name: e.target.value })
-                      }
-                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-medium"
-                    />
+                  <div className="flex flex-wrap items-center gap-3 pb-2 border-b border-[#17352B]/15">
+                    <div className="relative w-14 h-14 rounded-xl border-[1.5px] border-[#17352B] overflow-hidden bg-[#FFFDF7] shrink-0">
+                      <Image
+                        src={safeImageSrc(newProd.image)}
+                        alt={newProd.name || t("mProductPhoto")}
+                        fill
+                        sizes="56px"
+                        unoptimized={isDataImageUrl(safeImageSrc(newProd.image))}
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <input
+                        ref={newProdPhotoInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          handlePhotoPick(
+                            file,
+                            (dataUrl) => setNewProd((p) => ({ ...p, image: dataUrl })),
+                            setUploadingNewProdPhoto
+                          );
+                        }}
+                        className="sr-only"
+                      />
+                      <button
+                        type="button"
+                        disabled={uploadingNewProdPhoto}
+                        onClick={() => newProdPhotoInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] hover:bg-[#F2A81D] px-3.5 py-1.5 text-[11px] font-extrabold uppercase cursor-pointer disabled:opacity-60"
+                      >
+                        {uploadingNewProdPhoto ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Camera className="w-3.5 h-3.5" />
+                        )}
+                        {uploadingNewProdPhoto ? t("mUploadingPhoto") : t("mUploadPhoto")}
+                      </button>
+                      <p className="text-[11px] text-[#17352B]/65">
+                        {t("mPhotoHint")}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
-                      {t("mPriceIdr")}
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min={500}
-                      value={newProd.price}
-                      onChange={(e) =>
-                        setNewProd({ ...newProd, price: Number(e.target.value) })
-                      }
-                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
-                    />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                    <div>
+                      <label htmlFor="m-new-prod-name" className="block text-[10px] font-bold uppercase mb-1">
+                        {t("mProductName")}
+                      </label>
+                      <input
+                        id="m-new-prod-name"
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={80}
+                        value={newProd.name}
+                        onChange={(e) =>
+                          setNewProd({ ...newProd, name: e.target.value })
+                        }
+                        className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-medium"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="m-new-prod-price" className="block text-[10px] font-bold uppercase mb-1">
+                        {t("mPriceIdr")}
+                      </label>
+                      <input
+                        id="m-new-prod-price"
+                        type="number"
+                        required
+                        min={500}
+                        value={newProd.price}
+                        onChange={(e) =>
+                          setNewProd({ ...newProd, price: Number(e.target.value) })
+                        }
+                        className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="m-new-prod-stock" className="block text-[10px] font-bold uppercase mb-1">
+                        {t("mInitialStock")}
+                      </label>
+                      <input
+                        id="m-new-prod-stock"
+                        type="number"
+                        required
+                        min={0}
+                        value={newProd.stockQty}
+                        onChange={(e) =>
+                          setNewProd({
+                            ...newProd,
+                            stockQty: Number(e.target.value),
+                          })
+                        }
+                        className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="m-new-prod-desc" className="block text-[10px] font-bold uppercase mb-1">
+                        {t("mShortDesc")}
+                      </label>
+                      <input
+                        id="m-new-prod-desc"
+                        type="text"
+                        maxLength={300}
+                        value={newProd.description}
+                        onChange={(e) =>
+                          setNewProd({ ...newProd, description: e.target.value })
+                        }
+                        className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-medium"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
+                    >
+                      {t("mSaveProduct")}
+                    </button>
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
-                      {t("mInitialStock")}
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      value={newProd.stockQty}
-                      onChange={(e) =>
-                        setNewProd({
-                          ...newProd,
-                          stockQty: Number(e.target.value),
-                        })
-                      }
-                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
-                      {t("mShortDesc")}
-                    </label>
-                    <input
-                      type="text"
-                      value={newProd.description}
-                      onChange={(e) =>
-                        setNewProd({ ...newProd, description: e.target.value })
-                      }
-                      className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-medium"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
-                  >
-                    {t("mSaveProduct")}
-                  </button>
                 </form>
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {activeStand.products.map((prod) => (
-                  <div
-                    key={prod.id}
-                    className="rounded-2xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-4 flex flex-col justify-between gap-3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="text-sm font-black uppercase">
-                          {prod.name}
-                        </h3>
-                        <p className="text-xs font-bold text-[#C7432B]">
-                          {formatIDR(prod.price)}
-                        </p>
-                        <p className="text-[11px] text-[#17352B]/75 mt-0.5">
-                          {prod.description}
-                        </p>
-                      </div>
-                      <StockStatusBadge
-                        status={prod.stockStatus}
-                        qty={prod.stockQty}
-                      />
-                    </div>
+                {activeStand.products.map((prod) => {
+                  const isEditingThis = editingProductId === prod.id;
+                  const prodImg = safeImageSrc(prod.image);
+                  const editImg = safeImageSrc(editProdForm.image);
+                  return (
+                    <div
+                      key={prod.id}
+                      className="rounded-2xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-4 flex flex-col justify-between gap-3"
+                    >
+                      {isEditingThis ? (
+                        <form
+                          onSubmit={(e) => saveProductEdit(e, prod.id)}
+                          className="space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-[#C7432B]">
+                              {t("mEditProductTitle")}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setEditingProductId(null)}
+                              aria-label={t("dCancel")}
+                              className="p-1 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#17352B] hover:text-[#FFFDF7] cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
 
-                    <div className="pt-2 border-t border-[#17352B]/20 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          aria-label={`Kurangi stok ${prod.name}`}
-                          onClick={() =>
-                            adjustProductStock(prod.id, {
-                              stockQty: Math.max(0, prod.stockQty - 1),
-                            })
-                          }
-                          className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
-                        >
-                          -1
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Tambah 1 stok ${prod.name}`}
-                          onClick={() =>
-                            adjustProductStock(prod.id, {
-                              stockQty: prod.stockQty + 1,
-                            })
-                          }
-                          className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
-                        >
-                          +1
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Tambah 5 stok ${prod.name}`}
-                          onClick={() =>
-                            adjustProductStock(prod.id, {
-                              stockQty: prod.stockQty + 5,
-                            })
-                          }
-                          className="px-2.5 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[11px] font-black cursor-pointer"
-                        >
-                          +5
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Tandai habis ${prod.name}`}
-                          onClick={() =>
-                            adjustProductStock(prod.id, {
-                              stockQty: 0,
-                              stockStatus: "SOLD_OUT",
-                            })
-                          }
-                          className="px-3 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[11px] font-extrabold uppercase cursor-pointer"
-                        >
-                          {t("mSoldOutBtn")}
-                        </button>
-                      </div>
+                          <div className="flex items-center gap-3">
+                            <div className="relative w-16 h-16 rounded-xl border-[1.5px] border-[#17352B] overflow-hidden bg-[#FFFDF7] shrink-0">
+                              <Image
+                                src={editImg}
+                                alt={editProdForm.name || prod.name}
+                                fill
+                                sizes="64px"
+                                unoptimized={isDataImageUrl(editImg)}
+                                className="object-cover"
+                              />
+                            </div>
+                            <div className="space-y-1 min-w-0">
+                              <input
+                                ref={editProdPhotoInputRef}
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = "";
+                                  handlePhotoPick(
+                                    file,
+                                    (dataUrl) =>
+                                      setEditProdForm((prev) => ({
+                                        ...prev,
+                                        image: dataUrl,
+                                      })),
+                                    setUploadingEditProdPhoto
+                                  );
+                                }}
+                                className="sr-only"
+                              />
+                              <button
+                                type="button"
+                                disabled={uploadingEditProdPhoto}
+                                onClick={() => editProdPhotoInputRef.current?.click()}
+                                className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] hover:bg-[#F2A81D] px-3 py-1.5 text-[11px] font-extrabold uppercase cursor-pointer disabled:opacity-60"
+                              >
+                                {uploadingEditProdPhoto ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Camera className="w-3.5 h-3.5" />
+                                )}
+                                {uploadingEditProdPhoto
+                                  ? t("mUploadingPhoto")
+                                  : t("mChangePhoto")}
+                              </button>
+                              <p className="text-[10px] text-[#17352B]/65">
+                                {t("mPhotoHint")}
+                              </p>
+                            </div>
+                          </div>
 
-                      <div className="flex items-center gap-2 text-[11px] font-semibold text-[#17352B]/65">
-                        <span>{formatRelativeTime(prod.stockUpdatedAt)}</span>
-                        <button
-                          type="button"
-                          onClick={() => deleteProduct(prod.id, prod.name)}
-                          title={t("mDeleteProduct")}
-                          aria-label={`${t("mDeleteProduct")} ${prod.name}`}
-                          className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label
+                                htmlFor={`edit-prod-name-${prod.id}`}
+                                className="block text-[10px] font-bold uppercase mb-1"
+                              >
+                                {t("mProductName")}
+                              </label>
+                              <input
+                                id={`edit-prod-name-${prod.id}`}
+                                type="text"
+                                required
+                                minLength={2}
+                                maxLength={80}
+                                value={editProdForm.name}
+                                onChange={(e) =>
+                                  setEditProdForm((p) => ({
+                                    ...p,
+                                    name: e.target.value,
+                                  }))
+                                }
+                                className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
+                              />
+                            </div>
+                            <div>
+                              <label
+                                htmlFor={`edit-prod-price-${prod.id}`}
+                                className="block text-[10px] font-bold uppercase mb-1"
+                              >
+                                {t("mPriceIdr")}
+                              </label>
+                              <input
+                                id={`edit-prod-price-${prod.id}`}
+                                type="number"
+                                required
+                                min={0}
+                                max={50000000}
+                                value={editProdForm.price}
+                                onChange={(e) =>
+                                  setEditProdForm((p) => ({
+                                    ...p,
+                                    price: Number(e.target.value),
+                                  }))
+                                }
+                                className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor={`edit-prod-desc-${prod.id}`}
+                              className="block text-[10px] font-bold uppercase mb-1"
+                            >
+                              {t("mShortDesc")}
+                            </label>
+                            <input
+                              id={`edit-prod-desc-${prod.id}`}
+                              type="text"
+                              maxLength={300}
+                              value={editProdForm.description}
+                              onChange={(e) =>
+                                setEditProdForm((p) => ({
+                                  ...p,
+                                  description: e.target.value,
+                                }))
+                              }
+                              className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-medium"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              type="submit"
+                              disabled={savingEditProd || uploadingEditProdPhoto}
+                              className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#17624A] text-[#FFFDF7] px-4 py-1.5 text-[11px] font-extrabold uppercase cursor-pointer hover:bg-[#17352B] disabled:opacity-60"
+                            >
+                              <Save className="w-3.5 h-3.5" />
+                              {savingEditProd ? t("dSaving") : t("dSave")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingProductId(null)}
+                              className="rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] px-3.5 py-1.5 text-[11px] font-bold uppercase cursor-pointer"
+                            >
+                              {t("dCancel")}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl border-[1.5px] border-[#17352B] overflow-hidden bg-[#FFFDF7] shrink-0">
+                                <Image
+                                  src={prodImg}
+                                  alt={prod.name}
+                                  fill
+                                  sizes="64px"
+                                  unoptimized={isDataImageUrl(prodImg)}
+                                  className="object-cover"
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <h3 className="text-sm font-black uppercase leading-snug">
+                                  {prod.name}
+                                </h3>
+                                <p className="text-xs font-bold text-[#C7432B]">
+                                  {formatIDR(prod.price)}
+                                </p>
+                                {prod.description && (
+                                  <p className="text-[11px] text-[#17352B]/75 mt-0.5 line-clamp-2">
+                                    {prod.description}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            <StockStatusBadge
+                              status={prod.stockStatus}
+                              qty={prod.stockQty}
+                            />
+                          </div>
+
+                          <div className="pt-2 border-t border-[#17352B]/20 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label={`Kurangi stok ${prod.name}`}
+                                onClick={() =>
+                                  adjustProductStock(prod.id, {
+                                    stockQty: Math.max(0, prod.stockQty - 1),
+                                  })
+                                }
+                                className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
+                              >
+                                -1
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Tambah 1 stok ${prod.name}`}
+                                onClick={() =>
+                                  adjustProductStock(prod.id, {
+                                    stockQty: prod.stockQty + 1,
+                                  })
+                                }
+                                className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
+                              >
+                                +1
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Tambah 5 stok ${prod.name}`}
+                                onClick={() =>
+                                  adjustProductStock(prod.id, {
+                                    stockQty: prod.stockQty + 5,
+                                  })
+                                }
+                                className="px-2.5 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[11px] font-black cursor-pointer"
+                              >
+                                +5
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Tandai habis ${prod.name}`}
+                                onClick={() =>
+                                  adjustProductStock(prod.id, {
+                                    stockQty: 0,
+                                    stockStatus: "SOLD_OUT",
+                                  })
+                                }
+                                className="px-3 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[11px] font-extrabold uppercase cursor-pointer"
+                              >
+                                {t("mSoldOutBtn")}
+                              </button>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#17352B]/65">
+                              <span>
+                                {localizeRelativeTime(
+                                  formatRelativeTime(prod.stockUpdatedAt),
+                                  lang
+                                )}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => startEditProduct(prod)}
+                                title={t("mEditProduct")}
+                                aria-label={`${t("mEditProduct")} ${prod.name}`}
+                                className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#F2A81D] text-[#17352B] cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteProduct(prod.id, prod.name)}
+                                title={t("mDeleteProduct")}
+                                aria-label={`${t("mDeleteProduct")} ${prod.name}`}
+                                className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -981,6 +1394,57 @@ export default function MerchantDashboardPage() {
                 <h2 className="text-lg font-black uppercase">
                   {t("mProfileHours")}
                 </h2>
+
+                {/* Foto Booth / Stand Upload */}
+                <div className="rounded-2xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3.5 flex flex-wrap items-center gap-4">
+                  <div className="relative w-24 h-20 rounded-xl border-[1.5px] border-[#17352B] overflow-hidden bg-[#FFFDF7] shrink-0">
+                    <Image
+                      src={safeImageSrc(profileForm.image)}
+                      alt={profileForm.name || activeStand.name}
+                      fill
+                      sizes="96px"
+                      unoptimized={isDataImageUrl(safeImageSrc(profileForm.image))}
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className="text-xs font-black uppercase text-[#17352B]">
+                      {t("mStandPhoto")}
+                    </p>
+                    <input
+                      ref={standPhotoInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        handlePhotoPick(
+                          file,
+                          (dataUrl) =>
+                            setProfileForm((p) => ({ ...p, image: dataUrl })),
+                          setUploadingStandPhoto
+                        );
+                      }}
+                      className="sr-only"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingStandPhoto}
+                      onClick={() => standPhotoInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] hover:bg-[#F2A81D] px-3.5 py-1.5 text-[11px] font-extrabold uppercase cursor-pointer disabled:opacity-60"
+                    >
+                      {uploadingStandPhoto ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="w-3.5 h-3.5" />
+                      )}
+                      {uploadingStandPhoto ? t("mUploadingPhoto") : t("mChangePhoto")}
+                    </button>
+                    <p className="text-[11px] text-[#17352B]/65">
+                      {t("mPhotoHint")}
+                    </p>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -1039,26 +1503,51 @@ export default function MerchantDashboardPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label htmlFor="m-open-days" className="block text-[11px] font-bold uppercase mb-1">
+                {/* Pemilih Hari Buka Terstruktur (Anti input bebas / ngawur) */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="block text-[11px] font-bold uppercase">
                       {t("mOpenDays")}
-                    </label>
-                    <input
-                      id="m-open-days"
-                      type="text"
-                      maxLength={60}
-                      value={profileForm.openDays}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          openDays: e.target.value,
-                        })
-                      }
-                      placeholder="Sunday / Saturday, Sunday"
-                      className="w-full h-10 px-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
-                    />
+                    </span>
+                    <button
+                      type="button"
+                      onClick={selectEveryDay}
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase cursor-pointer transition-colors ${
+                        selectedDayIndices.length === 7
+                          ? "bg-[#17624A] text-[#FFFDF7] border-[#17352B]"
+                          : "bg-[#FBF3DF] text-[#17352B] border-[#17352B]/40 hover:border-[#17352B]"
+                      }`}
+                    >
+                      {t("mEveryDay")}
+                    </button>
                   </div>
+                  <div
+                    role="group"
+                    aria-label={t("mOpenDays")}
+                    className="grid grid-cols-7 gap-1.5"
+                  >
+                    {WEEKDAY_OPTIONS.map((day) => {
+                      const active = selectedDayIndices.includes(day.index);
+                      return (
+                        <button
+                          key={day.key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => toggleOpenDay(day.index)}
+                          className={`h-9 rounded-xl border-[1.5px] text-[11px] font-extrabold transition-colors cursor-pointer ${
+                            active
+                              ? "bg-[#17352B] text-[#FFFDF7] border-[#17352B]"
+                              : "bg-[#FBF3DF] text-[#17352B]/75 border-[#17352B]/30 hover:border-[#17352B]"
+                          }`}
+                        >
+                          {lang === "en" ? day.enShort : day.idShort}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="m-open-time" className="block text-[11px] font-bold uppercase mb-1">
                       {t("mOpenTime")}
@@ -1109,11 +1598,11 @@ export default function MerchantDashboardPage() {
                           categoryId: e.target.value,
                         })
                       }
-                      className="w-full h-10 pl-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                      className="w-full h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
                     >
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}
+                          {categoryName(c.slug, c.name)}
                         </option>
                       ))}
                     </select>
@@ -1137,7 +1626,7 @@ export default function MerchantDashboardPage() {
                             : {}),
                         }));
                       }}
-                      className="w-full h-10 pl-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                      className="w-full h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
                     >
                       {activeMapZones.map((z) => (
                         <option key={z.id} value={z.id}>
@@ -1164,7 +1653,7 @@ export default function MerchantDashboardPage() {
                     <MapPin className="w-4 h-4 text-[#C7432B]" /> {t("mStandLocation")}
                   </h3>
                   <span className="text-[11px] font-bold text-[#17352B]/70">
-                    {t("mClickMapPin", { lat: profileForm.lat.toFixed(5), lng: profileForm.lng.toFixed(5) })}
+                    {t("mClickMapPin")}
                   </span>
                 </div>
                 <div className="h-[300px] rounded-2xl border-[1.5px] border-[#17352B] overflow-hidden">

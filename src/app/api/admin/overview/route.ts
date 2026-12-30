@@ -16,10 +16,26 @@ export async function GET() {
     const [stands, products, users, categories, zones, locations, boundary] =
       await Promise.all([
         prisma.stand.findMany({
-          include: {
-            category: true,
-            zone: true,
-            location: true,
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            ownerName: true,
+            manualStatus: true,
+            statusNote: true,
+            statusUpdatedAt: true,
+            openDays: true,
+            openTime: true,
+            closeTime: true,
+            isFeatured: true,
+            isVerified: true,
+            isSample: true,
+            visitCount: true,
+            lat: true,
+            lng: true,
+            category: { select: { id: true, name: true, slug: true } },
+            zone: { select: { id: true, code: true, name: true } },
+            location: { select: { id: true, slug: true, name: true } },
             merchant: {
               select: {
                 id: true,
@@ -33,7 +49,14 @@ export async function GET() {
           orderBy: { code: "asc" },
         }),
         prisma.product.findMany({
-          include: { stand: { select: { code: true, name: true } } },
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            stockQty: true,
+            stockStatus: true,
+            stand: { select: { code: true, name: true } },
+          },
           orderBy: { createdAt: "desc" },
         }),
         prisma.user.findMany({
@@ -79,7 +102,10 @@ export async function GET() {
       totalProducts: products.length,
       soldOutProducts: products.filter((p) => p.stockStatus === "SOLD_OUT").length,
       totalMerchants: users.filter((u) => u.role === "MERCHANT").length,
-      totalVisits: stands.reduce((acc, s) => acc + s.visitCount, 0),
+      // Hanya hitung kunjungan pada booth UMKM nyata (tidak menghitung angka seed data contoh)
+      totalVisits: stands
+        .filter((s) => !s.isSample)
+        .reduce((acc, s) => acc + s.visitCount, 0),
     };
 
     return NextResponse.json({

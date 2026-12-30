@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { saveQuestStamp } from "@/lib/quest-stamp-store";
-import { getClientIp, isRateLimited, recordRateLimitHit } from "@/lib/rate-limit";
+import {
+  checkPersistentRateLimit,
+  hitPersistentRateLimit,
+} from "@/lib/rate-limit";
 import { computeStandStatus } from "@/lib/stand-status";
 import {
   asStrictString,
@@ -49,17 +52,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const rateKey = `quest-claim:${getClientIp(req)}`;
-    if (isRateLimited(rateKey, 30)) {
-      return NextResponse.json(
-        { error: "Terlalu banyak percobaan klaim. Tunggu sebentar ya." },
-        { status: 429, headers: { "Retry-After": "60" } }
-      );
-    }
-    recordRateLimitHit(rateKey, 60_000);
-
     const user = await getSessionUser();
-    await ensureSeeded();
     const parsed = await parseSafeJsonObject(req, 4_096);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
@@ -77,17 +70,36 @@ export async function POST(req: Request) {
         { status: 401 }
       );
     }
+
+    const rateKey = `quest-claim:${user.id}`;
+    const rl = await checkPersistentRateLimit(rateKey, 30);
+    if (rl.limited) {
+      return NextResponse.json(
+        {
+          error: isEn
+            ? "Too many stamp claim attempts. Please wait a moment."
+            : "Terlalu banyak percobaan klaim. Tunggu sebentar ya.",
+        },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+    await hitPersistentRateLimit(rateKey, 60_000, 30);
+
+    await ensureSeeded();
     const standCode = (asStrictString(body.standCode) ?? "").trim().toUpperCase();
     const lat = Number(body.lat);
     const lng = Number(body.lng);
-    const accuracy =
-      body.accuracy !== undefined && body.accuracy !== null
-        ? Number(body.accuracy)
-        : undefined;
+    const hasAccuracy =
+      body.accuracy !== undefined &&
+      body.accuracy !== null &&
+      String(body.accuracy).trim() !== "";
+    const accuracy = hasAccuracy ? Number(body.accuracy) : NaN;
 
     if (
       !Number.isFinite(lat) ||
       !Number.isFinite(lng) ||
+      !Number.isFinite(accuracy) ||
+      accuracy < 0 ||
       lat < -90 ||
       lat > 90 ||
       lng < -180 ||

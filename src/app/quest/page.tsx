@@ -44,6 +44,7 @@ async function QuestMission({ user }: { user: SessionUser }) {
         closeTime: true,
         manualStatus: true,
         statusUpdatedAt: true,
+        isSample: true,
         category: { select: { name: true, slug: true } },
         zone: { select: { code: true, name: true } },
         location: { select: { slug: true, name: true } },
@@ -85,6 +86,7 @@ async function QuestMission({ user }: { user: SessionUser }) {
     locationSlug: s.location?.slug ?? null,
     locationName: s.location?.name ?? null,
     isOpenNow: computeStandStatus(s).isOpenNow,
+    isSample: Boolean(s.isSample),
   }));
 
   return (
@@ -92,6 +94,7 @@ async function QuestMission({ user }: { user: SessionUser }) {
       locations={locations}
       stands={serializedStands}
       serverStamps={serializedStamps}
+      userId={user.id}
       userName={user.name}
     />
   );

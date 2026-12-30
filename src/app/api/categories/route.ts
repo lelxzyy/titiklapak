@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { ensureSeeded, prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import {
   asStrictString,
@@ -10,9 +10,10 @@ import {
 
 export async function GET() {
   try {
+    await ensureSeeded();
     const categories = await prisma.category.findMany({
       include: {
-        _count: { select: { stands: true } },
+        _count: { select: { stands: { where: { isVerified: true } } } },
       },
       orderBy: { name: "asc" },
     });
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const parsed = await parseSafeJsonObject(req, 4_096);
+    const parsed = await parseSafeJsonObject(req, 260_000);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }

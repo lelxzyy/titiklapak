@@ -247,7 +247,7 @@ export function Navbar() {
     <>
       <header className="sticky top-0 z-50 bg-paper/92 backdrop-blur border-b-2 border-dashed border-line">
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="h-16 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] gap-3">
+          <div className="h-16 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-3">
             {/* Kiri: menu desktop lebar / switch bahasa di HP & tablet */}
             <nav className="hidden lg:flex items-center gap-3.5 xl:gap-5 min-w-0" aria-label="Navigasi utama">
               <Link href="/discover" className={linkClass("/discover")}>
@@ -270,10 +270,10 @@ export function Navbar() {
               <LanguageSwitch compact />
             </div>
 
-            {/* Tengah: brand (center-absolute di HP, flex alami di tablet agar lega, grid column tengah di desktop) */}
+            {/* Tengah: brand selalu di tengah (absolute di HP, kolom grid tengah di iPad & desktop) */}
             <Link
               href="/"
-              className="flex items-center gap-2 sm:gap-2.5 shrink-0 absolute left-1/2 -translate-x-1/2 z-[1] md:static md:translate-x-0 lg:justify-self-center"
+              className="flex items-center gap-2 sm:gap-2.5 shrink-0 absolute left-1/2 -translate-x-1/2 z-[1] md:static md:translate-x-0 md:justify-self-center"
               aria-label="TitikLapak — beranda"
             >
               <Image
@@ -292,7 +292,7 @@ export function Navbar() {
             </Link>
 
             {/* Kanan: bahasa (desktop) + aksi akun + hamburger (HP saja) */}
-            <div className="ml-auto lg:ml-0 lg:justify-self-end flex items-center gap-2">
+            <div className="ml-auto md:ml-0 md:justify-self-end flex items-center gap-2">
               <div className="hidden lg:block">
                 <LanguageSwitch />
               </div>

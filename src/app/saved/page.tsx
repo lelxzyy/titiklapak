@@ -42,7 +42,16 @@ export default async function SavedStandsPage() {
             category: true,
             zone: true,
             location: true,
-            products: { orderBy: { price: "asc" } },
+            products: {
+              select: {
+                id: true,
+                name: true,
+                price: true,
+                stockQty: true,
+                stockStatus: true,
+              },
+              orderBy: { price: "asc" },
+            },
           },
         },
       },
@@ -104,7 +113,7 @@ export default async function SavedStandsPage() {
                 <LogIn className="w-4 h-4 shrink-0" /> <T k="loginNow" />
               </Link>
               <Link
-                href="/register"
+                href="/register?next=/saved"
                 className="inline-flex items-center gap-2 rounded-full bg-[#FBF3DF] text-[#17352B] border-2 border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#F2A81D] whitespace-nowrap"
               >
                 <T k="registerFree" />

@@ -172,7 +172,7 @@ select {
     transition: margin-bottom 0.2s ease;
   }
   .map-sheet-open .leaflet-control-zoom {
-    margin-bottom: 11.75rem !important;
+    margin-bottom: 12.75rem !important;
   }
   .leaflet-control-attribution {
     margin-bottom: 0.25rem !important;

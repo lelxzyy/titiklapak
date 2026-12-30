@@ -710,11 +710,19 @@ export function QuestReelStudio({
             )}
           </div>
 
-          {/* STEP 3: Personalize Name, Area & Audio */}
+          {/* STEP 3: Personalize Name, Area & Audio (audio hanya untuk mode Video) */}
           <div className="pt-5 border-t border-dashed border-line space-y-3">
             <StudioStepHeading
               step={3}
-              title={isEn ? "Name, Area & Music" : "Nama, Kawasan & Musik"}
+              title={
+                previewMode === "video"
+                  ? isEn
+                    ? "Name, Area & Music"
+                    : "Nama, Kawasan & Musik"
+                  : isEn
+                  ? "Name & Area"
+                  : "Nama & Kawasan"
+              }
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -764,37 +772,39 @@ export function QuestReelStudio({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setWithMusic((v) => !v);
-                invalidateRecordedVideo();
-              }}
-              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
-                withMusic
-                  ? "border-ink bg-paper text-ink"
-                  : "border-line bg-paper-2 text-ink-2"
-              }`}
-            >
-              {withMusic ? (
-                <Music className="w-3.5 h-3.5 text-brick" />
-              ) : (
-                <VolumeX className="w-3.5 h-3.5" />
-              )}
-              <span>
-                {withMusic
-                  ? isEn
-                    ? "Background Music: On"
-                    : "Musik Latar: Aktif"
-                  : isEn
-                  ? "Background Music: Off"
-                  : "Musik Latar: Mati"}
-              </span>
-            </button>
+            {previewMode === "video" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWithMusic((v) => !v);
+                  invalidateRecordedVideo();
+                }}
+                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                  withMusic
+                    ? "border-ink bg-paper text-ink"
+                    : "border-line bg-paper-2 text-ink-2"
+                }`}
+              >
+                {withMusic ? (
+                  <Music className="w-3.5 h-3.5 text-brick" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {withMusic
+                    ? isEn
+                      ? "Background Music: On"
+                      : "Musik Latar: Aktif"
+                    : isEn
+                    ? "Background Music: Off"
+                    : "Musik Latar: Mati"}
+                </span>
+              </button>
+            )}
           </div>
 
-          {/* Rendered Video Playback Card (after export) */}
-          {recordedVideo && (
+          {/* Rendered Video Playback Card (after export, mode Video) */}
+          {previewMode === "video" && recordedVideo && (
             <div className="rounded-2xl border-2 border-ink bg-paper p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-leaf">
@@ -955,74 +965,78 @@ export function QuestReelStudio({
             </div>
           )}
 
-          {/* Direct Download Menu Right Below Preview */}
+          {/* Tombol Unduh Sesuai Tab Aktif (Video atau Poster) */}
           <div className="w-full max-w-[320px] space-y-2.5 pt-1">
-            <button
-              type="button"
-              onClick={handleDownloadVideo}
-              disabled={videoBusy}
-              className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-brick text-white border-2 border-ink px-5 py-2.5 text-xs sm:text-sm font-extrabold uppercase tracking-wider shadow-[0_3px_0_#17352b] hover:bg-ink active:translate-y-px transition-all cursor-pointer disabled:opacity-65"
-            >
-              {videoBusy ? (
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-              ) : videoDownloadedToast ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <Download className="w-4 h-4 shrink-0" />
-              )}
-              <span>
-                {videoBusy
-                  ? isEn
-                    ? `Preparing Video ${videoProgress}%...`
-                    : `Menyiapkan Video ${videoProgress}%...`
-                  : videoDownloadedToast
-                  ? isEn
-                    ? "Video Downloaded!"
-                    : "Video Terunduh!"
-                  : isEn
-                  ? "Download Video"
-                  : "Unduh Video"}
-              </span>
-            </button>
+            {previewMode === "video" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleDownloadVideo}
+                  disabled={videoBusy}
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-brick text-white border-2 border-ink px-5 py-2.5 text-xs sm:text-sm font-extrabold uppercase tracking-wider shadow-[0_3px_0_#17352b] hover:bg-ink active:translate-y-px transition-all cursor-pointer disabled:opacity-65"
+                >
+                  {videoBusy ? (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  ) : videoDownloadedToast ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <Download className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>
+                    {videoBusy
+                      ? isEn
+                        ? `Preparing Video ${videoProgress}%...`
+                        : `Menyiapkan Video ${videoProgress}%...`
+                      : videoDownloadedToast
+                      ? isEn
+                        ? "Video Downloaded!"
+                        : "Video Terunduh!"
+                      : isEn
+                      ? "Download Video"
+                      : "Unduh Video"}
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              onClick={handleDownloadPoster}
-              disabled={posterBusy}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-5 py-2.5 text-xs sm:text-sm font-extrabold uppercase tracking-wider shadow-[0_3px_0_#17352b] hover:bg-paper active:translate-y-px transition-all cursor-pointer disabled:opacity-65"
-            >
-              {posterBusy ? (
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-              ) : posterDone ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf" />
-              ) : (
-                <Download className="w-4 h-4 shrink-0" />
-              )}
-              <span>
-                {posterDone
-                  ? isEn
-                    ? "Poster Downloaded!"
-                    : "Poster Terunduh!"
-                  : isEn
-                  ? "Download Poster"
-                  : "Unduh Poster"}
-              </span>
-            </button>
-
-            {videoBusy && (
-              <div className="space-y-1">
-                <div className="w-full h-2 rounded-full bg-paper-2 border border-ink/25 overflow-hidden">
-                  <div
-                    className="h-full bg-brick transition-all duration-150"
-                    style={{ width: `${videoProgress}%` }}
-                  />
-                </div>
-                <p className="text-[11px] text-ink-2 text-center">
-                  {isEn
-                    ? "Preparing video — download starts automatically."
-                    : "Menyiapkan video — unduhan dimulai otomatis."}
-                </p>
-              </div>
+                {videoBusy && (
+                  <div className="space-y-1">
+                    <div className="w-full h-2 rounded-full bg-paper-2 border border-ink/25 overflow-hidden">
+                      <div
+                        className="h-full bg-brick transition-all duration-150"
+                        style={{ width: `${videoProgress}%` }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-ink-2 text-center">
+                      {isEn
+                        ? "Download starts automatically when ready."
+                        : "Unduhan dimulai otomatis setelah selesai."}
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={handleDownloadPoster}
+                disabled={posterBusy}
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-sun text-ink border-2 border-ink px-5 py-2.5 text-xs sm:text-sm font-extrabold uppercase tracking-wider shadow-[0_3px_0_#17352b] hover:bg-paper active:translate-y-px transition-all cursor-pointer disabled:opacity-65"
+              >
+                {posterBusy ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                ) : posterDone ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf" />
+                ) : (
+                  <Download className="w-4 h-4 shrink-0" />
+                )}
+                <span>
+                  {posterDone
+                    ? isEn
+                      ? "Poster Downloaded!"
+                      : "Poster Terunduh!"
+                    : isEn
+                    ? "Download Poster"
+                    : "Unduh Poster"}
+                </span>
+              </button>
             )}
 
             {studioError && (

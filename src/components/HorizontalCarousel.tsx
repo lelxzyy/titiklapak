@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 
 interface HorizontalCarouselProps {
   children: React.ReactNode;
@@ -22,6 +23,7 @@ export function HorizontalCarousel({
   ariaLabel,
   gapClass = "gap-2.5 sm:gap-4",
 }: HorizontalCarouselProps) {
+  const { lang } = useLanguage();
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(true);
@@ -60,7 +62,7 @@ export function HorizontalCarousel({
         type="button"
         onClick={() => scrollByStep(-1)}
         disabled={!canLeft}
-        aria-label={`Geser ${ariaLabel} ke kiri`}
+        aria-label={lang === "en" ? `Scroll ${ariaLabel} left` : `Geser ${ariaLabel} ke kiri`}
         className={`hidden sm:flex items-center justify-center absolute left-0 -translate-x-1/2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-white text-ink border border-ink/15 shadow-[0_4px_16px_rgba(23,53,43,0.16)] transition-all duration-200 cursor-pointer ${
           canLeft
             ? "opacity-100 hover:bg-paper hover:border-ink/35 hover:text-brick hover:scale-105 hover:shadow-[0_8px_22px_rgba(23,53,43,0.22)] active:scale-95"
@@ -74,7 +76,7 @@ export function HorizontalCarousel({
         type="button"
         onClick={() => scrollByStep(1)}
         disabled={!canRight}
-        aria-label={`Geser ${ariaLabel} ke kanan`}
+        aria-label={lang === "en" ? `Scroll ${ariaLabel} right` : `Geser ${ariaLabel} ke kanan`}
         className={`hidden sm:flex items-center justify-center absolute right-0 translate-x-1/2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-white text-ink border border-ink/15 shadow-[0_4px_16px_rgba(23,53,43,0.16)] transition-all duration-200 cursor-pointer ${
           canRight
             ? "opacity-100 hover:bg-paper hover:border-ink/35 hover:text-brick hover:scale-105 hover:shadow-[0_8px_22px_rgba(23,53,43,0.22)] active:scale-95"

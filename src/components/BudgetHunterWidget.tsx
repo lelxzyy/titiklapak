@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { formatIDR } from "@/lib/stand-status";
 import { getLocationMeta } from "@/lib/locations-meta";
-import { safeImageSrc } from "@/lib/validators";
+import { isDataImageUrl, safeImageSrc } from "@/lib/validators";
 import { useLanguage } from "@/lib/i18n";
 
 interface BudgetItem {
@@ -32,6 +32,7 @@ interface BudgetItem {
   remaining: number;
   distanceMeters?: number | null;
   image: string;
+  isSample?: boolean;
 }
 
 interface BudgetCombo {
@@ -69,16 +70,26 @@ export function BudgetHunterWidget({
   const [mode, setMode] = useState("combo");
   const [combos, setCombos] = useState<BudgetCombo[]>([]);
   const [items, setItems] = useState<BudgetItem[]>([]);
+  const [openBoothCount, setOpenBoothCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [userLoc, setUserLoc] = useState<[number, number] | null>(null);
   const [locStatus, setLocStatus] = useState<string | null>(null);
   const [routingComboId, setRoutingComboId] = useState<string | null>(null);
 
+  const fallbackMeta = getLocationMeta(
+    locationSlug !== "all" ? locationSlug : "sunmor-ugm"
+  );
+
   const detectLocation = () => {
     setLocStatus(isEn ? "Locating..." : "Mencari lokasi...");
+    const applyFallback = () => {
+      setUserLoc(fallbackMeta.simStart);
+      setLocStatus(
+        isEn ? `${fallbackMeta.shortName} Area` : `Area ${fallbackMeta.shortName}`
+      );
+    };
     if (!navigator.geolocation) {
-      setUserLoc([-7.772333, 110.381763]);
-      setLocStatus(isEn ? "Sunmor UGM Area" : "Area Sunmor UGM");
+      applyFallback();
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -87,8 +98,7 @@ export function BudgetHunterWidget({
         setLocStatus(isEn ? "Location Active" : "Lokasi Aktif");
       },
       () => {
-        setUserLoc([-7.772333, 110.381763]);
-        setLocStatus(isEn ? "Sunmor UGM Area" : "Area Sunmor UGM");
+        applyFallback();
       },
       { enableHighAccuracy: true, timeout: 4000 }
     );
@@ -96,6 +106,7 @@ export function BudgetHunterWidget({
 
   const handleTrackAndRouteCombo = (combo: BudgetCombo) => {
     setRoutingComboId(combo.id);
+    const areaStart = getLocationMeta(combo.food.locationSlug).simStart;
     const go = (lat: number, lng: number) => {
       router.push(
         `/map?stops=${encodeURIComponent(
@@ -123,12 +134,12 @@ export function BudgetHunterWidget({
           go(coords[0], coords[1]);
         },
         () => {
-          go(-7.772333, 110.381763);
+          go(areaStart[0], areaStart[1]);
         },
         { enableHighAccuracy: true, timeout: 3000 }
       );
     } else {
-      go(-7.772333, 110.381763);
+      go(areaStart[0], areaStart[1]);
     }
   };
 
@@ -151,11 +162,15 @@ export function BudgetHunterWidget({
           if (!active) return;
           setCombos(d.combos ?? []);
           setItems(d.items ?? []);
+          setOpenBoothCount(
+            typeof d.openBoothCount === "number" ? d.openBoothCount : null
+          );
         })
         .catch(() => {
           if (!active) return;
           setCombos([]);
           setItems([]);
+          setOpenBoothCount(null);
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -307,17 +322,34 @@ export function BudgetHunterWidget({
           </span>
         </div>
       ) : isEmpty ? (
-        <div className="border-2 border-line rounded-2xl bg-paper p-6 text-center space-y-1">
-          <p className="text-sm font-black text-ink">
-            {isEn
-              ? `No options found under ${formatIDR(budget)}`
-              : `Belum ada pilihan di kategori ini di bawah ${formatIDR(budget)}`}
-          </p>
-          <p className="text-xs text-ink-2">
-            {isEn
-              ? "Try raising your budget or choosing another category."
-              : "Coba naikkan nominal budget atau pilih kategori lain."}
-          </p>
+        <div className="border-2 border-line rounded-2xl bg-paper p-6 text-center space-y-1.5">
+          {openBoothCount === 0 ? (
+            <>
+              <p className="text-sm font-black text-ink">
+                {isEn
+                  ? "No booths are open right now"
+                  : "Belum ada booth yang sedang buka saat ini"}
+              </p>
+              <p className="text-xs text-ink-2">
+                {isEn
+                  ? "Budget Hunter only recommends booths that are currently open (generally Sunday 05:00–12:00 WIB). Browse all booths in the Catalog."
+                  : "Budget Hunter hanya merekomendasikan booth yang sedang buka (umumnya Minggu 05.00–12.00 WIB). Lihat semua booth di Katalog."}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-black text-ink">
+                {isEn
+                  ? `No options found under ${formatIDR(budget)}`
+                  : `Belum ada pilihan di kategori ini di bawah ${formatIDR(budget)}`}
+              </p>
+              <p className="text-xs text-ink-2">
+                {isEn
+                  ? "Try raising your budget or choosing another category."
+                  : "Coba naikkan nominal budget atau pilih kategori lain."}
+              </p>
+            </>
+          )}
         </div>
       ) : mode === "combo" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -327,15 +359,22 @@ export function BudgetHunterWidget({
               className="min-w-0 border-2 border-ink rounded-2xl bg-paper p-4 flex flex-col justify-between gap-3"
             >
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-black text-brick">
                     Total {formatIDR(combo.totalPrice)}
                   </span>
-                  <span className="rounded-full border border-ink bg-leaf text-white px-2.5 py-0.5 text-[10px] font-bold">
-                    {combo.sameZone
-                      ? `${isEn ? "Same Zone" : "1 Zona"} (${combo.food.zoneCode})`
-                      : `${isEn ? "Change" : "Sisa"} ${formatIDR(combo.remaining)}`}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {(combo.food.isSample || combo.drink.isSample) && (
+                      <span className="rounded-full border border-ink/30 bg-paper-2 text-ink-2 px-2 py-0.5 text-[10px] font-bold">
+                        {isEn ? "Sample" : "Contoh"}
+                      </span>
+                    )}
+                    <span className="rounded-full border border-ink bg-leaf text-white px-2.5 py-0.5 text-[10px] font-bold">
+                      {combo.sameZone
+                        ? `${isEn ? "Same Zone" : "1 Zona"} (${combo.food.zoneCode})`
+                        : `${isEn ? "Change" : "Sisa"} ${formatIDR(combo.remaining)}`}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Food Item */}
@@ -428,13 +467,20 @@ export function BudgetHunterWidget({
               className="min-w-0 border-2 border-ink rounded-2xl bg-paper p-4 flex flex-col justify-between gap-3"
             >
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-black text-brick">
                     {formatIDR(item.price)}
                   </span>
-                  <span className="rounded-full border border-ink bg-leaf text-white px-2.5 py-0.5 text-[10px] font-bold">
-                    {isEn ? "Change" : "Sisa"} {formatIDR(item.remaining)}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {item.isSample && (
+                      <span className="rounded-full border border-ink/30 bg-paper-2 text-ink-2 px-2 py-0.5 text-[10px] font-bold">
+                        {isEn ? "Sample" : "Contoh"}
+                      </span>
+                    )}
+                    <span className="rounded-full border border-ink bg-leaf text-white px-2.5 py-0.5 text-[10px] font-bold">
+                      {isEn ? "Change" : "Sisa"} {formatIDR(item.remaining)}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-3 bg-card border border-ink rounded-xl p-2.5">
@@ -443,6 +489,7 @@ export function BudgetHunterWidget({
                     alt={item.productName}
                     width={56}
                     height={56}
+                    unoptimized={isDataImageUrl(safeImageSrc(item.image))}
                     className="w-14 h-14 object-cover rounded-lg border border-ink shrink-0"
                   />
                   <div className="min-w-0">

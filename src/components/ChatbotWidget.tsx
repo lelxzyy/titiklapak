@@ -625,7 +625,7 @@ export function ChatbotWidget() {
             ...(launcherDragPos
               ? { left: launcherDragPos.x, top: launcherDragPos.y }
               : {
-                  bottom: isMapPage ? Math.max(bottomOffset, 252) : bottomOffset,
+                  bottom: isMapPage ? Math.max(bottomOffset, 360) : bottomOffset,
                   ...(side === "left" ? { left: 0 } : { right: 0 }),
                   transform: tucked
                     ? side === "left"
@@ -685,7 +685,7 @@ export function ChatbotWidget() {
           ...(launcherDragPos
             ? { left: launcherDragPos.x, top: launcherDragPos.y }
             : {
-                bottom: isMapPage ? 96 : 24,
+                bottom: isMapPage ? 128 : 24,
                 ...(side === "left" ? { left: 16 } : { right: 16 }),
                 opacity: !open && tucked ? 0.65 : 1,
                 transition: "opacity 0.28s ease, transform 0.28s ease",

@@ -29,6 +29,23 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [nextQuery, setNextQuery] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const safeNext = sanitizeSafeNextPath(
+        new URLSearchParams(window.location.search).get("next")
+      );
+      if (safeNext) {
+        setNextQuery(`?next=${encodeURIComponent(safeNext)}`);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (cooldownSec <= 0) return;
@@ -224,18 +241,21 @@ export default function RegisterPage() {
                 />
               </div>
 
-              {/* Clean Merchant-Only WhatsApp Field (no icon) */}
+              {/* Clean Merchant-Only WhatsApp Field (WAJIB untuk pedagang) */}
               {role === "MERCHANT" && (
                 <div className="space-y-1.5">
                   <label
                     htmlFor="reg-phone"
                     className="block text-xs font-medium text-ink"
                   >
-                    {t("whatsappLabel")}
+                    {t("whatsappLabel")}{" "}
+                    <span className="text-brick" aria-hidden="true">*</span>
                   </label>
                   <input
                     id="reg-phone"
                     type="tel"
+                    required
+                    minLength={9}
                     maxLength={20}
                     autoComplete="tel"
                     value={phone}
@@ -326,11 +346,23 @@ export default function RegisterPage() {
                 </button>
               </div>
 
+              {/* Consent Kebijakan Privasi */}
+              <p className="text-center text-[11.5px] text-ink-2 leading-relaxed pt-0.5">
+                {t("registerPrivacyPrefix")}{" "}
+                <Link
+                  href="/privacy"
+                  className="font-semibold text-leaf hover:text-ink underline underline-offset-2"
+                >
+                  {t("navPrivacy")}
+                </Link>
+                .
+              </p>
+
               {/* Single-Line Centered Footer Link */}
               <p className="text-center text-xs sm:text-sm text-ink-2 pt-1.5 whitespace-nowrap">
                 <span>{t("alreadyHaveAccount")}</span>{" "}
                 <Link
-                  href="/login"
+                  href={`/login${nextQuery}`}
                   className="font-semibold text-brick hover:text-ink hover:underline underline-offset-2 transition-colors"
                 >
                   {t("loginHere")}

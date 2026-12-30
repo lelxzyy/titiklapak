@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import {
+  checkPersistentRateLimit,
+  hitPersistentRateLimit,
+} from "@/lib/rate-limit";
+import {
+  asStrictString,
   isSafeImageUrl,
   isValidObjectId,
   parseSafeJsonObject,
@@ -19,6 +24,16 @@ export async function PATCH(
         { status: 401 }
       );
     }
+
+    const rateKey = `products:mutate:${user.id}`;
+    const rl = await checkPersistentRateLimit(rateKey, 60);
+    if (rl.limited) {
+      return NextResponse.json(
+        { error: "Terlalu banyak perubahan produk. Tunggu sebentar ya." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+    await hitPersistentRateLimit(rateKey, 5 * 60_000, 60);
 
     const { id } = await context.params;
     if (!isValidObjectId(id)) {
@@ -44,39 +59,58 @@ export async function PATCH(
       );
     }
 
-    const parsed = await parseSafeJsonObject(req, 8_192);
+    const parsed = await parseSafeJsonObject(req, 260_000);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }
     const body = parsed.data;
 
-    const nextName =
-      body.name !== undefined ? String(body.name).trim() : undefined;
-    if (nextName !== undefined && (nextName.length < 2 || nextName.length > 80)) {
-      return NextResponse.json(
-        { error: "Nama produk harus 2–80 karakter." },
-        { status: 400 }
-      );
+    let nextName: string | undefined;
+    if (body.name !== undefined) {
+      const v = asStrictString(body.name);
+      if (v === null) {
+        return NextResponse.json(
+          { error: "Nama produk tidak valid." },
+          { status: 400 }
+        );
+      }
+      nextName = v.trim();
+      if (nextName.length < 2 || nextName.length > 80) {
+        return NextResponse.json(
+          { error: "Nama produk harus 2–80 karakter." },
+          { status: 400 }
+        );
+      }
     }
 
-    const nextDesc =
-      body.description !== undefined
-        ? String(body.description).trim()
-        : undefined;
-    if (nextDesc !== undefined && nextDesc.length > 300) {
-      return NextResponse.json(
-        { error: "Deskripsi produk maksimal 300 karakter." },
-        { status: 400 }
-      );
+    let nextDesc: string | undefined;
+    if (body.description !== undefined) {
+      const v = asStrictString(body.description);
+      if (v === null) {
+        return NextResponse.json(
+          { error: "Deskripsi produk tidak valid." },
+          { status: 400 }
+        );
+      }
+      nextDesc = v.trim();
+      if (nextDesc.length > 300) {
+        return NextResponse.json(
+          { error: "Deskripsi produk maksimal 300 karakter." },
+          { status: 400 }
+        );
+      }
     }
 
-    const nextImage =
-      body.image !== undefined ? String(body.image).trim() : undefined;
-    if (nextImage !== undefined && !isSafeImageUrl(nextImage)) {
-      return NextResponse.json(
-        { error: "URL gambar produk tidak valid." },
-        { status: 400 }
-      );
+    let nextImage: string | undefined;
+    if (body.image !== undefined) {
+      const v = asStrictString(body.image);
+      if (v === null || !isSafeImageUrl(v.trim())) {
+        return NextResponse.json(
+          { error: "URL gambar produk tidak valid." },
+          { status: 400 }
+        );
+      }
+      nextImage = v.trim();
     }
 
     let nextPrice: number | undefined;
@@ -103,19 +137,16 @@ export async function PATCH(
       nextQty = Math.round(q);
     }
 
-    let nextStatus =
-      body.stockStatus !== undefined
-        ? String(body.stockStatus)
-        : existing.stockStatus;
-
-    if (
-      body.stockStatus !== undefined &&
-      !["AVAILABLE", "LIMITED_STOCK", "SOLD_OUT"].includes(nextStatus)
-    ) {
-      return NextResponse.json(
-        { error: "Status stok tidak valid." },
-        { status: 400 }
-      );
+    let nextStatus = existing.stockStatus;
+    if (body.stockStatus !== undefined) {
+      const v = asStrictString(body.stockStatus)?.trim() ?? "";
+      if (!["AVAILABLE", "LIMITED_STOCK", "SOLD_OUT"].includes(v)) {
+        return NextResponse.json(
+          { error: "Status stok tidak valid." },
+          { status: 400 }
+        );
+      }
+      nextStatus = v;
     }
 
     if (body.stockQty !== undefined && body.stockStatus === undefined) {
@@ -145,6 +176,12 @@ export async function PATCH(
 
     return NextResponse.json({ product });
   } catch (err) {
+    if ((err as { code?: string })?.code === "P2025") {
+      return NextResponse.json(
+        { error: "Produk tidak ditemukan." },
+        { status: 404 }
+      );
+    }
     console.error("PATCH /api/products/[id] error:", err);
     return NextResponse.json(
       { error: "Gagal memperbarui produk." },
@@ -165,6 +202,17 @@ export async function DELETE(
         { status: 401 }
       );
     }
+
+    const rateKey = `products:mutate:${user.id}`;
+    const rl = await checkPersistentRateLimit(rateKey, 60);
+    if (rl.limited) {
+      return NextResponse.json(
+        { error: "Terlalu banyak perubahan produk. Tunggu sebentar ya." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+    await hitPersistentRateLimit(rateKey, 5 * 60_000, 60);
+
     const { id } = await context.params;
     if (!isValidObjectId(id)) {
       return NextResponse.json(
@@ -191,6 +239,12 @@ export async function DELETE(
     await prisma.product.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (err) {
+    if ((err as { code?: string })?.code === "P2025") {
+      return NextResponse.json(
+        { error: "Produk tidak ditemukan." },
+        { status: 404 }
+      );
+    }
     console.error("DELETE /api/products/[id] error:", err);
     return NextResponse.json(
       { error: "Gagal menghapus produk." },

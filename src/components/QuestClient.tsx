@@ -20,7 +20,7 @@ import {
 import { useLanguage } from "@/lib/i18n";
 import { getLocationMeta } from "@/lib/locations-meta";
 import { formatIDR } from "@/lib/stand-status";
-import { safeImageSrc } from "@/lib/validators";
+import { isDataImageUrl, safeImageSrc } from "@/lib/validators";
 import {
   formatMetersLabel,
   MAX_STAMP_RADIUS_METERS,
@@ -37,7 +37,7 @@ import {
 import { claimQuestStamp } from "@/lib/quest-claim";
 import { QuestReelStudio } from "./QuestReelStudio";
 
-const MISSION_STORAGE_KEY = "titik_lapak_daily_mission_v2";
+const MISSION_STORAGE_PREFIX = "titik_lapak_daily_mission_v2";
 
 interface ServerStamp {
   id: string;
@@ -59,9 +59,13 @@ interface LiveCoords {
   accuracy: number;
 }
 
-function readStoredMission(): StoredMission | null {
+function getMissionStorageKey(userId: string): string {
+  return `${MISSION_STORAGE_PREFIX}:${userId}`;
+}
+
+function readStoredMission(userId: string): StoredMission | null {
   try {
-    const raw = localStorage.getItem(MISSION_STORAGE_KEY);
+    const raw = localStorage.getItem(getMissionStorageKey(userId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredMission;
     if (
@@ -78,9 +82,9 @@ function readStoredMission(): StoredMission | null {
   return null;
 }
 
-function saveStoredMission(mission: StoredMission) {
+function saveStoredMission(userId: string, mission: StoredMission) {
   try {
-    localStorage.setItem(MISSION_STORAGE_KEY, JSON.stringify(mission));
+    localStorage.setItem(getMissionStorageKey(userId), JSON.stringify(mission));
   } catch {
     // ignore storage quota
   }
@@ -90,11 +94,13 @@ export function QuestClient({
   locations = [],
   stands = [],
   serverStamps = [],
+  userId,
   userName,
 }: {
   locations?: QuestLocationOption[];
   stands?: QuestStandOption[];
   serverStamps?: ServerStamp[];
+  userId: string;
   userName: string;
 }) {
   const { lang, categoryName } = useLanguage();
@@ -138,7 +144,7 @@ export function QuestClient({
   const initMissionForLocation = useCallback(
     (locSlug: string, forceNew = false) => {
       const todayKey = getTodayMissionDateKey();
-      const stored = readStoredMission();
+      const stored = readStoredMission(userId);
 
       if (
         !forceNew &&
@@ -160,13 +166,13 @@ export function QuestClient({
       );
       const codes = picked.map((s) => s.code);
       setMissionCodes(codes);
-      saveStoredMission({
+      saveStoredMission(userId, {
         dateKey: todayKey,
         locationSlug: locSlug,
         standCodes: codes,
       });
     },
-    [stands, standByCode]
+    [stands, standByCode, userId]
   );
 
   const handlePositionUpdate = useCallback(
@@ -678,6 +684,7 @@ export function QuestClient({
                       src={safeImageSrc(stand.image)}
                       alt={stand.name}
                       fill
+                      unoptimized={isDataImageUrl(safeImageSrc(stand.image))}
                       sizes="96px"
                       className="object-cover"
                     />
@@ -687,16 +694,23 @@ export function QuestClient({
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-black uppercase tracking-wider text-brick">
                         {stand.code} · {stand.zoneCode}
                       </span>
-                      {isStamped && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-leaf text-white px-2.5 py-0.5 text-[10px] font-black uppercase shrink-0">
-                          <CheckCircle2 className="w-3 h-3" />
-                          {isEn ? "STAMPED" : "TERKLAIM"}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {stand.isSample && (
+                          <span className="inline-flex items-center rounded-full bg-paper-2 text-ink-2 border border-ink/30 px-2 py-0.5 text-[10px] font-bold">
+                            {isEn ? "Sample data" : "Data contoh"}
+                          </span>
+                        )}
+                        {isStamped && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-leaf text-white px-2.5 py-0.5 text-[10px] font-black uppercase shrink-0">
+                            <CheckCircle2 className="w-3 h-3" />
+                            {isEn ? "STAMPED" : "TERKLAIM"}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <h4 className="font-display text-base sm:text-lg font-black text-ink leading-snug line-clamp-2">

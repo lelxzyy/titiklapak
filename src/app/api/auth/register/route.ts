@@ -17,6 +17,7 @@ import {
   isSafePersonName,
   isSafePhoneInput,
   isValidEmailStrict,
+  isValidMerchantWhatsApp,
   parseSafeJsonObject,
 } from "@/lib/validators";
 
@@ -135,22 +136,6 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!isSafePhoneInput(body.phone)) {
-      return NextResponse.json(
-        {
-          error:
-            lang === "en"
-              ? "Invalid WhatsApp number format."
-              : "Format nomor WhatsApp tidak valid.",
-        },
-        { status: 400 }
-      );
-    }
-    const rawPhone = typeof body.phone === "string" ? body.phone.trim() : "";
-    const phone = rawPhone
-      ? rawPhone.replace(/[^0-9+\-\s()]/g, "").slice(0, 20)
-      : null;
-
     // Hanya izinkan VISITOR atau MERCHANT — tidak pernah menerima ADMIN dari request publik
     const rawRole = asStrictString(body.role);
     const requestedRole = (rawRole ?? "MERCHANT").trim().toUpperCase();
@@ -166,6 +151,47 @@ export async function POST(req: Request) {
       );
     }
     const role: SessionUser["role"] = requestedRole;
+
+    // WhatsApp WAJIB untuk akun Pedagang UMKM (untuk verifikasi booth & koordinasi)
+    const rawPhone = typeof body.phone === "string" ? body.phone.trim() : "";
+    if (role === "MERCHANT") {
+      if (!rawPhone) {
+        return NextResponse.json(
+          {
+            error:
+              lang === "en"
+                ? "WhatsApp number is required for merchant accounts."
+                : "Nomor WhatsApp wajib diisi untuk akun pedagang.",
+          },
+          { status: 400 }
+        );
+      }
+      if (!isValidMerchantWhatsApp(rawPhone)) {
+        return NextResponse.json(
+          {
+            error:
+              lang === "en"
+                ? "Please enter a valid WhatsApp number (9–15 digits)."
+                : "Masukkan nomor WhatsApp aktif yang valid (9–15 digit).",
+          },
+          { status: 400 }
+        );
+      }
+    } else if (!isSafePhoneInput(body.phone)) {
+      return NextResponse.json(
+        {
+          error:
+            lang === "en"
+              ? "Invalid WhatsApp number format."
+              : "Format nomor WhatsApp tidak valid.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const phone = rawPhone
+      ? rawPhone.replace(/[^0-9+\-\s()]/g, "").slice(0, 20)
+      : null;
 
     if (password.length < 6 || password.length > 128) {
       return NextResponse.json(

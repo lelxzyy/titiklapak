@@ -27,6 +27,23 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [nextQuery, setNextQuery] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const safeNext = sanitizeSafeNextPath(
+        new URLSearchParams(window.location.search).get("next")
+      );
+      if (safeNext) {
+        setNextQuery(`?next=${encodeURIComponent(safeNext)}`);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (cooldownSec <= 0) return;
@@ -235,7 +252,7 @@ export default function LoginPage() {
               <p className="text-center text-xs sm:text-sm text-ink-2 pt-2 whitespace-nowrap">
                 <span>{t("noAccountYet")}</span>{" "}
                 <Link
-                  href="/register"
+                  href={`/register${nextQuery}`}
                   className="font-semibold text-brick hover:text-ink hover:underline underline-offset-2 transition-colors"
                 >
                   {t("registerHere")}

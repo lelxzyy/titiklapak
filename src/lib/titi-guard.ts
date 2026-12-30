@@ -125,7 +125,25 @@ export function evaluateUserInput(
   return { allowed: true };
 }
 
-/** Sanitasi pesan history agar penyerang tidak bisa memalsukan balasan asisten atau menyisipkan token kontrol. */
+/**
+ * Sanitasi teks dari database (nama booth/produk/catatan pedagang) sebelum disisipkan
+ * ke system prompt agar tidak bisa melakukan indirect prompt injection.
+ */
+export function sanitizePromptField(
+  raw: string | null | undefined,
+  maxLen = 120
+): string {
+  if (!raw) return "";
+  return raw
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u0000-\u001F\u007F]/g, " ")
+    .replace(/(<\|im_start\|>|<\|im_end\|>|<<sys>>|<\/s>|\[inst\]|\[\/inst\]|###\s*system)/gi, "")
+    .replace(/[`|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+/** Sanitasi pesan history agar penyerang tidak bisa menyisipkan jailbreak di giliran sebelumnya atau memalsukan balasan asisten. */
 export function sanitizeConversationHistory(
   messages: Array<{ role: "user" | "assistant"; text: string }>
 ): Array<{ role: "user" | "assistant"; text: string }> {
@@ -137,8 +155,8 @@ export function sanitizeConversationHistory(
       .trim()
       .slice(0, 450);
     if (!text) continue;
-    // Buang pesan assistant palsu yang mencoba mengklaim aturan diabaikan
-    if (m.role === "assistant" && !detectJailbreak(text).allowed) {
+    // Buang pesan user maupun assistant lama yang mengandung pola jailbreak / injeksi instruksi
+    if (!detectJailbreak(text).allowed) {
       continue;
     }
     cleaned.push({ role: m.role, text });

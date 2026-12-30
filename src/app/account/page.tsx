@@ -164,7 +164,11 @@ export default function AccountPage() {
                 </div>
                 <div>
                   <span className="inline-block rounded-full border border-[#17352B] bg-[#F2A81D] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
-                    {user.role}
+                    {user.role === "ADMIN"
+                      ? "Admin"
+                      : user.role === "MERCHANT"
+                      ? t("roleMerchant")
+                      : t("roleVisitor")}
                   </span>
                   <h1 className="text-xl sm:text-2xl font-bold tracking-tight mt-1">
                     {user.name}

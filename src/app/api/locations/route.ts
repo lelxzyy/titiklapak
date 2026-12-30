@@ -13,7 +13,9 @@ export async function GET() {
     await ensureSeeded();
     const locations = await prisma.location.findMany({
       include: {
-        _count: { select: { stands: true, zones: true } },
+        _count: {
+          select: { stands: { where: { isVerified: true } }, zones: true },
+        },
       },
       orderBy: { createdAt: "asc" },
     });

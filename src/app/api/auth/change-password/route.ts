@@ -39,20 +39,28 @@ export async function POST(req: Request) {
 
     const ip = getClientIp(req);
     const rateKey = `change-pw:${session.id}:${ip}`;
-    const check = await checkPersistentRateLimit(rateKey, CHANGE_PW_LIMIT);
-    if (check.limited) {
-      const wait = formatRetryDuration(check.retryAfterSeconds, lang);
+    const userRateKey = `change-pw:user:${session.id}`;
+    const [check, userCheck] = await Promise.all([
+      checkPersistentRateLimit(rateKey, CHANGE_PW_LIMIT),
+      checkPersistentRateLimit(userRateKey, CHANGE_PW_LIMIT),
+    ]);
+    if (check.limited || userCheck.limited) {
+      const retryAfterSeconds = Math.max(
+        check.retryAfterSeconds,
+        userCheck.retryAfterSeconds
+      );
+      const wait = formatRetryDuration(retryAfterSeconds, lang);
       return NextResponse.json(
         {
           error:
             lang === "en"
               ? `Too many password change attempts. Try again in ${wait}.`
               : `Terlalu banyak percobaan ganti password. Coba lagi dalam ${wait}.`,
-          retryAfterSeconds: check.retryAfterSeconds,
+          retryAfterSeconds,
         },
         {
           status: 429,
-          headers: { "Retry-After": String(check.retryAfterSeconds) },
+          headers: { "Retry-After": String(retryAfterSeconds) },
         }
       );
     }
@@ -90,7 +98,10 @@ export async function POST(req: Request) {
     }
 
     if (!verifyPassword(currentPassword, dbUser.passwordHash)) {
-      await hitPersistentRateLimit(rateKey, CHANGE_PW_WINDOW_MS, CHANGE_PW_LIMIT);
+      await Promise.all([
+        hitPersistentRateLimit(rateKey, CHANGE_PW_WINDOW_MS, CHANGE_PW_LIMIT),
+        hitPersistentRateLimit(userRateKey, CHANGE_PW_WINDOW_MS, CHANGE_PW_LIMIT),
+      ]);
       return NextResponse.json(
         {
           error:

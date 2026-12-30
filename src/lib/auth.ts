@@ -77,7 +77,8 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 
 export async function signToken(
   payload: SessionUser,
-  passwordHash?: string
+  passwordHash?: string,
+  expiresIn: string = "7d"
 ): Promise<string> {
   const claims: Record<string, unknown> = {
     id: payload.id,
@@ -92,7 +93,7 @@ export async function signToken(
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime(expiresIn)
     .sign(resolveJwtSecretBytes());
 }
 
@@ -143,8 +144,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     });
     if (!dbUser) return null;
 
-    // Jika token menyertakan sidik passwordHash dan password sudah diganti -> tolak sesi lama
-    if (claims.ph && claims.ph !== passwordHashFingerprint(dbUser.passwordHash)) {
+    // Fail-closed: token wajib memiliki sidik passwordHash yang cocok agar password rotation selalu mencabut sesi lama
+    if (!claims.ph || claims.ph !== passwordHashFingerprint(dbUser.passwordHash)) {
       return null;
     }
 

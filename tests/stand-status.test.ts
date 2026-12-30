@@ -3,7 +3,9 @@ import { test } from "node:test";
 import {
   computeStandStatus,
   formatIDR,
+  formatOpenDaysSelection,
   formatRelativeTime,
+  parseOpenDays,
 } from "../src/lib/stand-status";
 
 const DAY_EN = [
@@ -84,4 +86,33 @@ test("formatRelativeTime berbahasa Indonesia", () => {
     formatRelativeTime(new Date(Date.now() - 3 * 60 * 60 * 1000)),
     "3 jam lalu"
   );
+});
+
+test("parseOpenDays menolak teks ngawur seperti 'zzz' dan tidak lagi menganggap buka setiap hari", () => {
+  assert.equal(parseOpenDays("zzz").valid, false);
+  assert.equal(parseOpenDays("").valid, false);
+  assert.equal(parseOpenDays("Sunday, zzz").valid, false);
+
+  const weekend = parseOpenDays("Sabtu, Minggu");
+  assert.equal(weekend.valid, true);
+  assert.deepEqual(weekend.days, [0, 6]);
+  assert.equal(weekend.normalized, "Sunday, Saturday");
+
+  const daily = parseOpenDays("Setiap hari");
+  assert.equal(daily.valid, true);
+  assert.equal(daily.isDaily, true);
+  assert.equal(daily.normalized, "Every day");
+
+  assert.equal(formatOpenDaysSelection([0, 6]), "Sunday, Saturday");
+  assert.equal(formatOpenDaysSelection([0, 1, 2, 3, 4, 5, 6]), "Every day");
+
+  const bogusStand = computeStandStatus({
+    ...base,
+    manualStatus: "OPEN",
+    openDays: "zzz",
+    openTime: "00:00",
+    closeTime: "23:59",
+  });
+  assert.equal(bogusStand.status, "CLOSED");
+  assert.equal(bogusStand.isOpenNow, false);
 });

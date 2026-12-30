@@ -57,12 +57,19 @@ export async function PATCH(
       nextRole = candidate;
     }
 
+    if (body.isVerified !== undefined && typeof body.isVerified !== "boolean") {
+      return NextResponse.json(
+        { error: "Nilai isVerified harus berupa boolean." },
+        { status: 400 }
+      );
+    }
+
     const updated = await prisma.user.update({
       where: { id },
       data: {
         ...(nextRole !== undefined ? { role: nextRole } : {}),
-        ...(body.isVerified !== undefined
-          ? { isVerified: Boolean(body.isVerified) }
+        ...(typeof body.isVerified === "boolean"
+          ? { isVerified: body.isVerified }
           : {}),
       },
       select: {
@@ -76,6 +83,12 @@ export async function PATCH(
     });
     return NextResponse.json({ user: updated });
   } catch (err) {
+    if ((err as { code?: string })?.code === "P2025") {
+      return NextResponse.json(
+        { error: "Pengguna tidak ditemukan." },
+        { status: 404 }
+      );
+    }
     console.error("PATCH /api/admin/users/[id] error:", err);
     return NextResponse.json(
       { error: "Gagal memperbarui data pengguna." },

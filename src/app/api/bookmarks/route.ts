@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { computeStandStatus } from "@/lib/stand-status";
+import {
+  checkPersistentRateLimit,
+  hitPersistentRateLimit,
+} from "@/lib/rate-limit";
 import { isValidObjectId, parseSafeJsonObject } from "@/lib/validators";
 
 export async function GET() {
@@ -21,7 +25,16 @@ export async function GET() {
             category: true,
             zone: true,
             location: true,
-            products: { orderBy: { price: "asc" } },
+            products: {
+              select: {
+                id: true,
+                name: true,
+                price: true,
+                stockQty: true,
+                stockStatus: true,
+              },
+              orderBy: { price: "asc" },
+            },
           },
         },
       },
@@ -66,6 +79,16 @@ export async function POST(req: Request) {
         { status: 401 }
       );
     }
+
+    const rateKey = `bookmarks:mutate:${user.id}`;
+    const rl = await checkPersistentRateLimit(rateKey, 60);
+    if (rl.limited) {
+      return NextResponse.json(
+        { error: "Terlalu banyak permintaan simpan/hapus booth. Coba lagi sebentar." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+    await hitPersistentRateLimit(rateKey, 5 * 60_000, 60);
 
     await ensureSeeded();
 

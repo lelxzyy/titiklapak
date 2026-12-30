@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Dices, Navigation, Sparkles, Store } from "lucide-react";
 import { formatIDR } from "@/lib/stand-status";
-import { safeImageSrc } from "@/lib/validators";
+import { isDataImageUrl, safeImageSrc } from "@/lib/validators";
 import { useLanguage } from "@/lib/i18n";
 import { StandStatusBadge } from "./StatusBadge";
 
@@ -17,6 +17,7 @@ export interface SpinStandItem {
   zone: { code: string; name: string };
   location?: { slug: string; name: string } | null;
   minPrice?: number | null;
+  isSample?: boolean | null;
   computedStatus: {
     status: string;
     isOpenNow: boolean;
@@ -36,6 +37,12 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
   const [currentIdx, setCurrentIdx] = useState<number>(0);
   const [hasSpun, setHasSpun] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const selected = openStands[currentIdx] ?? null;
 
@@ -93,6 +100,7 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
               src={safeImageSrc(selected.image)}
               alt={selected.name}
               fill
+              unoptimized={isDataImageUrl(safeImageSrc(selected.image))}
               sizes="96px"
               className="object-cover"
             />
@@ -103,6 +111,11 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
                 {selected.code}
               </span>
               <StandStatusBadge status={selected.computedStatus.status} compact />
+              {selected.isSample && (
+                <span className="inline-flex items-center rounded-full bg-paper-2 text-ink-2 border border-ink/25 px-2 py-0.5 text-[10px] font-bold">
+                  {isEn ? "Sample data" : "Data contoh"}
+                </span>
+              )}
             </div>
             <p className="text-sm sm:text-base font-black text-ink truncate">
               {selected.name}

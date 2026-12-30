@@ -43,7 +43,7 @@ interface AdminOverview {
     visitCount: number;
     lat: number;
     lng: number;
-    category: { name: string };
+    category: { name: string; slug: string };
     zone: { code: string; name: string };
     computedStatus: { status: string; updatedAgo: string };
   }>;
@@ -100,7 +100,7 @@ interface AdminOverview {
 type AdminTab = "stands" | "users" | "categories" | "map";
 
 export default function AdminDashboardPage() {
-  const { t } = useLanguage();
+  const { t, lang, categoryName } = useLanguage();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -394,8 +394,8 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
               {t("aTotalStands")}
             </span>
@@ -404,7 +404,7 @@ export default function AdminDashboardPage() {
               {t("aOpenNow", { n: data.stats.openStands })}
             </span>
           </div>
-          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+          <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
               {t("aTotalProducts")}
             </span>
@@ -413,7 +413,7 @@ export default function AdminDashboardPage() {
               {t("aSoldOut", { n: data.stats.soldOutProducts })}
             </span>
           </div>
-          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+          <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
               {t("aRegisteredMerchants")}
             </span>
@@ -422,7 +422,7 @@ export default function AdminDashboardPage() {
               {t("aNeedVerification", { n: data.stats.unverifiedStands })}
             </span>
           </div>
-          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
+          <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
               {t("aTotalVisits")}
             </span>
@@ -465,7 +465,7 @@ export default function AdminDashboardPage() {
 
         {/* TAB 1: STANDS & MONITORING */}
         {tab === "stands" && (
-          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
+          <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
@@ -489,11 +489,11 @@ export default function AdminDashboardPage() {
                     <td className="p-3">
                       <p className="font-extrabold uppercase">{stand.name}</p>
                       <p className="text-[11px] text-[#17352B]/65">
-                        {stand.ownerName} · {stand.category.name}
+                        {stand.ownerName} · {categoryName(stand.category.slug, stand.category.name)}
                       </p>
                     </td>
                     <td className="p-3 font-bold">{stand.zone.code}</td>
-                    <td className="p-3">
+                    <td className="p-3 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <StandStatusBadge
                           status={stand.computedStatus.status}
@@ -507,7 +507,7 @@ export default function AdminDashboardPage() {
                             })
                           }
                           aria-label={t("aManualStatus", { code: stand.code })}
-                          className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2 py-1 text-[10px] font-bold cursor-pointer"
+                          className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2.5 pr-7 py-1 text-[10px] font-bold cursor-pointer"
                         >
                           <option value="OPEN">{t("aOptOpen")}</option>
                           <option value="CLOSED">{t("aOptClosed")}</option>
@@ -517,7 +517,7 @@ export default function AdminDashboardPage() {
                         </select>
                       </div>
                     </td>
-                    <td className="p-3">
+                    <td className="p-3 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() =>
@@ -535,7 +535,7 @@ export default function AdminDashboardPage() {
                         {stand.isFeatured ? t("aFeatured") : t("aRegular")}
                       </button>
                     </td>
-                    <td className="p-3">
+                    <td className="p-3 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() =>
@@ -564,12 +564,20 @@ export default function AdminDashboardPage() {
                         {stand.isSample ? t("sampleBoothBadge") : t("aRealData")}
                       </button>
                     </td>
-                    <td className="p-3 text-right">
+                    <td className="p-3 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => deleteStand(stand.code)}
-                        aria-label={`Hapus booth ${stand.code}`}
-                        title={`Hapus booth ${stand.code}`}
+                        aria-label={
+                          lang === "en"
+                            ? `Delete booth ${stand.code}`
+                            : `Hapus booth ${stand.code}`
+                        }
+                        title={
+                          lang === "en"
+                            ? `Delete booth ${stand.code}`
+                            : `Hapus booth ${stand.code}`
+                        }
                         className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -584,7 +592,7 @@ export default function AdminDashboardPage() {
 
         {/* TAB 2: USERS & VERIFICATION */}
         {tab === "users" && (
-          <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
+          <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
@@ -602,17 +610,22 @@ export default function AdminDashboardPage() {
                     <td className="p-3 font-medium text-[#17352B]/75">
                       {u.email}
                     </td>
-                    <td className="p-3">
+                    <td className="p-3 whitespace-nowrap">
                       <select
                         value={u.role}
                         onChange={(e) =>
                           updateUser(u.id, { role: e.target.value })
                         }
-                        className="rounded-lg border border-[#17352B] bg-[#FBF3DF] px-2.5 py-1 text-[11px] font-bold uppercase"
+                        aria-label={`${t("aColRole")} ${u.name}`}
+                        className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2.5 pr-7 py-1 text-[11px] font-bold cursor-pointer"
                       >
-                        <option value="VISITOR">VISITOR</option>
-                        <option value="MERCHANT">MERCHANT</option>
-                        <option value="ADMIN">ADMIN</option>
+                        <option value="VISITOR">
+                          {lang === "en" ? "Visitor" : "Pengunjung"}
+                        </option>
+                        <option value="MERCHANT">
+                          {lang === "en" ? "Merchant" : "Pedagang"}
+                        </option>
+                        <option value="ADMIN">Admin</option>
                       </select>
                     </td>
                     <td className="p-3 font-bold">{u._count.stands} {t("dStandWord")}</td>
@@ -641,7 +654,7 @@ export default function AdminDashboardPage() {
         {/* TAB 3: CATEGORIES & PRODUCT STOCK */}
         {tab === "categories" && (
           <div className="space-y-6">
-            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
               <h2 className="text-base font-black uppercase">
                 {t("aCategoryMgmt", { n: data.categories.length })}
               </h2>
@@ -652,6 +665,7 @@ export default function AdminDashboardPage() {
                 <input
                   type="text"
                   required
+                  aria-label={t("aNewCategoryPlaceholder")}
                   placeholder={t("aNewCategoryPlaceholder")}
                   value={newCat.name}
                   onChange={(e) =>
@@ -671,10 +685,12 @@ export default function AdminDashboardPage() {
                 {data.categories.map((c) => (
                   <div
                     key={c.id}
-                    className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-2"
+                    className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-2"
                   >
                     <div>
-                      <p className="text-xs font-black uppercase">{c.name}</p>
+                      <p className="text-xs font-black uppercase">
+                        {categoryName(c.slug, c.name)}
+                      </p>
                       <p className="text-[10px] font-semibold text-[#17352B]/65">
                         {c._count.stands} {t("dStandWord")}
                       </p>
@@ -683,8 +699,16 @@ export default function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={() => deleteCategory(c.id)}
-                        aria-label={`Hapus kategori ${c.name}`}
-                        title={`Hapus kategori ${c.name}`}
+                        aria-label={
+                          lang === "en"
+                            ? `Delete category ${c.name}`
+                            : `Hapus kategori ${c.name}`
+                        }
+                        title={
+                          lang === "en"
+                            ? `Delete category ${c.name}`
+                            : `Hapus kategori ${c.name}`
+                        }
                         className="p-1.5 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -695,7 +719,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-3">
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-3">
               <h2 className="text-base font-black uppercase">
                 {t("aProductStockMonitoring", { n: data.products.length })}
               </h2>
@@ -703,7 +727,7 @@ export default function AdminDashboardPage() {
                 {data.products.slice(0, 18).map((p) => (
                   <div
                     key={p.id}
-                    className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-2"
+                    className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <p className="text-[10px] font-black text-[#C7432B]">
@@ -725,7 +749,7 @@ export default function AdminDashboardPage() {
         {/* TAB 4: ZONES & MAP BOUNDARY */}
         {tab === "map" && (
           <div className="space-y-6">
-            <div className="bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
               <h2 className="text-base font-black uppercase">
                 {t("aAreas", { n: data.locations?.length ?? 0 })}
               </h2>
@@ -736,6 +760,7 @@ export default function AdminDashboardPage() {
                 <input
                   type="text"
                   required
+                  aria-label={t("aAreaNamePlaceholder")}
                   placeholder={t("aAreaNamePlaceholder")}
                   value={newLoc.name}
                   onChange={(e) =>
@@ -746,6 +771,7 @@ export default function AdminDashboardPage() {
                 <input
                   type="text"
                   required
+                  aria-label={t("aCity")}
                   placeholder={t("aCity")}
                   value={newLoc.city}
                   onChange={(e) =>
@@ -757,6 +783,7 @@ export default function AdminDashboardPage() {
                   type="number"
                   step="any"
                   required
+                  aria-label={t("aCenterLat")}
                   placeholder={t("aCenterLat")}
                   value={newLoc.centerLat}
                   onChange={(e) =>
@@ -768,6 +795,7 @@ export default function AdminDashboardPage() {
                   type="number"
                   step="any"
                   required
+                  aria-label={t("aCenterLng")}
                   placeholder={t("aCenterLng")}
                   value={newLoc.centerLng}
                   onChange={(e) =>
@@ -787,7 +815,7 @@ export default function AdminDashboardPage() {
                 {(data.locations ?? []).map((loc) => (
                   <div
                     key={loc.id}
-                    className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3"
+                    className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3"
                   >
                     <p className="text-[10px] font-extrabold uppercase text-[#C7432B]">
                       {loc.city}
@@ -817,7 +845,7 @@ export default function AdminDashboardPage() {
 
             <form
               onSubmit={saveBoundary}
-              className="lg:col-span-5 bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4"
+              className="lg:col-span-5 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4"
             >
               <h2 className="text-base font-black uppercase">
                 {t("aBoundaryTitle")}
@@ -873,7 +901,7 @@ function ZoneEditorRow({
   const [color, setColor] = useState(zone.color);
 
   return (
-    <div className="bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3.5 space-y-2">
+    <div className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3.5 space-y-2">
       <div className="flex items-center justify-between text-xs font-black">
         <span>{zone.code}</span>
         <span>{zone._count.stands} {t("dStandWord")}</span>
@@ -881,12 +909,14 @@ function ZoneEditorRow({
       <div className="flex flex-col sm:flex-row gap-2">
         <input
           type="text"
+          aria-label={`${zone.code} name`}
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="flex-1 h-9 px-3 rounded-lg border border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
         />
         <input
           type="color"
+          aria-label={`${zone.code} color`}
           value={color}
           onChange={(e) => setColor(e.target.value)}
           className="h-9 w-12 rounded-lg border border-[#17352B] bg-[#FFFDF7] p-1 cursor-pointer"

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { parseOpenDays } from "@/lib/stand-status";
 import { haversineMeters, validateOperatingHours } from "@/lib/validators";
 
 /**
@@ -104,6 +105,148 @@ export const CANONICAL_STAND_COORDS: Record<string, [number, number]> = {
   "DNG-B05": [-7.71828, 110.354472],
 };
 
+/** 6 foto generik lama yang dulu dipakai ulang oleh seluruh 66 booth contoh. */
+export const LEGACY_GENERIC_IMAGES = new Set<string>([
+  "/images/bakso-bakar.jpg",
+  "/images/dimsum-mentai.jpg",
+  "/images/es-teh-jumbo.jpg",
+  "/images/handmade-craft.jpg",
+  "/images/snacks-jajanan.jpg",
+  "/images/thrift-fashion.jpg",
+]);
+
+/** Pemetaan foto spesifik (17 foto beragam) per kode booth contoh agar cocok dengan menu aslinya. */
+export const CANONICAL_SAMPLE_STAND_IMAGES: Record<string, string> = {
+  // Sunmor UGM
+  "SM-B012": "/images/es-teh-jumbo.jpg",
+  "SM-A001": "/images/bakso-bakar.jpg",
+  "SM-A004": "/images/dimsum-mentai.jpg",
+  "SM-C003": "/images/thrift-fashion.jpg",
+  "SM-D005": "/images/handmade-craft.jpg",
+  "SM-D002": "/images/snacks-jajanan.jpg",
+  "SM-B008": "/images/kopi-susu-aren.webp",
+  "SM-A007": "/images/sate-taichan.webp",
+  "SM-C009": "/images/kacamata-topi-sport.webp",
+  "SM-B015": "/images/cireng-gorengan.webp",
+  "SM-D011": "/images/handmade-craft.jpg",
+  "SM-A010": "/images/soto-jogja.webp",
+  "SM-B019": "/images/jus-buah-jeruk.webp",
+  "SM-C014": "/images/batik-busana.webp",
+  "SM-C018": "/images/gyoza-takoyaki.webp",
+  "SM-D016": "/images/snacks-jajanan.jpg",
+  // Sunmor Stadion Maguwoharjo
+  "MGW-A01": "/images/soto-jogja.webp",
+  "MGW-A02": "/images/es-dawet-degan.webp",
+  "MGW-A03": "/images/sate-taichan.webp",
+  "MGW-A04": "/images/kacamata-topi-sport.webp",
+  "MGW-B01": "/images/thrift-fashion.jpg",
+  "MGW-B02": "/images/snacks-jajanan.jpg",
+  "MGW-B03": "/images/es-dawet-degan.webp",
+  "MGW-B04": "/images/bakso-bakar.jpg",
+  "MGW-C01": "/images/dimsum-mentai.jpg",
+  "MGW-C02": "/images/kopi-susu-aren.webp",
+  "MGW-C03": "/images/bubur-ayam.webp",
+  "MGW-C04": "/images/kerajinan-bambu-kulit.webp",
+  // Sunmor SSA Bantul
+  "SSA-A01": "/images/soto-jogja.webp",
+  "SSA-A02": "/images/snacks-jajanan.jpg",
+  "SSA-A03": "/images/soto-jogja.webp",
+  "SSA-A04": "/images/es-teh-jumbo.jpg",
+  "SSA-A05": "/images/thrift-fashion.jpg",
+  "SSA-B01": "/images/es-dawet-degan.webp",
+  "SSA-B02": "/images/kerajinan-bambu-kulit.webp",
+  "SSA-B03": "/images/sate-taichan.webp",
+  "SSA-B04": "/images/snacks-jajanan.jpg",
+  "SSA-B05": "/images/handmade-craft.jpg",
+  // Jl. Jend. Sudirman (Bethesda)
+  "SDR-A01": "/images/kopi-susu-aren.webp",
+  "SDR-A02": "/images/snacks-jajanan.jpg",
+  "SDR-A03": "/images/jus-buah-jeruk.webp",
+  "SDR-A04": "/images/gyoza-takoyaki.webp",
+  "SDR-B01": "/images/bubur-ayam.webp",
+  "SDR-B02": "/images/kacamata-topi-sport.webp",
+  "SDR-B03": "/images/es-dawet-degan.webp",
+  "SDR-B04": "/images/handmade-craft.jpg",
+  // Malioboro – Titik Nol
+  "MLB-A01": "/images/kopi-susu-aren.webp",
+  "MLB-A02": "/images/batik-busana.webp",
+  "MLB-A03": "/images/cireng-gorengan.webp",
+  "MLB-A04": "/images/jus-buah-jeruk.webp",
+  "MLB-A05": "/images/kacamata-topi-sport.webp",
+  "MLB-B01": "/images/soto-jogja.webp",
+  "MLB-B02": "/images/kerajinan-bambu-kulit.webp",
+  "MLB-B03": "/images/bubur-ayam.webp",
+  "MLB-B04": "/images/kopi-susu-aren.webp",
+  "MLB-B05": "/images/batik-busana.webp",
+  // Sunmor Lapangan Pemda / Denggung
+  "DNG-A01": "/images/soto-jogja.webp",
+  "DNG-A02": "/images/cireng-gorengan.webp",
+  "DNG-A03": "/images/bubur-ayam.webp",
+  "DNG-A04": "/images/es-dawet-degan.webp",
+  "DNG-A05": "/images/kerajinan-bambu-kulit.webp",
+  "DNG-B01": "/images/kopi-susu-aren.webp",
+  "DNG-B02": "/images/batik-busana.webp",
+  "DNG-B03": "/images/sate-taichan.webp",
+  "DNG-B04": "/images/handmade-craft.jpg",
+  "DNG-B05": "/images/sate-taichan.webp",
+};
+
+/** Memilih foto produk contoh yang paling sesuai dengan nama produknya. */
+export function resolveSampleProductImage(
+  productName: string,
+  fallbackStandImage: string
+): string {
+  const n = productName.toLowerCase();
+  if (/\bsoto\b|\blontong sayur\b|\bpecel\b|\bgudeg\b/.test(n)) {
+    return "/images/soto-jogja.webp";
+  }
+  if (/\bsate\b|\bsosis bakar\b|\btelur gulung\b/.test(n)) {
+    return "/images/sate-taichan.webp";
+  }
+  if (/\bbubur\b|\bjenang\b|\bwedang ronde\b|\bnasi uduk\b/.test(n)) {
+    return "/images/bubur-ayam.webp";
+  }
+  if (/\bbakso\b|\bpentol\b/.test(n)) {
+    return "/images/bakso-bakar.jpg";
+  }
+  if (/\bdimsum\b|\bsiomay\b/.test(n)) {
+    return "/images/dimsum-mentai.jpg";
+  }
+  if (/\bgyoza\b|\btakoyaki\b|\bonigiri\b/.test(n)) {
+    return "/images/gyoza-takoyaki.webp";
+  }
+  if (/\bcireng\b|\btahu walik\b|\blumpia\b|\btahu petis\b|\bcilok\b/.test(n)) {
+    return "/images/cireng-gorengan.webp";
+  }
+  if (
+    /\bkopi\b|\bespresso\b|\bcold brew\b|\bamericano\b|\blatte\b|\bsusu murni\b/.test(
+      n
+    ) &&
+    !/\bmatcha\b/.test(n)
+  ) {
+    return "/images/kopi-susu-aren.webp";
+  }
+  if (/\bdawet\b|\bcendol\b|\bdegan\b|\bkelapa muda\b|\bmatcha\b|\bcincau\b/.test(n)) {
+    return "/images/es-dawet-degan.webp";
+  }
+  if (/\bjeruk\b|\bjus\b|\bjuice\b|\bkunyit\b|\bberas kencur\b|\blemon\b/.test(n)) {
+    return "/images/jus-buah-jeruk.webp";
+  }
+  if (/\bes teh\b|\bteh poci\b|\bteh tarik\b/.test(n)) {
+    return "/images/es-teh-jumbo.jpg";
+  }
+  if (/\bbatik\b|\bdaster\b|\bkaos\b|\bkemeja\b/.test(n)) {
+    return "/images/batik-busana.webp";
+  }
+  if (/\bkacamata\b|\btopi\b|\bbucket hat\b|\bsunglasses\b|\bkaus kaki\b/.test(n)) {
+    return "/images/kacamata-topi-sport.webp";
+  }
+  if (/\bbambu\b|\bkulit\b|\bpouch\b|\brajut\b|\banyaman\b/.test(n)) {
+    return "/images/kerajinan-bambu-kulit.webp";
+  }
+  return fallbackStandImage;
+}
+
 export function inferExpectedLocationSlug(standCode: string): string | null {
   const prefix = standCode.trim().toUpperCase().split("-")[0];
   return PREFIX_TO_LOCATION_SLUG[prefix] ?? null;
@@ -140,6 +283,7 @@ export interface ReconcileStandInput {
   zoneId: string;
   lat: number;
   lng: number;
+  openDays?: string;
   openTime: string;
   closeTime: string;
 }
@@ -152,6 +296,7 @@ export interface StandReconciliationPatch {
     zoneId?: string;
     lat?: number;
     lng?: number;
+    openDays?: string;
     openTime?: string;
     closeTime?: string;
   };
@@ -255,6 +400,15 @@ export function planStandReconciliations(
       );
     }
 
+    // 5. Perbaiki hari buka tidak valid (mis. data lama "zzz") ke jadwal Sunmor default ("Sunday")
+    if (
+      stand.openDays !== undefined &&
+      !parseOpenDays(stand.openDays).valid
+    ) {
+      data.openDays = "Sunday";
+      reasons.push(`openDays:${stand.openDays || "empty"}->Sunday`);
+    }
+
     if (reasons.length > 0) {
       patches.push({ id: stand.id, code: codeUpper, data, reasons });
     }
@@ -275,6 +429,57 @@ export async function labelSampleStands(prisma: PrismaClient): Promise<void> {
     },
     data: { isSample: true },
   });
+}
+
+/**
+ * Memperbarui foto 66 booth contoh & produknya yang masih memakai 6 foto generik lama
+ * ke 17 foto beragam sesuai jenis dagangan. Foto kustom pedagang/admin tidak pernah disentuh.
+ */
+export async function syncSampleStandImages(prisma: PrismaClient): Promise<number> {
+  const sampleStands = await prisma.stand.findMany({
+    where: {
+      code: { in: Object.keys(CANONICAL_SAMPLE_STAND_IMAGES) },
+      isSample: true,
+    },
+    select: {
+      id: true,
+      code: true,
+      image: true,
+      products: { select: { id: true, name: true, image: true } },
+    },
+  });
+
+  let updatedCount = 0;
+  for (const stand of sampleStands) {
+    const targetStandImg = CANONICAL_SAMPLE_STAND_IMAGES[stand.code];
+    if (!targetStandImg) continue;
+
+    if (LEGACY_GENERIC_IMAGES.has(stand.image) && stand.image !== targetStandImg) {
+      await prisma.stand.update({
+        where: { id: stand.id },
+        data: { image: targetStandImg },
+      });
+      updatedCount++;
+    }
+
+    const effectiveStandImg = LEGACY_GENERIC_IMAGES.has(stand.image)
+      ? targetStandImg
+      : stand.image;
+
+    for (const prod of stand.products) {
+      if (!LEGACY_GENERIC_IMAGES.has(prod.image)) continue;
+      const targetProdImg = resolveSampleProductImage(prod.name, effectiveStandImg);
+      if (targetProdImg !== prod.image) {
+        await prisma.product.update({
+          where: { id: prod.id },
+          data: { image: targetProdImg },
+        });
+        updatedCount++;
+      }
+    }
+  }
+
+  return updatedCount;
 }
 
 /**
@@ -300,6 +505,7 @@ export async function reconcileStrayStands(prisma: PrismaClient): Promise<number
         zoneId: true,
         lat: true,
         lng: true,
+        openDays: true,
         openTime: true,
         closeTime: true,
       },
