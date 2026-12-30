@@ -154,6 +154,7 @@ model PasswordResetOtp {
   email     String
   codeHash  String
   attempts  Int       @default(0)
+  used      Boolean   @default(false)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

@@ -95,7 +95,7 @@ export async function POST(req: Request) {
     }
 
     const latestOtp = await prisma.passwordResetOtp.findFirst({
-      where: { email, usedAt: null },
+      where: { email, used: false },
       orderBy: { createdAt: "desc" },
     });
 
@@ -124,8 +124,8 @@ export async function POST(req: Request) {
     }
 
     await prisma.passwordResetOtp.updateMany({
-      where: { email, usedAt: null },
-      data: { usedAt: new Date() },
+      where: { email, used: false },
+      data: { used: true, usedAt: new Date() },
     });
 
     const otp = String(crypto.randomInt(100000, 1000000));
@@ -135,6 +135,8 @@ export async function POST(req: Request) {
       data: {
         email,
         codeHash,
+        used: false,
+        usedAt: null,
         expiresAt: new Date(Date.now() + OTP_TTL_MS),
       },
     });
@@ -149,7 +151,7 @@ export async function POST(req: Request) {
     if (!mailResult.ok) {
       await prisma.passwordResetOtp.update({
         where: { id: created.id },
-        data: { usedAt: new Date() },
+        data: { used: true, usedAt: new Date() },
       });
       return NextResponse.json(
         {

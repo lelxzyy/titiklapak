@@ -104,7 +104,7 @@ export async function POST(req: Request) {
     const record = await prisma.passwordResetOtp.findFirst({
       where: {
         email,
-        usedAt: null,
+        used: false,
         expiresAt: { gt: new Date() },
       },
       orderBy: { createdAt: "desc" },
@@ -133,7 +133,9 @@ export async function POST(req: Request) {
           where: { id: record.id },
           data: {
             attempts: nextAttempts,
-            ...(nextAttempts >= MAX_OTP_ATTEMPTS ? { usedAt: new Date() } : {}),
+            ...(nextAttempts >= MAX_OTP_ATTEMPTS
+              ? { used: true, usedAt: new Date() }
+              : {}),
           },
         }),
         hitPersistentRateLimit(ipKey, OTP_VERIFY_WINDOW_MS, OTP_VERIFY_LIMIT),
@@ -169,7 +171,7 @@ export async function POST(req: Request) {
       }),
       prisma.passwordResetOtp.update({
         where: { id: record.id },
-        data: { usedAt: new Date() },
+        data: { used: true, usedAt: new Date() },
       }),
     ]);
 
