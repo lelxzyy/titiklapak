@@ -1,11 +1,16 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { StandStatusBadge, StockStatusBadge } from "@/components/StatusBadge";
-import { formatIDR } from "@/lib/stand-status";
+import { formatIDR, WEEKDAY_OPTIONS, parseOpenDays, formatOpenDaysSelection } from "@/lib/stand-status";
+import type { MapLocation, MapZone } from "@/components/SunmorMap";
+import type { LatLng } from "@/lib/sunmor-graph";
+import { isDataImageUrl, safeImageSrc } from "@/lib/validators";
 import {
   ShieldCheck,
   Store,
@@ -18,36 +23,83 @@ import {
   Plus,
   Save,
   User,
+  Search,
+  Eye,
+  X,
+  RotateCcw,
+  AlertTriangle,
+  History,
+  Phone,
+  Mail,
+  MapPin,
+  Clock,
+  ExternalLink,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useLanguage, type DictKey } from "@/lib/i18n";
+
+const SunmorMap = dynamic(() => import("@/components/SunmorMap"), {
+  ssr: false,
+});
+
+interface AdminStand {
+  id: string;
+  code: string;
+  name: string;
+  ownerName: string;
+  description: string;
+  image: string;
+  manualStatus: string;
+  statusNote: string | null;
+  statusUpdatedAt: string;
+  openDays: string;
+  openTime: string;
+  closeTime: string;
+  isFeatured: boolean;
+  isVerified: boolean;
+  isSample: boolean | null;
+  visitCount: number;
+  createdAt: string;
+  lat: number;
+  lng: number;
+  category: { id: string; name: string; slug: string };
+  zone: { id: string; code: string; name: string; locationId: string | null };
+  location: { id: string; slug: string; name: string } | null;
+  merchant: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    role: string;
+    isVerified: boolean;
+  } | null;
+  products: Array<{
+    id: string;
+    name: string;
+    price: number;
+    stockQty: number;
+    stockStatus: string;
+  }>;
+  computedStatus: {
+    status: string;
+    updatedAgo: string;
+    isOpenNow: boolean;
+    scheduleSummary: string;
+  };
+}
 
 interface AdminOverview {
   stats: {
     totalStands: number;
     openStands: number;
+    activeScheduledStands: number;
     unverifiedStands: number;
     totalProducts: number;
     soldOutProducts: number;
     totalMerchants: number;
     totalVisits: number;
   };
-  stands: Array<{
-    id: string;
-    code: string;
-    name: string;
-    ownerName: string;
-    manualStatus: string;
-    isFeatured: boolean;
-    isVerified: boolean;
-    isSample: boolean | null;
-    visitCount: number;
-    lat: number;
-    lng: number;
-    category: { name: string; slug: string };
-    zone: { code: string; name: string };
-    computedStatus: { status: string; updatedAgo: string };
-  }>;
+  stands: AdminStand[];
   products: Array<{
     id: string;
     name: string;
@@ -80,6 +132,9 @@ interface AdminOverview {
     description: string;
     color: string;
     polygonJson: string;
+    centerLat: number;
+    centerLng: number;
+    locationId: string | null;
     _count: { stands: number };
   }>;
   locations?: Array<{
@@ -89,6 +144,8 @@ interface AdminOverview {
     city: string;
     centerLat: number;
     centerLng: number;
+    defaultZoom?: number;
+    boundaryJson?: string;
     _count: { stands: number; zones: number };
   }>;
   boundary: {
@@ -99,6 +156,84 @@ interface AdminOverview {
 }
 
 type AdminTab = "stands" | "users" | "categories" | "map";
+type StandQueueFilter = "all" | "pending" | "approved" | "real" | "sample";
+type StockFilter = "all" | "AVAILABLE" | "LIMITED_STOCK" | "SOLD_OUT";
+
+interface AuditEntry {
+  id: string;
+  time: string;
+  summary: string;
+}
+
+interface ConfirmDialogState {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  danger?: boolean;
+  onConfirm: () => Promise<void> | void;
+}
+
+function validatePolygonInput(raw: string, lang: "id" | "en"): {
+  valid: boolean;
+  points: LatLng[];
+  message: string;
+} {
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length < 3) {
+      return {
+        valid: false,
+        points: [],
+        message:
+          lang === "en"
+            ? "Polygon needs at least 3 [lat, lng] coordinates."
+            : "Poligon minimal berisi 3 titik koordinat [lat, lng].",
+      };
+    }
+    const points: LatLng[] = [];
+    for (const pt of parsed) {
+      if (
+        !Array.isArray(pt) ||
+        pt.length < 2 ||
+        typeof pt[0] !== "number" ||
+        typeof pt[1] !== "number" ||
+        Number.isNaN(pt[0]) ||
+        Number.isNaN(pt[1]) ||
+        pt[0] < -90 ||
+        pt[0] > 90 ||
+        pt[1] < -180 ||
+        pt[1] > 180
+      ) {
+        return {
+          valid: false,
+          points: [],
+          message:
+            lang === "en"
+              ? "Every coordinate must be valid [lat, lng] numbers."
+              : "Setiap titik wajib berupa pasangan angka [lat, lng] yang valid.",
+        };
+      }
+      points.push([pt[0], pt[1]]);
+    }
+    return {
+      valid: true,
+      points,
+      message:
+        lang === "en"
+          ? `Valid polygon (${points.length} vertices)`
+          : `Valid: ${points.length} titik koordinat`,
+    };
+  } catch {
+    return {
+      valid: false,
+      points: [],
+      message:
+        lang === "en"
+          ? "Invalid JSON format."
+          : "Format JSON belum valid.",
+    };
+  }
+}
 
 export default function AdminDashboardPage() {
   const { t, lang, categoryName } = useLanguage();
@@ -107,6 +242,40 @@ export default function AdminDashboardPage() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [tab, setTab] = useState<AdminTab>("stands");
   const [toast, setToast] = useState<string | null>(null);
+  const [undoAction, setUndoAction] = useState<{
+    label: string;
+    run: () => Promise<void>;
+  } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Confirm modal & session change log
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
+  const [showAuditLog, setShowAuditLog] = useState(false);
+
+  // Stands filter & search + review drawer
+  const [standFilter, setStandFilter] = useState<StandQueueFilter>("all");
+  const [standSearch, setStandSearch] = useState("");
+  const [reviewStandCode, setReviewStandCode] = useState<string | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [showRejectBox, setShowRejectBox] = useState(false);
+  const [savingReviewEdit, setSavingReviewEdit] = useState(false);
+  const [editStandForm, setEditStandForm] = useState({
+    name: "",
+    ownerName: "",
+    description: "",
+    categoryId: "",
+    zoneId: "",
+    openDays: "Sunday",
+    openTime: "06:00",
+    closeTime: "12:00",
+    statusNote: "",
+  });
+
+  // Tab 3 Product search & filter
+  const [productSearch, setProductSearch] = useState("");
+  const [stockFilter, setStockFilter] = useState<StockFilter>("all");
 
   // New Category form
   const [newCat, setNewCat] = useState({
@@ -115,22 +284,43 @@ export default function AdminDashboardPage() {
     accentColor: "#F2A81D",
   });
 
-  // Boundary edit form
+  // Boundary edit & preview state
   const [boundaryName, setBoundaryName] = useState("");
   const [boundaryPoly, setBoundaryPoly] = useState("");
+  const [previewLocSlug, setPreviewLocSlug] = useState("sunmor-ugm");
 
-  // New Location form
+  // New Location form (no misleading pre-filled default coords)
   const [newLoc, setNewLoc] = useState({
     name: "",
     city: "Yogyakarta",
-    centerLat: -7.7956,
-    centerLng: 110.3695,
+    centerLat: "",
+    centerLng: "",
   });
 
-  const notify = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
-  };
+  const recordLog = useCallback((summary: string) => {
+    const time = new Date().toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    setAuditLogs((prev) => [
+      { id: `${Date.now()}-${Math.random()}`, time, summary },
+      ...prev.slice(0, 29),
+    ]);
+  }, []);
+
+  const notify = useCallback(
+    (msg: string, undo?: { label: string; run: () => Promise<void> }) => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      setToast(msg);
+      setUndoAction(undo ?? null);
+      toastTimerRef.current = setTimeout(() => {
+        setToast(null);
+        setUndoAction(null);
+      }, undo ? 8000 : 3500);
+    },
+    []
+  );
 
   const loadOverview = useCallback(async () => {
     try {
@@ -161,6 +351,32 @@ export default function AdminDashboardPage() {
     loadOverview();
   }, [loadOverview]);
 
+  const reviewStand = useMemo(
+    () =>
+      reviewStandCode && data
+        ? data.stands.find((s) => s.code === reviewStandCode) ?? null
+        : null,
+    [reviewStandCode, data]
+  );
+
+  function openReviewDrawer(stand: AdminStand) {
+    setReviewStandCode(stand.code);
+    setShowRejectBox(false);
+    setRejectionReason("");
+    const parsedDays = parseOpenDays(stand.openDays);
+    setEditStandForm({
+      name: stand.name,
+      ownerName: stand.ownerName,
+      description: stand.description,
+      categoryId: stand.category.id,
+      zoneId: stand.zone.id,
+      openDays: parsedDays.valid ? parsedDays.normalized : "Sunday",
+      openTime: stand.openTime,
+      closeTime: stand.closeTime,
+      statusNote: stand.statusNote ?? "",
+    });
+  }
+
   async function toggleStandField(
     code: string,
     payload: {
@@ -168,8 +384,10 @@ export default function AdminDashboardPage() {
       isVerified?: boolean;
       isSample?: boolean;
       manualStatus?: string;
-    }
+    },
+    skipUndo = false
   ) {
+    const existing = data?.stands.find((s) => s.code === code);
     const prevData = data;
     setData((prev) =>
       prev
@@ -215,29 +433,132 @@ export default function AdminDashboardPage() {
             : prev
         );
       }
-      notify(t("aToastStandUpdated", { code }));
+
+      const changedKeys = Object.keys(payload).join(", ");
+      recordLog(`${code}: ubah ${changedKeys}`);
+
+      const undoPayload: Record<string, unknown> = {};
+      if (existing) {
+        if (payload.isFeatured !== undefined)
+          undoPayload.isFeatured = existing.isFeatured;
+        if (payload.isVerified !== undefined)
+          undoPayload.isVerified = existing.isVerified;
+        if (payload.isSample !== undefined)
+          undoPayload.isSample = Boolean(existing.isSample);
+        if (payload.manualStatus !== undefined)
+          undoPayload.manualStatus = existing.manualStatus;
+      }
+
+      notify(
+        t("aToastStandUpdated", { code }),
+        !skipUndo && existing
+          ? {
+              label: lang === "en" ? "Undo" : "Urungkan",
+              run: async () => {
+                await toggleStandField(
+                  code,
+                  undoPayload as typeof payload,
+                  true
+                );
+              },
+            }
+          : undefined
+      );
     } catch {
       setData(prevData);
       notify(t("dConnectionError"));
     }
   }
 
-  async function deleteStand(code: string) {
-    if (!window.confirm(t("aConfirmDeleteStand", { code }))) {
+  async function verifyStandDecision(
+    code: string,
+    approve: boolean,
+    reason?: string
+  ) {
+    const res = await fetch(`/api/admin/stands/${code}/verify`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        isVerified: approve,
+        ...(reason ? { rejectionReason: reason } : {}),
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      notify(json.error || t("aToastStandUpdateFail", { code }));
       return;
     }
-    const res = await fetch(`/api/stands/${code}`, { method: "DELETE" });
-    if (res.ok) {
-      notify(t("aToastStandDeleted", { code }));
+    recordLog(
+      approve
+        ? `${code}: Disetujui Admin (tampil di publik)`
+        : `${code}: Ditolak / Pending (${reason || "tanpa alasan"})`
+    );
+    notify(
+      approve
+        ? lang === "en"
+          ? `${code} approved and published.`
+          : `${code} disetujui dan tampil di katalog & peta.`
+        : lang === "en"
+        ? `${code} marked pending / rejected.`
+        : `${code} dikembalikan ke status menunggu${reason ? " dengan alasan" : ""}.`
+    );
+    setShowRejectBox(false);
+    setRejectionReason("");
+    await loadOverview();
+  }
+
+  async function saveStandContentEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reviewStand || savingReviewEdit) return;
+    setSavingReviewEdit(true);
+    try {
+      const res = await fetch(`/api/stands/${reviewStand.code}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editStandForm),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify(json.error || t("aToastStandUpdateFail", { code: reviewStand.code }));
+        return;
+      }
+      recordLog(`${reviewStand.code}: Edit profil/jadwal oleh Admin`);
+      notify(t("aToastStandUpdated", { code: reviewStand.code }));
       await loadOverview();
-    } else {
-      notify(t("aToastStandDeleteFail", { code }));
+    } catch {
+      notify(t("dConnectionError"));
+    } finally {
+      setSavingReviewEdit(false);
     }
+  }
+
+  function requestDeleteStand(code: string, name: string) {
+    setConfirmDialog({
+      title: lang === "en" ? `Delete Booth ${code}?` : `Hapus Booth ${code}?`,
+      message:
+        lang === "en"
+          ? `Booth "${name}" and all its products will be permanently deleted.`
+          : `Booth "${name}" beserta seluruh produknya akan dihapus permanen dan tidak bisa dikembalikan.`,
+      confirmLabel: lang === "en" ? "Delete Booth" : "Ya, Hapus Permanen",
+      danger: true,
+      onConfirm: async () => {
+        const res = await fetch(`/api/stands/${code}`, { method: "DELETE" });
+        if (res.ok) {
+          recordLog(`${code}: Booth "${name}" dihapus permanen`);
+          if (reviewStandCode === code) setReviewStandCode(null);
+          notify(t("aToastStandDeleted", { code }));
+          await loadOverview();
+        } else {
+          notify(t("aToastStandDeleteFail", { code }));
+        }
+      },
+    });
   }
 
   async function updateUser(
     id: string,
-    payload: { role?: string; isVerified?: boolean }
+    payload: { role?: string; isVerified?: boolean },
+    userName: string
   ) {
     try {
       const res = await fetch(`/api/admin/users/${id}`, {
@@ -247,11 +568,38 @@ export default function AdminDashboardPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok) {
+        recordLog(
+          `Akun ${userName}: ${
+            payload.role ? `ubah peran → ${payload.role}` : `emailVerified → ${payload.isVerified}`
+          }`
+        );
         notify(t("aToastUserUpdated"));
         await loadOverview();
       } else {
         notify(json.error || t("dConnectionError"));
       }
+    } catch {
+      notify(t("dConnectionError"));
+    }
+  }
+
+  async function adjustProductStockAdmin(
+    productId: string,
+    payload: { stockQty?: number; stockStatus?: string }
+  ) {
+    try {
+      const res = await fetch(`/api/products/${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        notify(t("mToastStockFail"));
+        return;
+      }
+      recordLog(`Stok produk ID ${productId.slice(-5)} diperbarui admin`);
+      notify(t("mToastStockOk"));
+      await loadOverview();
     } catch {
       notify(t("dConnectionError"));
     }
@@ -267,6 +615,7 @@ export default function AdminDashboardPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok) {
+        recordLog(`Kategori baru ditambahkan: ${newCat.name}`);
         setNewCat({
           name: "",
           image: "/images/bakso-bakar.jpg",
@@ -286,6 +635,7 @@ export default function AdminDashboardPage() {
     const res = await fetch(`/api/categories/${id}`, { method: "DELETE" });
     const json = await res.json();
     if (res.ok) {
+      recordLog(`Kategori dihapus`);
       notify(t("aToastCategoryDeleted"));
       await loadOverview();
     } else {
@@ -302,6 +652,7 @@ export default function AdminDashboardPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok) {
+        recordLog(`Zona diperbarui: ${name}`);
         notify(t("aToastZoneUpdated"));
         await loadOverview();
       } else {
@@ -312,52 +663,112 @@ export default function AdminDashboardPage() {
     }
   }
 
-  async function saveBoundary(e: React.FormEvent) {
+  const boundaryValidation = useMemo(
+    () => validatePolygonInput(boundaryPoly, lang),
+    [boundaryPoly, lang]
+  );
+
+  function requestSaveBoundary(e: React.FormEvent) {
     e.preventDefault();
-    try {
-      const parsed = JSON.parse(boundaryPoly);
-      if (!Array.isArray(parsed) || parsed.length < 3) {
-        notify(t("aToastPolygonMin"));
-        return;
-      }
-    } catch {
-      notify(t("aToastPolygonInvalid"));
+    if (!boundaryValidation.valid) {
+      notify(boundaryValidation.message);
       return;
     }
-    const res = await fetch("/api/map-boundary", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: boundaryName, polygonJson: boundaryPoly }),
+    setConfirmDialog({
+      title: lang === "en" ? "Save Area Boundary?" : "Simpan Batas Area Peta?",
+      message:
+        lang === "en"
+          ? `This updates the map boundary polygon (${boundaryValidation.points.length} vertices).`
+          : `Perubahan batas area (${boundaryValidation.points.length} titik koordinat) akan langsung tampil di peta publik.`,
+      confirmLabel: lang === "en" ? "Save Boundary" : "Ya, Simpan Batas Area",
+      onConfirm: async () => {
+        const res = await fetch("/api/map-boundary", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: boundaryName,
+            polygonJson: boundaryPoly,
+          }),
+        });
+        if (res.ok) {
+          recordLog(`Batas area "${boundaryName}" diperbarui`);
+          notify(t("aToastBoundarySaved"));
+          await loadOverview();
+        } else {
+          notify(t("aToastBoundaryFail"));
+        }
+      },
     });
-    if (res.ok) {
-      notify(t("aToastBoundarySaved"));
-      await loadOverview();
-    } else {
-      notify(t("aToastBoundaryFail"));
-    }
   }
 
   async function createLocation(e: React.FormEvent) {
     e.preventDefault();
+    const lat = Number(newLoc.centerLat);
+    const lng = Number(newLoc.centerLng);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      notify(
+        lang === "en"
+          ? "Click the preview map or enter valid Latitude and Longitude."
+          : "Klik peta pratinjau atau masukkan Latitude & Longitude yang valid."
+      );
+      return;
+    }
     const res = await fetch("/api/locations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newLoc),
+      body: JSON.stringify({
+        name: newLoc.name,
+        city: newLoc.city,
+        centerLat: lat,
+        centerLng: lng,
+      }),
     });
     const json = await res.json();
     if (res.ok) {
-      setNewLoc({
-        name: "",
-        city: "Yogyakarta",
-        centerLat: -7.7956,
-        centerLng: 110.3695,
-      });
+      recordLog(`Kawasan baru ditambahkan: ${json.location.name}`);
+      setNewLoc({ name: "", city: "Yogyakarta", centerLat: "", centerLng: "" });
       notify(t("aToastAreaAdded", { name: json.location.name }));
       await loadOverview();
     } else {
       notify(json.error || t("aToastAreaAddFail"));
     }
   }
+
+  const filteredStands = useMemo(() => {
+    if (!data) return [];
+    const q = standSearch.trim().toLowerCase();
+    return data.stands.filter((s) => {
+      if (standFilter === "pending" && s.isVerified) return false;
+      if (standFilter === "approved" && !s.isVerified) return false;
+      if (standFilter === "real" && s.isSample) return false;
+      if (standFilter === "sample" && !s.isSample) return false;
+      if (q) {
+        const hay = `${s.code} ${s.name} ${s.ownerName} ${s.location?.name ?? ""} ${s.zone.code}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [data, standFilter, standSearch]);
+
+  const filteredProducts = useMemo(() => {
+    if (!data) return [];
+    const q = productSearch.trim().toLowerCase();
+    return data.products.filter((p) => {
+      if (stockFilter !== "all" && p.stockStatus !== stockFilter) return false;
+      if (q) {
+        const hay = `${p.name} ${p.stand.code} ${p.stand.name}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [data, productSearch, stockFilter]);
 
   if (loading || !data) {
     return (
@@ -367,12 +778,524 @@ export default function AdminDashboardPage() {
     );
   }
 
+  const previewLocationObj: MapLocation | null =
+    (data.locations?.find((l) => l.slug === previewLocSlug) as MapLocation | undefined) ??
+    (data.locations?.[0] as MapLocation | undefined) ??
+    null;
+
+  let previewBoundary: LatLng[] = boundaryValidation.valid
+    ? boundaryValidation.points
+    : [];
+  if (previewLocationObj?.boundaryJson) {
+    try {
+      const locPts = JSON.parse(previewLocationObj.boundaryJson) as LatLng[];
+      if (Array.isArray(locPts) && locPts.length >= 3) previewBoundary = locPts;
+    } catch {}
+  }
+
+  const previewZones: MapZone[] = (
+    previewLocationObj
+      ? data.zones.filter((z) => z.locationId === previewLocationObj.id)
+      : data.zones
+  ) as MapZone[];
+
+  const pendingCount = data.stands.filter((s) => !s.isVerified).length;
+  const approvedCount = data.stands.length - pendingCount;
+  const sampleCount = data.stands.filter((s) => s.isSample).length;
+  const realCount = data.stands.length - sampleCount;
+
+  const reviewOpenDaysParsed = parseOpenDays(editStandForm.openDays);
+  const reviewDayIndices = reviewOpenDaysParsed.valid
+    ? reviewOpenDaysParsed.days
+    : [0];
+
   return (
     <Shell>
       <section className="py-7 sm:py-10 space-y-6 sm:space-y-8">
         {toast && (
-          <div className="fixed bottom-24 md:bottom-6 right-4 z-50 rounded-2xl bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] editorial-shadow-sm px-4 py-2.5 text-xs font-bold">
-            {toast}
+          <div className="fixed bottom-24 md:bottom-6 right-4 z-50 rounded-2xl bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] editorial-shadow-sm px-4 py-2.5 text-xs font-bold flex items-center gap-3 max-w-sm">
+            <span className="min-w-0 flex-1">{toast}</span>
+            {undoAction && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const run = undoAction.run;
+                  setUndoAction(null);
+                  setToast(null);
+                  await run();
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-[#F2A81D] text-[#17352B] px-3 py-1 text-[11px] font-black uppercase cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" /> {undoAction.label}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Modal Konfirmasi Aksi Penting / Merusak */}
+        {confirmDialog && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[80] bg-[#17352B]/55 flex items-center justify-center p-4"
+          >
+            <div className="w-full max-w-md rounded-3xl bg-[#FFFDF7] border-2 border-[#17352B] shadow-[0_8px_0_#17352B] p-6 space-y-4">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`w-10 h-10 rounded-2xl border-2 border-[#17352B] flex items-center justify-center shrink-0 ${
+                    confirmDialog.danger
+                      ? "bg-[#C7432B] text-white"
+                      : "bg-[#F2A81D] text-[#17352B]"
+                  }`}
+                >
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-base font-black uppercase text-[#17352B]">
+                    {confirmDialog.title}
+                  </h2>
+                  <p className="text-xs text-[#17352B]/80 leading-relaxed">
+                    {confirmDialog.message}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={confirmBusy}
+                  onClick={() => setConfirmDialog(null)}
+                  className="rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-4 py-2 text-xs font-bold uppercase cursor-pointer"
+                >
+                  {t("dCancel")}
+                </button>
+                <button
+                  type="button"
+                  disabled={confirmBusy}
+                  onClick={async () => {
+                    setConfirmBusy(true);
+                    try {
+                      await confirmDialog.onConfirm();
+                    } finally {
+                      setConfirmBusy(false);
+                      setConfirmDialog(null);
+                    }
+                  }}
+                  className={`rounded-full border-[1.5px] border-[#17352B] px-5 py-2 text-xs font-extrabold uppercase cursor-pointer disabled:opacity-60 ${
+                    confirmDialog.danger
+                      ? "bg-[#C7432B] text-white"
+                      : "bg-[#17624A] text-white"
+                  }`}
+                >
+                  {confirmBusy ? t("dSaving") : confirmDialog.confirmLabel}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Drawer Panel Peninjauan & Edit Booth */}
+        {reviewStand && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Peninjauan ${reviewStand.code}`}
+            className="fixed inset-0 z-[75] bg-[#17352B]/55 flex justify-end"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setReviewStandCode(null);
+            }}
+          >
+            <div className="w-full max-w-2xl h-full bg-[#FFFDF7] border-l-2 border-[#17352B] overflow-y-auto p-5 sm:p-7 space-y-6">
+              <div className="flex items-start justify-between gap-3 border-b-[1.5px] border-[#17352B] pb-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-black uppercase text-[#C7432B]">
+                      {reviewStand.code}
+                    </span>
+                    <span
+                      className={`rounded-full border border-[#17352B] px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                        reviewStand.isVerified
+                          ? "bg-[#dff2e4] text-[#11603f]"
+                          : "bg-[#fff0c2] text-[#7a5600]"
+                      }`}
+                    >
+                      {reviewStand.isVerified
+                        ? lang === "en"
+                          ? "Admin Approved"
+                          : "Disetujui Admin"
+                        : lang === "en"
+                        ? "Pending Review"
+                        : "Menunggu Persetujuan"}
+                    </span>
+                    <span className="rounded-full border border-[#17352B]/40 bg-[#FBF3DF] px-2.5 py-0.5 text-[10px] font-bold">
+                      {reviewStand.isSample ? t("sampleBoothBadge") : t("aRealData")}
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-black uppercase mt-1">
+                    {reviewStand.name}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReviewStandCode(null)}
+                  aria-label="Tutup panel"
+                  className="p-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] hover:bg-[#17352B] hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Detail Foto, Kontak, Peta & Persetujuan */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                <div className="sm:col-span-4 relative h-40 rounded-2xl border-[1.5px] border-[#17352B] overflow-hidden bg-[#FBF3DF]">
+                  <Image
+                    src={safeImageSrc(reviewStand.image)}
+                    alt={reviewStand.name}
+                    fill
+                    sizes="200px"
+                    unoptimized={isDataImageUrl(safeImageSrc(reviewStand.image))}
+                    className="object-cover"
+                  />
+                </div>
+                <div className="sm:col-span-8 rounded-2xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-4 space-y-2 text-xs">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-[#C7432B]" />
+                    <span>Pemilik: {reviewStand.ownerName}</span>
+                    {reviewStand.merchant && (
+                      <span className="text-[#17352B]/65">
+                        ({reviewStand.merchant.name})
+                      </span>
+                    )}
+                  </p>
+                  {reviewStand.merchant?.email && (
+                    <p className="flex items-center gap-1.5 text-[#17352B]/80">
+                      <Mail className="w-3.5 h-3.5 text-[#17624A]" />
+                      {reviewStand.merchant.email}
+                    </p>
+                  )}
+                  {reviewStand.merchant?.phone && (
+                    <p className="flex items-center gap-1.5 text-[#17352B]/80">
+                      <Phone className="w-3.5 h-3.5 text-[#17624A]" />
+                      {reviewStand.merchant.phone}
+                    </p>
+                  )}
+                  <p className="flex items-center gap-1.5 text-[#17352B]/80">
+                    <MapPin className="w-3.5 h-3.5 text-[#C7432B]" />
+                    {reviewStand.location?.name ?? "Sunmor UGM"} · {reviewStand.zone.code} (
+                    {reviewStand.lat.toFixed(5)}, {reviewStand.lng.toFixed(5)})
+                  </p>
+                  <p className="flex items-center gap-1.5 text-[#17352B]/80">
+                    <Clock className="w-3.5 h-3.5 text-[#17352B]" />
+                    {reviewStand.openDays} · {reviewStand.openTime}–{reviewStand.closeTime} WIB
+                  </p>
+                  <div className="pt-1 flex flex-wrap gap-2">
+                    <Link
+                      href={`/map?stand=${reviewStand.code}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#FFFDF7] px-3 py-1 text-[11px] font-bold hover:bg-[#F2A81D]"
+                    >
+                      Lihat Titik di Peta <ExternalLink className="w-3 h-3" />
+                    </Link>
+                    <Link
+                      href={`/stands/${reviewStand.code}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#FFFDF7] px-3 py-1 text-[11px] font-bold hover:bg-[#F2A81D]"
+                    >
+                      Halaman Publik <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              {/* Aksi Setujui / Tolak dengan Alasan */}
+              <div className="rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] p-4 space-y-3">
+                <p className="text-xs font-black uppercase">
+                  Keputusan Peninjauan Admin
+                </p>
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => verifyStandDecision(reviewStand.code, true)}
+                    className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#17624A] text-white px-5 py-2 text-xs font-extrabold uppercase cursor-pointer hover:bg-[#17352B]"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    {reviewStand.isVerified
+                      ? "Sudah Disetujui (Perbarui)"
+                      : "Setujui & Tayangkan"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowRejectBox((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-white px-5 py-2 text-xs font-extrabold uppercase cursor-pointer"
+                  >
+                    Tolak / Kembalikan ke Menunggu
+                  </button>
+                </div>
+
+                {showRejectBox && (
+                  <div className="pt-2 space-y-2 border-t border-[#17352B]/20">
+                    <label className="block text-[11px] font-bold">
+                      Alasan Penolakan (ditampilkan ke pedagang di catatan booth)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={180}
+                      value={rejectionReason}
+                      onChange={(e) => setRejectionReason(e.target.value)}
+                      placeholder="Contoh: Foto booth belum jelas atau titik peta belum sesuai zona"
+                      className="w-full h-10 px-3.5 rounded-xl border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          verifyStandDecision(
+                            reviewStand.code,
+                            false,
+                            rejectionReason.trim()
+                          )
+                        }
+                        className="rounded-full border border-[#17352B] bg-[#C7432B] text-white px-4 py-1.5 text-xs font-extrabold uppercase cursor-pointer"
+                      >
+                        Konfirmasi Tolak
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowRejectBox(false)}
+                        className="rounded-full border border-[#17352B] bg-[#FFFDF7] px-4 py-1.5 text-xs font-bold uppercase cursor-pointer"
+                      >
+                        {t("dCancel")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Menu & Stok Pengajuan */}
+              <div className="space-y-2">
+                <p className="text-xs font-black uppercase">
+                  Menu & Stok Booth ({reviewStand.products.length})
+                </p>
+                {reviewStand.products.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-[#17352B]/30 p-3 text-xs text-[#17352B]/70">
+                    Pedagang belum menambahkan produk pada booth ini.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {reviewStand.products.map((p) => (
+                      <div
+                        key={p.id}
+                        className="rounded-xl border border-[#17352B] bg-[#FBF3DF] p-3 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-extrabold truncate">{p.name}</p>
+                          <p className="text-[#C7432B] font-bold">
+                            {formatIDR(p.price)}
+                          </p>
+                        </div>
+                        <StockStatusBadge status={p.stockStatus} qty={p.stockQty} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Form Edit Isi Booth oleh Admin */}
+              <form
+                onSubmit={saveStandContentEdit}
+                className="rounded-2xl border-[1.5px] border-[#17352B] bg-[#FFFDF7] p-4 space-y-3"
+              >
+                <p className="text-xs font-black uppercase text-[#17624A]">
+                  Edit Data Booth (Admin)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase mb-1">
+                      Nama Stand
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={80}
+                      value={editStandForm.name}
+                      onChange={(e) =>
+                        setEditStandForm((f) => ({ ...f, name: e.target.value }))
+                      }
+                      className="w-full h-9 px-3 rounded-lg border border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase mb-1">
+                      Nama Pemilik
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={80}
+                      value={editStandForm.ownerName}
+                      onChange={(e) =>
+                        setEditStandForm((f) => ({
+                          ...f,
+                          ownerName: e.target.value,
+                        }))
+                      }
+                      className="w-full h-9 px-3 rounded-lg border border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase mb-1">
+                    Deskripsi
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={600}
+                    value={editStandForm.description}
+                    onChange={(e) =>
+                      setEditStandForm((f) => ({
+                        ...f,
+                        description: e.target.value,
+                      }))
+                    }
+                    className="w-full p-2.5 rounded-lg border border-[#17352B] bg-[#FBF3DF] text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase mb-1">
+                      Kategori
+                    </label>
+                    <select
+                      value={editStandForm.categoryId}
+                      onChange={(e) =>
+                        setEditStandForm((f) => ({
+                          ...f,
+                          categoryId: e.target.value,
+                        }))
+                      }
+                      className="w-full h-9 px-2.5 rounded-lg border border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                    >
+                      {data.categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {categoryName(c.slug, c.name)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase mb-1">
+                      Zona
+                    </label>
+                    <select
+                      value={editStandForm.zoneId}
+                      onChange={(e) =>
+                        setEditStandForm((f) => ({
+                          ...f,
+                          zoneId: e.target.value,
+                        }))
+                      }
+                      className="w-full h-9 px-2.5 rounded-lg border border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                    >
+                      {data.zones
+                        .filter(
+                          (z) =>
+                            !reviewStand.location?.id ||
+                            z.locationId === reviewStand.location.id
+                        )
+                        .map((z) => (
+                          <option key={z.id} value={z.id}>
+                            {z.code}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="block text-[10px] font-bold uppercase">
+                    Hari Buka
+                  </span>
+                  <div className="grid grid-cols-7 gap-1">
+                    {WEEKDAY_OPTIONS.map((d) => {
+                      const active = reviewDayIndices.includes(d.index);
+                      return (
+                        <button
+                          key={d.key}
+                          type="button"
+                          onClick={() => {
+                            const exists = reviewDayIndices.includes(d.index);
+                            if (exists && reviewDayIndices.length <= 1) return;
+                            const next = exists
+                              ? reviewDayIndices.filter((x) => x !== d.index)
+                              : [...reviewDayIndices, d.index];
+                            setEditStandForm((f) => ({
+                              ...f,
+                              openDays: formatOpenDaysSelection(next),
+                            }));
+                          }}
+                          className={`h-8 rounded-lg border text-[10px] font-extrabold cursor-pointer ${
+                            active
+                              ? "bg-[#17352B] text-white border-[#17352B]"
+                              : "bg-[#FBF3DF] text-[#17352B] border-[#17352B]/30"
+                          }`}
+                        >
+                          {d.idShort}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase mb-1">
+                      Jam Buka (WIB)
+                    </label>
+                    <input
+                      type="text"
+                      pattern="^([01]\d|2[0-3]):[0-5]\d$"
+                      value={editStandForm.openTime}
+                      onChange={(e) =>
+                        setEditStandForm((f) => ({
+                          ...f,
+                          openTime: e.target.value,
+                        }))
+                      }
+                      placeholder="06:00"
+                      className="w-full h-9 px-3 rounded-lg border border-[#17352B] bg-[#FBF3DF] text-xs font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase mb-1">
+                      Jam Tutup (WIB)
+                    </label>
+                    <input
+                      type="text"
+                      pattern="^([01]\d|2[0-3]):[0-5]\d$"
+                      value={editStandForm.closeTime}
+                      onChange={(e) =>
+                        setEditStandForm((f) => ({
+                          ...f,
+                          closeTime: e.target.value,
+                        }))
+                      }
+                      placeholder="12:00"
+                      className="w-full h-9 px-3 rounded-lg border border-[#17352B] bg-[#FBF3DF] text-xs font-mono font-bold"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingReviewEdit}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#17352B] text-[#FBF3DF] border border-[#17352B] px-5 py-2 text-xs font-extrabold uppercase cursor-pointer hover:bg-[#17624A] disabled:opacity-60"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {savingReviewEdit ? t("dSaving") : "Simpan Perubahan Booth"}
+                </button>
+              </form>
+            </div>
           </div>
         )}
 
@@ -387,6 +1310,15 @@ export default function AdminDashboardPage() {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            {auditLogs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAuditLog((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#F2A81D] text-[#17352B] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+              >
+                <History className="w-4 h-4" /> Riwayat ({auditLogs.length})
+              </button>
+            )}
             <Link
               href="/account"
               className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[#17352B] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
@@ -403,6 +1335,33 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
+        {showAuditLog && auditLogs.length > 0 && (
+          <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black uppercase">
+                Catatan Perubahan Sesi Ini
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAuditLog(false)}
+                className="text-xs font-bold underline cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+            <ul className="space-y-1 text-xs text-[#17352B]/80 max-h-36 overflow-y-auto">
+              {auditLogs.map((log) => (
+                <li key={log.id} className="font-medium">
+                  <span className="font-mono text-[#C7432B] mr-2">
+                    [{log.time}]
+                  </span>
+                  {log.summary}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {/* KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
@@ -411,7 +1370,8 @@ export default function AdminDashboardPage() {
             </span>
             <p className="text-2xl font-black mt-0.5">{data.stats.totalStands}</p>
             <span className="text-[11px] font-bold text-[#17624A]">
-              {t("aOpenNow", { n: data.stats.openStands })}
+              {t("aOpenNow", { n: data.stats.openStands })} ·{" "}
+              {data.stats.activeScheduledStands} jadwal aktif
             </span>
           </div>
           <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
@@ -428,9 +1388,16 @@ export default function AdminDashboardPage() {
               {t("aRegisteredMerchants")}
             </span>
             <p className="text-2xl font-black mt-0.5">{data.stats.totalMerchants}</p>
-            <span className="text-[11px] font-bold text-[#17352B]/70">
+            <button
+              type="button"
+              onClick={() => {
+                setTab("stands");
+                setStandFilter("pending");
+              }}
+              className="text-[11px] font-bold text-[#C7432B] hover:underline cursor-pointer text-left"
+            >
               {t("aNeedVerification", { n: data.stats.unverifiedStands })}
-            </span>
+            </button>
           </div>
           <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
@@ -448,10 +1415,10 @@ export default function AdminDashboardPage() {
         {/* Navigation Tabs */}
         <div className="flex flex-wrap gap-2">
           {[
-            { id: "stands", labelKey: "aTabStands" as DictKey, icon: Store },
-            { id: "users", labelKey: "aTabUsers" as DictKey, icon: Users },
-            { id: "categories", labelKey: "aTabCategories" as DictKey, icon: Tag },
-            { id: "map", labelKey: "aTabMap" as DictKey, icon: MapIcon },
+            { id: "stands", labelKey: "aTabStands" as DictKey, icon: Store, badge: pendingCount },
+            { id: "users", labelKey: "aTabUsers" as DictKey, icon: Users, badge: 0 },
+            { id: "categories", labelKey: "aTabCategories" as DictKey, icon: Tag, badge: 0 },
+            { id: "map", labelKey: "aTabMap" as DictKey, icon: MapIcon, badge: 0 },
           ].map((tabItem) => {
             const Icon = tabItem.icon;
             const active = tab === tabItem.id;
@@ -467,197 +1434,324 @@ export default function AdminDashboardPage() {
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                {t(tabItem.labelKey)}
+                <span>{t(tabItem.labelKey)}</span>
+                {tabItem.badge > 0 && (
+                  <span className="rounded-full bg-[#F2A81D] text-[#17352B] border border-[#17352B] px-1.5 py-0.5 text-[10px] font-black leading-none">
+                    {tabItem.badge}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
 
-        {/* TAB 1: STANDS & MONITORING */}
+        {/* TAB 1: STANDS & REVIEW QUEUE */}
         {tab === "stands" && (
-          <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
-                  <th className="p-3">{t("aColCode")}</th>
-                  <th className="p-3">{t("aColStandName")}</th>
-                  <th className="p-3">{t("aColZone")}</th>
-                  <th className="p-3">{t("aColStatus")}</th>
-                  <th className="p-3">{t("aColFeatured")}</th>
-                  <th className="p-3">{t("aColVerified")}</th>
-                  <th className="p-3 text-right">{t("aColAction")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#17352B]/15">
-                {data.stands.map((stand) => (
-                  <tr key={stand.id} className="hover:bg-[#FBF3DF]/50">
-                    <td className="p-3 font-black text-[#C7432B]">
-                      <Link href={`/stands/${stand.code}`} className="hover:underline">
-                        {stand.code}
-                      </Link>
-                    </td>
-                    <td className="p-3">
-                      <p className="font-extrabold uppercase">{stand.name}</p>
-                      <p className="text-[11px] text-[#17352B]/65">
-                        {stand.ownerName} · {categoryName(stand.category.slug, stand.category.name)}
-                      </p>
-                    </td>
-                    <td className="p-3 font-bold">{stand.zone.code}</td>
-                    <td className="p-3 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <StandStatusBadge
-                          status={stand.computedStatus.status}
-                          compact
-                        />
-                        <select
-                          value={stand.manualStatus}
-                          onChange={(e) =>
-                            toggleStandField(stand.code, {
-                              manualStatus: e.target.value,
-                            })
-                          }
-                          aria-label={t("aManualStatus", { code: stand.code })}
-                          className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2.5 pr-7 py-1 text-[10px] font-bold cursor-pointer"
-                        >
-                          <option value="OPEN">{t("aOptOpen")}</option>
-                          <option value="CLOSED">{t("aOptClosed")}</option>
-                          <option value="NOT_OPEN_YET">{t("aOptNotOpenYet")}</option>
-                          <option value="TEMPORARILY_UNAVAILABLE">{t("aOptHoliday")}</option>
-                          <option value="RELOCATED">{t("aOptRelocated")}</option>
-                        </select>
-                      </div>
-                    </td>
-                    <td className="p-3 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toggleStandField(stand.code, {
-                            isFeatured: !stand.isFeatured,
-                          })
-                        }
-                        className={`inline-flex items-center gap-1 rounded-full border border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
-                          stand.isFeatured
-                            ? "bg-[#F2A81D] text-[#17352B]"
-                            : "bg-[#FBF3DF] text-[#17352B]/60"
-                        }`}
-                      >
-                        <Star className="w-3 h-3" />
-                        {stand.isFeatured ? t("aFeatured") : t("aRegular")}
-                      </button>
-                    </td>
-                    <td className="p-3 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toggleStandField(stand.code, {
-                            isVerified: !stand.isVerified,
-                          })
-                        }
-                        className={`inline-flex items-center gap-1 rounded-full border border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
-                          stand.isVerified
-                            ? "bg-[#17624A] text-[#FFFDF7]"
-                            : "bg-[#C7432B] text-[#FFFDF7]"
-                        }`}
-                      >
-                        <CheckCircle className="w-3 h-3" />
-                        {stand.isVerified ? t("aApproved") : t("aPending")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toggleStandField(stand.code, {
-                            isSample: !stand.isSample,
-                          })
-                        }
-                        className="ml-1.5 inline-flex items-center rounded-full border border-[#17352B] bg-[#FBF3DF] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer"
-                      >
-                        {stand.isSample ? t("sampleBoothBadge") : t("aRealData")}
-                      </button>
-                    </td>
-                    <td className="p-3 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => deleteStand(stand.code)}
-                        aria-label={
-                          lang === "en"
-                            ? `Delete booth ${stand.code}`
-                            : `Hapus booth ${stand.code}`
-                        }
-                        title={
-                          lang === "en"
-                            ? `Delete booth ${stand.code}`
-                            : `Hapus booth ${stand.code}`
-                        }
-                        className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: "all" as StandQueueFilter, label: `Semua (${data.stands.length})` },
+                    { id: "pending" as StandQueueFilter, label: `Menunggu Persetujuan (${pendingCount})` },
+                    { id: "approved" as StandQueueFilter, label: `Disetujui (${approvedCount})` },
+                    { id: "real" as StandQueueFilter, label: `Data Asli (${realCount})` },
+                    { id: "sample" as StandQueueFilter, label: `Data Contoh (${sampleCount})` },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setStandFilter(f.id)}
+                      className={`rounded-full border-[1.5px] border-[#17352B] px-3 py-1 text-[11px] font-extrabold uppercase cursor-pointer transition-colors ${
+                        standFilter === f.id
+                          ? "bg-[#17352B] text-[#FBF3DF]"
+                          : f.id === "pending" && pendingCount > 0
+                          ? "bg-[#fff0c2] text-[#7a5600] hover:bg-[#F2A81D]"
+                          : "bg-[#FBF3DF] text-[#17352B] hover:bg-[#F2A81D]"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full lg:w-72">
+                  <Search className="w-4 h-4 text-[#17352B]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={standSearch}
+                    onChange={(e) => setStandSearch(e.target.value)}
+                    placeholder="Cari kode, nama booth, pemilik..."
+                    className="w-full h-10 pl-9 pr-3.5 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
+                  />
+                </div>
+              </div>
+
+              <p className="text-[11.5px] font-semibold text-[#17352B]/75">
+                {lang === "en"
+                  ? "Schedule rule: opening hours override manual 'Open' status — outside open hours, the public pill automatically shows Closed / Not Open Yet. Click Review to inspect photos, contact details, menu, and edit booth fields."
+                  : "Aturan status: jadwal buka mengalahkan status manual 'Buka' — di luar jam operasional, pill publik otomatis tampil Tutup / Belum Buka. Klik Tinjau untuk melihat foto, kontak pemilik, menu, dan edit isi booth."}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
+                    <th className="p-3">{t("aColCode")}</th>
+                    <th className="p-3">{t("aColStandName")}</th>
+                    <th className="p-3">{t("aColZone")}</th>
+                    <th className="p-3">{t("aColStatus")}</th>
+                    <th className="p-3">{t("aColFeatured")}</th>
+                    <th className="p-3">{t("aColVerified")}</th>
+                    <th className="p-3 text-right">{t("aColAction")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#17352B]/15">
+                  {filteredStands.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-xs font-bold text-[#17352B]/65">
+                        Tidak ada booth yang cocok dengan filter ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredStands.map((stand) => (
+                      <tr key={stand.id} className="hover:bg-[#FBF3DF]/50">
+                        <td className="p-3 font-black text-[#C7432B] whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => openReviewDrawer(stand)}
+                            className="hover:underline cursor-pointer"
+                          >
+                            {stand.code}
+                          </button>
+                        </td>
+                        <td className="p-3">
+                          <button
+                            type="button"
+                            onClick={() => openReviewDrawer(stand)}
+                            className="text-left cursor-pointer group"
+                          >
+                            <p className="font-extrabold uppercase group-hover:text-[#C7432B]">
+                              {stand.name}
+                            </p>
+                            <p className="text-[11px] text-[#17352B]/65">
+                              {stand.ownerName} · {stand.location?.name ?? "Sunmor UGM"} ·{" "}
+                              {categoryName(stand.category.slug, stand.category.name)}
+                            </p>
+                          </button>
+                        </td>
+                        <td className="p-3 font-bold whitespace-nowrap">{stand.zone.code}</td>
+                        <td className="p-3 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <StandStatusBadge
+                              status={stand.computedStatus.status}
+                              compact
+                            />
+                            <select
+                              value={stand.manualStatus}
+                              onChange={(e) =>
+                                toggleStandField(stand.code, {
+                                  manualStatus: e.target.value,
+                                })
+                              }
+                              aria-label={t("aManualStatus", { code: stand.code })}
+                              className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2.5 pr-7 py-1 text-[10px] font-bold cursor-pointer"
+                            >
+                              <option value="OPEN">{t("aOptOpen")}</option>
+                              <option value="CLOSED">{t("aOptClosed")}</option>
+                              <option value="NOT_OPEN_YET">{t("aOptNotOpenYet")}</option>
+                              <option value="TEMPORARILY_UNAVAILABLE">{t("aOptHoliday")}</option>
+                              <option value="RELOCATED">{t("aOptRelocated")}</option>
+                            </select>
+                          </div>
+                        </td>
+                        <td className="p-3 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              toggleStandField(stand.code, {
+                                isFeatured: !stand.isFeatured,
+                              })
+                            }
+                            className={`inline-flex items-center gap-1 rounded-full border border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                              stand.isFeatured
+                                ? "bg-[#F2A81D] text-[#17352B]"
+                                : "bg-[#FBF3DF] text-[#17352B]/60"
+                            }`}
+                          >
+                            <Star className="w-3 h-3" />
+                            {stand.isFeatured ? t("aFeatured") : t("aRegular")}
+                          </button>
+                        </td>
+                        <td className="p-3 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (stand.isVerified) {
+                                setConfirmDialog({
+                                  title: `Cabut Persetujuan ${stand.code}?`,
+                                  message: `Booth "${stand.name}" akan disembunyikan dari katalog dan peta publik hingga disetujui ulang.`,
+                                  confirmLabel: "Ya, Cabut Persetujuan",
+                                  danger: true,
+                                  onConfirm: () =>
+                                    toggleStandField(stand.code, {
+                                      isVerified: false,
+                                    }),
+                                });
+                              } else {
+                                toggleStandField(stand.code, {
+                                  isVerified: true,
+                                });
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-full border border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                              stand.isVerified
+                                ? "bg-[#17624A] text-[#FFFDF7]"
+                                : "bg-[#C7432B] text-[#FFFDF7]"
+                            }`}
+                          >
+                            <CheckCircle className="w-3 h-3" />
+                            {stand.isVerified ? t("aApproved") : t("aPending")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmDialog({
+                                title: `Ubah Label Data ${stand.code}?`,
+                                message: stand.isSample
+                                  ? `Ubah label "${stand.name}" dari Data Contoh menjadi Data Asli?`
+                                  : `Tandai "${stand.name}" sebagai Data Contoh?`,
+                                confirmLabel: "Ya, Ubah Label",
+                                onConfirm: () =>
+                                  toggleStandField(stand.code, {
+                                    isSample: !stand.isSample,
+                                  }),
+                              });
+                            }}
+                            className="ml-1.5 inline-flex items-center rounded-full border border-[#17352B] bg-[#FBF3DF] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer"
+                          >
+                            {stand.isSample ? t("sampleBoothBadge") : t("aRealData")}
+                          </button>
+                        </td>
+                        <td className="p-3 text-right whitespace-nowrap space-x-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openReviewDrawer(stand)}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#F2A81D] text-[#17352B] px-3 py-1 text-[10px] font-extrabold uppercase cursor-pointer hover:bg-[#17352B] hover:text-[#FBF3DF]"
+                          >
+                            <Eye className="w-3 h-3" /> Tinjau
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => requestDeleteStand(stand.code, stand.name)}
+                            aria-label={`Hapus booth ${stand.code}`}
+                            title={`Hapus booth ${stand.code}`}
+                            className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer align-middle"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
         {/* TAB 2: USERS & VERIFICATION */}
         {tab === "users" && (
-          <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
-                  <th className="p-3">{t("aColName")}</th>
-                  <th className="p-3">{t("aColEmail")}</th>
-                  <th className="p-3">{t("aColRole")}</th>
-                  <th className="p-3">{t("aColStand")}</th>
-                  <th className="p-3">{t("aColMerchantVerification")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#17352B]/15">
-                {data.users.map((u) => (
-                  <tr key={u.id}>
-                    <td className="p-3 font-extrabold">{u.name}</td>
-                    <td className="p-3 font-medium text-[#17352B]/75">
-                      {u.email}
-                    </td>
-                    <td className="p-3 whitespace-nowrap">
-                      <select
-                        value={u.role}
-                        onChange={(e) =>
-                          updateUser(u.id, { role: e.target.value })
-                        }
-                        aria-label={`${t("aColRole")} ${u.name}`}
-                        className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2.5 pr-7 py-1 text-[11px] font-bold cursor-pointer"
-                      >
-                        <option value="VISITOR">
-                          {lang === "en" ? "Visitor" : "Pengunjung"}
-                        </option>
-                        <option value="MERCHANT">
-                          {lang === "en" ? "Merchant" : "Pedagang"}
-                        </option>
-                        <option value="ADMIN">Admin</option>
-                      </select>
-                    </td>
-                    <td className="p-3 font-bold">{u._count.stands} {t("dStandWord")}</td>
-                    <td className="p-3">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateUser(u.id, { isVerified: !u.isVerified })
-                        }
-                        className={`rounded-full border border-[#17352B] px-3 py-1 text-[10px] font-extrabold uppercase cursor-pointer ${
-                          u.isVerified
-                            ? "bg-[#17624A] text-[#FFFDF7]"
-                            : "bg-[#F2A81D] text-[#17352B]"
-                        }`}
-                      >
-                        {u.isVerified ? t("aVerified") : t("aVerifyNow")}
-                      </button>
-                    </td>
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 text-xs font-semibold text-[#17352B]/80">
+              <p>
+                <strong>Verifikasi Akun vs Persetujuan Booth:</strong> Status di bawah menunjukkan verifikasi email akun pengguna. Persetujuan tampilnya booth ke katalog publik dikelola per pengajuan di tab <strong>Stand & Status</strong>. Akun demo juri (<code>merchant@titiklapak.com</code>) terhubung ke 1 booth utama (<code>SM-B012</code>), sedangkan booth contoh lainnya berasal dari katalog seed demo.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
+                    <th className="p-3">{t("aColName")}</th>
+                    <th className="p-3">{t("aColEmail")}</th>
+                    <th className="p-3">{t("aColRole")}</th>
+                    <th className="p-3">{t("aColStand")}</th>
+                    <th className="p-3">{t("aColMerchantVerification")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#17352B]/15">
+                  {data.users.map((u) => (
+                    <tr key={u.id}>
+                      <td className="p-3">
+                        <p className="font-extrabold">{u.name}</p>
+                        {u.email === "merchant@titiklapak.com" && (
+                          <span className="inline-block mt-0.5 rounded-full bg-[#dff2e4] text-[#11603f] px-2 py-0.5 text-[10px] font-bold">
+                            Akun Demo Pedagang · 1 Booth
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3 font-medium text-[#17352B]/75">
+                        {u.email}
+                      </td>
+                      <td className="p-3 whitespace-nowrap">
+                        <select
+                          value={u.role}
+                          onChange={(e) => {
+                            const nextRole = e.target.value;
+                            if (nextRole === u.role) return;
+                            setConfirmDialog({
+                              title: `Ubah Peran ${u.name}?`,
+                              message: `Peran akun ${u.email} akan diubah dari ${u.role} menjadi ${nextRole}.`,
+                              confirmLabel: "Ya, Ubah Peran",
+                              danger: nextRole === "ADMIN",
+                              onConfirm: () =>
+                                updateUser(u.id, { role: nextRole }, u.name),
+                            });
+                          }}
+                          aria-label={`${t("aColRole")} ${u.name}`}
+                          className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2.5 pr-7 py-1 text-[11px] font-bold cursor-pointer"
+                        >
+                          <option value="VISITOR">Pengunjung</option>
+                          <option value="MERCHANT">Pedagang</option>
+                          <option value="ADMIN">Admin</option>
+                        </select>
+                      </td>
+                      <td className="p-3 font-bold">
+                        {u._count.stands} {t("dStandWord")}
+                      </td>
+                      <td className="p-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDialog({
+                              title: u.isVerified
+                                ? `Batalkan Verifikasi Akun ${u.name}?`
+                                : `Verifikasi Akun ${u.name}?`,
+                              message: `Status verifikasi email akun ${u.email} akan diubah.`,
+                              confirmLabel: "Ya, Simpan",
+                              onConfirm: () =>
+                                updateUser(
+                                  u.id,
+                                  { isVerified: !u.isVerified },
+                                  u.name
+                                ),
+                            });
+                          }}
+                          className={`rounded-full border border-[#17352B] px-3 py-1 text-[10px] font-extrabold uppercase cursor-pointer ${
+                            u.isVerified
+                              ? "bg-[#17624A] text-[#FFFDF7]"
+                              : "bg-[#F2A81D] text-[#17352B]"
+                          }`}
+                        >
+                          {u.isVerified ? t("aVerified") : t("aVerifyNow")}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
@@ -708,17 +1802,17 @@ export default function AdminDashboardPage() {
                     {c._count.stands === 0 && (
                       <button
                         type="button"
-                        onClick={() => deleteCategory(c.id)}
-                        aria-label={
-                          lang === "en"
-                            ? `Delete category ${c.name}`
-                            : `Hapus kategori ${c.name}`
+                        onClick={() =>
+                          setConfirmDialog({
+                            title: `Hapus Kategori ${c.name}?`,
+                            message: "Kategori kosong ini akan dihapus permanen.",
+                            confirmLabel: "Ya, Hapus",
+                            danger: true,
+                            onConfirm: () => deleteCategory(c.id),
+                          })
                         }
-                        title={
-                          lang === "en"
-                            ? `Delete category ${c.name}`
-                            : `Hapus kategori ${c.name}`
-                        }
+                        aria-label={`Hapus kategori ${c.name}`}
+                        title={`Hapus kategori ${c.name}`}
                         className="p-1.5 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -729,26 +1823,100 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-3">
-              <h2 className="text-base font-black uppercase">
-                {t("aProductStockMonitoring", { n: data.products.length })}
-              </h2>
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <h2 className="text-base font-black uppercase">
+                  {t("aProductStockMonitoring", { n: filteredProducts.length })}
+                </h2>
+                <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { id: "all" as StockFilter, label: "Semua" },
+                      { id: "AVAILABLE" as StockFilter, label: "Tersedia" },
+                      { id: "LIMITED_STOCK" as StockFilter, label: "Menipis" },
+                      { id: "SOLD_OUT" as StockFilter, label: "Habis" },
+                    ].map((sf) => (
+                      <button
+                        key={sf.id}
+                        type="button"
+                        onClick={() => setStockFilter(sf.id)}
+                        className={`rounded-full border border-[#17352B] px-3 py-1 text-[10.5px] font-extrabold uppercase cursor-pointer ${
+                          stockFilter === sf.id
+                            ? "bg-[#17352B] text-[#FBF3DF]"
+                            : "bg-[#FBF3DF] text-[#17352B]"
+                        }`}
+                      >
+                        {sf.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-[#17352B]/60 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="search"
+                      value={productSearch}
+                      onChange={(e) => setProductSearch(e.target.value)}
+                      placeholder="Cari produk atau kode booth..."
+                      className="h-9 pl-8 pr-3 rounded-full border border-[#17352B] bg-[#FBF3DF] text-xs font-medium w-full sm:w-56"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {data.products.slice(0, 18).map((p) => (
+                {filteredProducts.map((p) => (
                   <div
                     key={p.id}
-                    className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-2"
+                    className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3 space-y-2.5"
                   >
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-black text-[#C7432B]">
-                        {p.stand.code} · {p.stand.name}
-                      </p>
-                      <p className="text-xs font-extrabold truncate">{p.name}</p>
-                      <p className="text-[11px] font-bold">
-                        {formatIDR(p.price)}
-                      </p>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-black text-[#C7432B] truncate">
+                          {p.stand.code} · {p.stand.name}
+                        </p>
+                        <p className="text-xs font-extrabold truncate">{p.name}</p>
+                        <p className="text-[11px] font-bold">
+                          {formatIDR(p.price)}
+                        </p>
+                      </div>
+                      <StockStatusBadge status={p.stockStatus} qty={p.stockQty} />
                     </div>
-                    <StockStatusBadge status={p.stockStatus} qty={p.stockQty} />
+                    <div className="flex items-center gap-1.5 pt-1 border-t border-[#17352B]/15">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          adjustProductStockAdmin(p.id, {
+                            stockQty: Math.max(0, p.stockQty - 1),
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-full border border-[#17352B] bg-[#FFFDF7] text-[10px] font-black cursor-pointer"
+                      >
+                        -1
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          adjustProductStockAdmin(p.id, {
+                            stockQty: p.stockQty + 5,
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-full border border-[#17352B] bg-[#FFFDF7] text-[10px] font-black cursor-pointer"
+                      >
+                        +5
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          adjustProductStockAdmin(p.id, {
+                            stockQty: 0,
+                            stockStatus: "SOLD_OUT",
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-full border border-[#17352B] bg-[#C7432B] text-white text-[10px] font-extrabold uppercase cursor-pointer ml-auto"
+                      >
+                        Habis
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -756,13 +1924,19 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 4: ZONES & MAP BOUNDARY */}
+        {/* TAB 4: ZONES & MAP BOUNDARY WITH LIVE PREVIEW */}
         {tab === "map" && (
           <div className="space-y-6">
             <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
-              <h2 className="text-base font-black uppercase">
-                {t("aAreas", { n: data.locations?.length ?? 0 })}
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-black uppercase">
+                  {t("aAreas", { n: data.locations?.length ?? 0 })}
+                </h2>
+                <span className="text-[11px] font-semibold text-[#17352B]/70">
+                  Klik peta pratinjau di bawah untuk mengisi koordinat kawasan baru secara otomatis.
+                </span>
+              </div>
+
               <form
                 onSubmit={createLocation}
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center"
@@ -794,10 +1968,10 @@ export default function AdminDashboardPage() {
                   step="any"
                   required
                   aria-label={t("aCenterLat")}
-                  placeholder={t("aCenterLat")}
+                  placeholder="Lat (mis. -7.7703)"
                   value={newLoc.centerLat}
                   onChange={(e) =>
-                    setNewLoc({ ...newLoc, centerLat: Number(e.target.value) })
+                    setNewLoc({ ...newLoc, centerLat: e.target.value })
                   }
                   className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-mono"
                 />
@@ -806,10 +1980,10 @@ export default function AdminDashboardPage() {
                   step="any"
                   required
                   aria-label={t("aCenterLng")}
-                  placeholder={t("aCenterLng")}
+                  placeholder="Lng (mis. 110.3846)"
                   value={newLoc.centerLng}
                   onChange={(e) =>
-                    setNewLoc({ ...newLoc, centerLng: Number(e.target.value) })
+                    setNewLoc({ ...newLoc, centerLng: e.target.value })
                   }
                   className="h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-mono"
                 />
@@ -823,74 +1997,151 @@ export default function AdminDashboardPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {(data.locations ?? []).map((loc) => (
-                  <div
+                  <button
                     key={loc.id}
-                    className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3"
+                    type="button"
+                    onClick={() => setPreviewLocSlug(loc.slug)}
+                    className={`text-left rounded-xl border-[1.5px] p-3 transition-colors cursor-pointer ${
+                      previewLocSlug === loc.slug
+                        ? "bg-[#17352B] text-[#FBF3DF] border-[#17352B]"
+                        : "bg-[#FBF3DF] text-[#17352B] border-[#17352B]"
+                    }`}
                   >
-                    <p className="text-[10px] font-extrabold uppercase text-[#C7432B]">
+                    <p
+                      className={`text-[10px] font-extrabold uppercase ${
+                        previewLocSlug === loc.slug
+                          ? "text-[#F2A81D]"
+                          : "text-[#C7432B]"
+                      }`}
+                    >
                       {loc.city}
                     </p>
                     <p className="text-xs font-black uppercase mt-0.5">
                       {loc.name}
                     </p>
-                    <p className="text-[11px] font-semibold text-[#17352B]/70 mt-1">
-                      {t("aZoneStandCount", { zones: loc._count.zones, stands: loc._count.stands })}
+                    <p
+                      className={`text-[11px] font-semibold mt-1 ${
+                        previewLocSlug === loc.slug
+                          ? "text-[#FBF3DF]/75"
+                          : "text-[#17352B]/70"
+                      }`}
+                    >
+                      {t("aZoneStandCount", {
+                        zones: loc._count.zones,
+                        stands: loc._count.stands,
+                      })}
                     </p>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
-              <h2 className="text-base font-black uppercase">
-                {t("aZoneMgmt", { n: data.zones.length })}
-              </h2>
-              <div className="space-y-3">
-                {data.zones.map((z) => (
-                  <ZoneEditorRow key={z.id} zone={z} onSave={saveZone} />
-                ))}
+              <div className="lg:col-span-6 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
+                <h2 className="text-base font-black uppercase">
+                  {t("aZoneMgmt", { n: data.zones.length })}
+                </h2>
+                <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+                  {data.zones.map((z) => (
+                    <ZoneEditorRow key={z.id} zone={z} onSave={saveZone} />
+                  ))}
+                </div>
               </div>
-            </div>
 
-            <form
-              onSubmit={saveBoundary}
-              className="lg:col-span-5 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4"
-            >
-              <h2 className="text-base font-black uppercase">
-                {t("aBoundaryTitle")}
-              </h2>
-              <div>
-                <label htmlFor="admin-boundary-name" className="block text-[11px] font-bold uppercase mb-1">
-                  {t("aAreaName")}
-                </label>
-                <input
-                  id="admin-boundary-name"
-                  type="text"
-                  value={boundaryName}
-                  onChange={(e) => setBoundaryName(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
-                />
+              <div className="lg:col-span-6 space-y-4">
+                <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-black uppercase">
+                      Pratinjau Peta Kawasan:{" "}
+                      {previewLocationObj?.name ?? "Sunmor UGM"}
+                    </h3>
+                    <span className="text-[10.5px] font-bold text-[#17624A]">
+                      Klik peta untuk isi koordinat kawasan baru
+                    </span>
+                  </div>
+                  <div className="h-[280px] rounded-2xl border-[1.5px] border-[#17352B] overflow-hidden">
+                    <SunmorMap
+                      boundaryPolygon={previewBoundary}
+                      zones={previewZones}
+                      stands={[]}
+                      pickLocationMode={true}
+                      onMapClick={(lat, lng) =>
+                        setNewLoc((prev) => ({
+                          ...prev,
+                          centerLat: lat.toFixed(6),
+                          centerLng: lng.toFixed(6),
+                        }))
+                      }
+                      centerOverride={
+                        previewLocationObj
+                          ? [
+                              previewLocationObj.centerLat,
+                              previewLocationObj.centerLng,
+                            ]
+                          : [-7.770327, 110.384622]
+                      }
+                      zoom={previewLocationObj?.defaultZoom ?? 16}
+                    />
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={requestSaveBoundary}
+                  className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-black uppercase">
+                      {t("aBoundaryTitle")}
+                    </h2>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                        boundaryValidation.valid
+                          ? "bg-[#dff2e4] text-[#11603f]"
+                          : "bg-[#f8e2dc] text-[#8d2c19]"
+                      }`}
+                    >
+                      {boundaryValidation.message}
+                    </span>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="admin-boundary-name"
+                      className="block text-[11px] font-bold uppercase mb-1"
+                    >
+                      {t("aAreaName")}
+                    </label>
+                    <input
+                      id="admin-boundary-name"
+                      type="text"
+                      value={boundaryName}
+                      onChange={(e) => setBoundaryName(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="admin-boundary-poly"
+                      className="block text-[11px] font-bold uppercase mb-1"
+                    >
+                      {t("aPolygonCoords")}
+                    </label>
+                    <textarea
+                      id="admin-boundary-poly"
+                      rows={5}
+                      value={boundaryPoly}
+                      onChange={(e) => setBoundaryPoly(e.target.value)}
+                      className="w-full p-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[11px] font-mono"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!boundaryValidation.valid}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-5 py-2.5 text-xs font-extrabold uppercase cursor-pointer hover:bg-[#C7432B] disabled:opacity-50"
+                  >
+                    <Save className="w-4 h-4" /> {t("aSaveBoundary")}
+                  </button>
+                </form>
               </div>
-              <div>
-                <label htmlFor="admin-boundary-poly" className="block text-[11px] font-bold uppercase mb-1">
-                  {t("aPolygonCoords")}
-                </label>
-                <textarea
-                  id="admin-boundary-poly"
-                  rows={7}
-                  value={boundaryPoly}
-                  onChange={(e) => setBoundaryPoly(e.target.value)}
-                  className="w-full p-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[11px] font-mono"
-                />
-              </div>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-5 py-2.5 text-xs font-extrabold uppercase cursor-pointer hover:bg-[#C7432B]"
-              >
-                <Save className="w-4 h-4" /> {t("aSaveBoundary")}
-              </button>
-            </form>
             </div>
           </div>
         )}
@@ -914,7 +2165,9 @@ function ZoneEditorRow({
     <div className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3.5 space-y-2">
       <div className="flex items-center justify-between text-xs font-black">
         <span>{zone.code}</span>
-        <span>{zone._count.stands} {t("dStandWord")}</span>
+        <span>
+          {zone._count.stands} {t("dStandWord")}
+        </span>
       </div>
       <div className="flex flex-col sm:flex-row gap-2">
         <input

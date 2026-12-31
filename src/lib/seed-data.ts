@@ -170,7 +170,7 @@ export async function seedDatabase(
       name: "Sunmor SSA Bantul",
       city: "Stadion Sultan Agung, Sewon, Bantul",
       description:
-        "Pasar Minggu pagi yang mengelilingi jalan lingkar aspal luar Stadion Sultan Agung (SSA) Bantul. Ramai kuliner, jajan tradisional, dan olahraga pagi. Buka Minggu 06.00–10.00/12.00 WIB.",
+        "Pasar Minggu pagi yang mengelilingi jalan lingkar aspal luar Stadion Sultan Agung (SSA) Bantul. Ramai kuliner, jajan tradisional, dan olahraga pagi. Buka Minggu 06.00–11.30 WIB.",
       centerLat: -7.875272,
       centerLng: 110.380208,
       defaultZoom: 17,
@@ -972,7 +972,7 @@ export async function seedDatabase(
       lng: 110.3794,
       openDays: "Sunday",
       openTime: "06:00",
-      closeTime: "10:30",
+      closeTime: "11:30",
       manualStatus: "OPEN",
       statusNote: "Lupis ketan & klepon pandan masih hangat!",
       statusUpdatedAt: minsAgo(17),

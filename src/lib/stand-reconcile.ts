@@ -471,11 +471,19 @@ export async function reconcileDemoMerchantStands(
 
   await prisma.stand.updateMany({
     where: {
-      code: "MLB-A01",
+      code: { startsWith: "MLB-" },
       isSample: true,
       closeTime: "13:01",
     },
-    data: { openTime: "05:00", closeTime: "09:00" },
+    data: { openDays: "Saturday, Sunday", openTime: "05:00", closeTime: "09:00" },
+  });
+
+  await prisma.location.updateMany({
+    where: { slug: "sunmor-ssa-bantul" },
+    data: {
+      description:
+        "Pasar Minggu pagi yang mengelilingi jalan lingkar aspal luar Stadion Sultan Agung (SSA) Bantul. Ramai kuliner, jajan tradisional, dan olahraga pagi. Buka Minggu 06.00–11.30 WIB.",
+    },
   });
 }
 

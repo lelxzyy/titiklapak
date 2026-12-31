@@ -145,6 +145,9 @@ export function BudgetHunterWidget({
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+
     const timer = setTimeout(() => {
       setLoading(true);
       const locParams = userLoc
@@ -155,31 +158,38 @@ export function BudgetHunterWidget({
           budget
         )}&location=${encodeURIComponent(
           locationSlug
-        )}&mode=${encodeURIComponent(mode)}${locParams}`
+        )}&mode=${encodeURIComponent(mode)}${locParams}`,
+        { signal: controller.signal }
       )
-        .then((r) => r.json())
+        .then(async (r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
         .then((d) => {
           if (!active) return;
-          setCombos(d.combos ?? []);
-          setItems(d.items ?? []);
+          setCombos(Array.isArray(d?.combos) ? d.combos : []);
+          setItems(Array.isArray(d?.items) ? d.items : []);
           setOpenBoothCount(
-            typeof d.openBoothCount === "number" ? d.openBoothCount : null
+            typeof d?.openBoothCount === "number" ? d.openBoothCount : 0
           );
         })
         .catch(() => {
           if (!active) return;
           setCombos([]);
           setItems([]);
-          setOpenBoothCount(null);
+          setOpenBoothCount(0);
         })
         .finally(() => {
+          clearTimeout(timeoutId);
           if (active) setLoading(false);
         });
-    }, 180);
+    }, 120);
 
     return () => {
       active = false;
       clearTimeout(timer);
+      clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [budget, locationSlug, mode, userLoc]);
 
@@ -312,29 +322,46 @@ export function BudgetHunterWidget({
 
       {/* Results */}
       {loading ? (
-        <div className="py-6 flex flex-col items-center justify-center gap-1 text-center">
-          <div className="flex items-center gap-2 text-xs font-black text-ink">
-            <Loader2 className="w-4 h-4 animate-spin text-brick" />
-            <span>{isEn ? "Hold on..." : "Tunggu yaaa..."}</span>
-          </div>
-          <span className="text-[11px] font-semibold text-ink-2">
-            {isEn ? "Finding best matches..." : "Mencari pilihan terbaik sesuai budget..."}
-          </span>
+        <div
+          role="status"
+          aria-live="polite"
+          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 animate-pulse"
+        >
+          {[0, 1, 2].map((idx) => (
+            <div
+              key={idx}
+              className="border-2 border-line rounded-2xl bg-paper p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <div className="h-4 w-24 rounded-full bg-line/70" />
+                <div className="h-4 w-20 rounded-full bg-line/60" />
+              </div>
+              <div className="h-14 rounded-xl bg-line/50" />
+              <div className="h-14 rounded-xl bg-line/50" />
+              <div className="h-9 rounded-full bg-line/70" />
+            </div>
+          ))}
         </div>
       ) : isEmpty ? (
-        <div className="border-2 border-line rounded-2xl bg-paper p-6 text-center space-y-1.5">
+        <div className="border-2 border-line rounded-2xl bg-paper p-6 text-center space-y-3">
           {openBoothCount === 0 ? (
             <>
               <p className="text-sm font-black text-ink">
                 {isEn
-                  ? "No booths are open right now"
-                  : "Belum ada booth yang sedang buka saat ini"}
+                  ? "No booths are open right now, try again Sunday morning"
+                  : "Belum ada lapak yang buka, coba lagi Minggu pagi"}
               </p>
-              <p className="text-xs text-ink-2">
+              <p className="text-xs text-ink-2 max-w-md mx-auto">
                 {isEn
-                  ? "Budget Hunter only recommends booths that are currently open (generally Sunday 05:00–12:00 WIB). Browse all booths in the Catalog."
-                  : "Budget Hunter hanya merekomendasikan booth yang sedang buka (umumnya Minggu 05.00–12.00 WIB). Lihat semua booth di Katalog."}
+                  ? "Budget Hunter filters booths that are open right now (generally Sunday 06:00–12:00 WIB; Malioboro Sat & Sun 05:00–09:00 WIB)."
+                  : "Budget Hunter menampilkan paket dari lapak yang sedang buka (umumnya Minggu 06.00–12.00 WIB; Malioboro Sabtu & Minggu 05.00–09.00 WIB)."}
               </p>
+              <Link
+                href="/discover"
+                className="inline-flex items-center gap-1.5 rounded-full bg-ink text-white border-2 border-ink px-5 py-2 text-xs font-extrabold uppercase tracking-wider hover:bg-brick transition-colors"
+              >
+                {isEn ? "View Booth Catalog →" : "Lihat Katalog Booth →"}
+              </Link>
             </>
           ) : (
             <>

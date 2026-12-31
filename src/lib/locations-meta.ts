@@ -54,8 +54,8 @@ export const LOCATION_META: Record<string, LocationMeta> = {
     areaLabel: "Stadion Sultan Agung, Sewon, Bantul",
     descEn:
       "Lively Sunday morning market circling the outer asphalt ring road of Sultan Agung Stadium in Sewon, Bantul.",
-    scheduleId: "Minggu · 06.00–10.00/12.00 WIB",
-    scheduleEn: "Sundays · 06:00–10:00/12:00 WIB",
+    scheduleId: "Minggu · 06.00–11.30 WIB",
+    scheduleEn: "Sundays · 06:00–11:30 WIB",
     mapsUrl: "https://www.google.com/maps/search/?api=1&query=-7.875272,110.380208",
     simStart: [-7.874265, 110.379719],
     simLabelId: "Ring Luar Stadion Sultan Agung",

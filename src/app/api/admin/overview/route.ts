@@ -21,6 +21,8 @@ export async function GET() {
             code: true,
             name: true,
             ownerName: true,
+            description: true,
+            image: true,
             manualStatus: true,
             statusNote: true,
             statusUpdatedAt: true,
@@ -31,19 +33,31 @@ export async function GET() {
             isVerified: true,
             isSample: true,
             visitCount: true,
+            createdAt: true,
             lat: true,
             lng: true,
             category: { select: { id: true, name: true, slug: true } },
-            zone: { select: { id: true, code: true, name: true } },
+            zone: { select: { id: true, code: true, name: true, locationId: true } },
             location: { select: { id: true, slug: true, name: true } },
             merchant: {
               select: {
                 id: true,
                 name: true,
                 email: true,
+                phone: true,
                 role: true,
                 isVerified: true,
               },
+            },
+            products: {
+              select: {
+                id: true,
+                name: true,
+                price: true,
+                stockQty: true,
+                stockStatus: true,
+              },
+              orderBy: { createdAt: "asc" },
             },
           },
           orderBy: { code: "asc" },
@@ -98,6 +112,12 @@ export async function GET() {
     const stats = {
       totalStands: stands.length,
       openStands: enrichedStands.filter((s) => s.computedStatus.isOpenNow).length,
+      activeScheduledStands: stands.filter(
+        (s) =>
+          s.isVerified &&
+          s.manualStatus !== "CLOSED" &&
+          s.manualStatus !== "TEMPORARILY_UNAVAILABLE"
+      ).length,
       unverifiedStands: stands.filter((s) => !s.isVerified).length,
       totalProducts: products.length,
       soldOutProducts: products.filter((p) => p.stockStatus === "SOLD_OUT").length,

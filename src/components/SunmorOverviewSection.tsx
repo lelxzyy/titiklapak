@@ -164,15 +164,13 @@ export function SunmorOverviewSection({
 
   const statusLine = useMemo(() => {
     const parts: string[] = [];
-    if (stats.openNow > 0) {
-      parts.push(
-        isEn ? `${stats.openNow} open now` : `${stats.openNow} buka`
-      );
-    }
+    parts.push(
+      isEn ? `${stats.openNow} open now` : `${stats.openNow} buka sekarang`
+    );
     parts.push(
       isEn
-        ? `${stats.activeOperating} active`
-        : `${stats.activeOperating} lapak aktif`
+        ? `${stats.activeOperating} scheduled active`
+        : `${stats.activeOperating} jadwal aktif`
     );
     if (stats.sampleCount > 0) {
       parts.push(

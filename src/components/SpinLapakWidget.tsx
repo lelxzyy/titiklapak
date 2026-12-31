@@ -129,10 +129,18 @@ export function SpinLapakWidget({ stands }: { stands: SpinStandItem[] }) {
           </div>
         </div>
       ) : (
-        <div className="border-2 border-line rounded-2xl bg-paper p-6 text-center text-xs font-bold text-ink-2">
-          {isEn
-            ? "No open booths available right now."
-            : "Belum ada lapak yang sedang buka saat ini."}
+        <div className="border-2 border-line rounded-2xl bg-paper p-5 text-center space-y-2.5">
+          <p className="text-xs sm:text-sm font-bold text-ink">
+            {isEn
+              ? "No booths are open right now, try again Sunday morning"
+              : "Belum ada lapak yang buka, coba lagi Minggu pagi"}
+          </p>
+          <Link
+            href="/discover"
+            className="inline-flex items-center gap-1.5 rounded-full bg-paper-2 text-ink border-2 border-ink px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-wider hover:bg-sun transition-colors"
+          >
+            {isEn ? "View Catalog →" : "Lihat Katalog →"}
+          </Link>
         </div>
       )}
 
