@@ -7,7 +7,7 @@ import {
   hitPersistentRateLimit,
 } from "@/lib/rate-limit";
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive, isCategoryActive } from "@/lib/stand-visibility";
 import {
   asStrictString,
   parseSafeJsonObject,
@@ -123,10 +123,19 @@ export async function POST(req: Request) {
 
     const stand = await prisma.stand.findUnique({
       where: { code: standCode, isVerified: true },
-      include: { zone: true, location: { select: { isActive: true } } },
+      include: {
+        zone: true,
+        location: { select: { isActive: true } },
+        category: { select: { isActive: true } },
+      },
     });
 
-    if (!stand || !isLocationActive(stand.location) || !isZoneActive(stand.zone)) {
+    if (
+      !stand ||
+      !isLocationActive(stand.location) ||
+      !isZoneActive(stand.zone) ||
+      !isCategoryActive(stand.category)
+    ) {
       return NextResponse.json(
         { error: isEn ? "Booth not found." : "Booth tidak ditemukan." },
         { status: 404 }

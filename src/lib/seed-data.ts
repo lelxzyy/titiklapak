@@ -2358,13 +2358,17 @@ export async function ensureLocationsBackfilled(prisma: PrismaClient) {
   ]);
 
   if (locationCount > 0 || standCount > 0) {
-    // Pastikan dokumen Location & Zone lama memiliki nilai default isActive: true
+    // Pastikan dokumen Location, Zone, & Category lama memiliki nilai default isActive: true
     await Promise.all([
       prisma.location.updateMany({
         where: { OR: [{ isActive: { isSet: false } }, { isActive: null }] },
         data: { isActive: true },
       }),
       prisma.zone.updateMany({
+        where: { OR: [{ isActive: { isSet: false } }, { isActive: null }] },
+        data: { isActive: true },
+      }),
+      prisma.category.updateMany({
         where: { OR: [{ isActive: { isSet: false } }, { isActive: null }] },
         data: { isActive: true },
       }),

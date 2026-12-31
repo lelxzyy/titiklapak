@@ -3,7 +3,7 @@ import Image from "next/image";
 import { T, CategoryName, LocationSchedule, LocationSummary } from "@/lib/i18n";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive, isCategoryActive } from "@/lib/stand-visibility";
 import { getLocationMeta } from "@/lib/locations-meta";
 import { safeImageSrc } from "@/lib/validators";
 import { Shell } from "@/components/Shell";
@@ -74,16 +74,20 @@ async function loadHomeData() {
     }),
     prisma.mapBoundary.findFirst(),
   ]);
+  const activeCategories = categories.filter(isCategoryActive);
   const activeLocations = locations.filter(isLocationActive);
   const activeLocationIds = new Set(activeLocations.map((l) => l.id));
   const activeZones = zones.filter(
     (z) => isZoneActive(z) && (!z.locationId || activeLocationIds.has(z.locationId))
   );
   const activeStands = stands.filter(
-    (s) => isLocationActive(s.location) && isZoneActive(s.zone)
+    (s) =>
+      isLocationActive(s.location) &&
+      isZoneActive(s.zone) &&
+      isCategoryActive(s.category)
   );
   return {
-    categories,
+    categories: activeCategories,
     stands: activeStands,
     zones: activeZones,
     locations: activeLocations,

@@ -3,7 +3,7 @@ import { ensureSeeded, prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { computeStandStatus, parseOpenDays } from "@/lib/stand-status";
 import { computeNextStandCode, getZoneCodePrefix } from "@/lib/stand-code";
-import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive, isCategoryActive } from "@/lib/stand-visibility";
 import { smartSearchStands } from "@/lib/smart-search";
 import {
   checkPersistentRateLimit,
@@ -83,7 +83,10 @@ export async function GET(req: Request) {
       mine === "true"
         ? stands
         : stands.filter(
-            (s) => isLocationActive(s.location) && isZoneActive(s.zone)
+            (s) =>
+              isLocationActive(s.location) &&
+              isZoneActive(s.zone) &&
+              isCategoryActive(s.category)
           );
 
     const baseFiltered = visibleStands
@@ -226,6 +229,12 @@ export async function POST(req: Request) {
     if (!categoryObj) {
       return NextResponse.json(
         { error: "Kategori tidak ditemukan." },
+        { status: 400 }
+      );
+    }
+    if (!isCategoryActive(categoryObj)) {
+      return NextResponse.json(
+        { error: `Kategori "${categoryObj.name}" sedang dinonaktifkan admin.` },
         { status: 400 }
       );
     }

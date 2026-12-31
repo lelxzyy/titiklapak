@@ -39,7 +39,7 @@ import {
   validateOperatingHours,
 } from "../src/lib/validators";
 import { passwordHashFingerprint } from "../src/lib/auth";
-import { canViewStand, isLocationActive, isZoneActive } from "../src/lib/stand-visibility";
+import { canViewStand, isLocationActive, isZoneActive, isCategoryActive } from "../src/lib/stand-visibility";
 import { getLocationMeta } from "../src/lib/locations-meta";
 import {
   damerauLevenshtein,
@@ -264,6 +264,23 @@ test("booth yang belum disetujui atau kawasannya nonaktif hanya terlihat pemilik
   assert.equal(canViewStand(inactiveZoneStand, { id: "m2", role: "MERCHANT" }), false);
   assert.equal(canViewStand(inactiveZoneStand, { id: "m1", role: "MERCHANT" }), true);
   assert.equal(canViewStand(inactiveZoneStand, { id: "a", role: "ADMIN" }), true);
+
+  assert.equal(isCategoryActive(undefined), true);
+  assert.equal(isCategoryActive({ isActive: null }), true);
+  assert.equal(isCategoryActive({ isActive: true }), true);
+  assert.equal(isCategoryActive({ isActive: false }), false);
+
+  const inactiveCatStand = {
+    isVerified: true,
+    merchantId: "m1",
+    location: { isActive: true },
+    zone: { isActive: true },
+    category: { isActive: false },
+  };
+  assert.equal(canViewStand(inactiveCatStand, null), false);
+  assert.equal(canViewStand(inactiveCatStand, { id: "m2", role: "MERCHANT" }), false);
+  assert.equal(canViewStand(inactiveCatStand, { id: "m1", role: "MERCHANT" }), true);
+  assert.equal(canViewStand(inactiveCatStand, { id: "a", role: "ADMIN" }), true);
 });
 
 test("getLocationMeta memakai metadata lokasi baru dari database tanpa fallback ke Sunmor UGM", () => {

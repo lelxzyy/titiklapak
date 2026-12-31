@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive, isCategoryActive } from "@/lib/stand-visibility";
 import {
   checkPersistentRateLimit,
   hitPersistentRateLimit,
@@ -43,7 +43,12 @@ export async function GET() {
     });
 
     const enriched = bookmarks
-      .filter((b) => isLocationActive(b.stand.location) && isZoneActive(b.stand.zone))
+      .filter(
+        (b) =>
+          isLocationActive(b.stand.location) &&
+          isZoneActive(b.stand.zone) &&
+          isCategoryActive(b.stand.category)
+      )
       .map((b) => ({
       id: b.id,
       createdAt: b.createdAt,

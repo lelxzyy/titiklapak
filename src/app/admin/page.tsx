@@ -124,6 +124,7 @@ interface AdminOverview {
     slug: string;
     image: string;
     accentColor: string;
+    isActive?: boolean | null;
     _count: { stands: number };
   }>;
   zones: Array<{
@@ -676,16 +677,109 @@ export default function AdminDashboardPage() {
     }
   }
 
-  async function deleteCategory(id: string) {
-    const res = await fetch(`/api/categories/${id}`, { method: "DELETE" });
-    const json = await res.json();
-    if (res.ok) {
-      recordLog(`Kategori dihapus`);
-      notify(t("aToastCategoryDeleted"));
-      await loadOverview();
-    } else {
-      notify(json.error || t("aToastCategoryDeleteFail"));
+  async function toggleCategoryActive(
+    catId: string,
+    catName: string,
+    nextActive: boolean,
+    skipUndo = false
+  ) {
+    const res = await fetch(`/api/categories/${catId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: nextActive }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      notify(json.error || "Gagal mengubah status kategori.");
+      return;
     }
+    recordLog(
+      `Kategori "${catName}" ${nextActive ? "diaktifkan" : "dinonaktifkan"}`
+    );
+    notify(
+      nextActive
+        ? `Kategori "${catName}" kembali aktif di publik.`
+        : `Kategori "${catName}" dinonaktifkan dari publik.`,
+      !skipUndo
+        ? {
+            label: lang === "en" ? "Undo" : "Urungkan",
+            run: async () => {
+              await toggleCategoryActive(catId, catName, !nextActive, true);
+            },
+          }
+        : undefined
+    );
+    await loadOverview();
+  }
+
+  function requestToggleCategoryActive(
+    cat: AdminOverview["categories"][number]
+  ) {
+    const currentlyActive = cat.isActive !== false;
+    if (!currentlyActive) {
+      void toggleCategoryActive(cat.id, cat.name, true);
+      return;
+    }
+
+    const activeCount = (data?.categories ?? []).filter(
+      (c) => c.isActive !== false
+    ).length;
+    if (activeCount <= 1) {
+      notify("Minimal harus ada 1 kategori UMKM yang aktif.");
+      return;
+    }
+
+    setConfirmReason("");
+    setConfirmDialog({
+      title: `Nonaktifkan Kategori ${cat.name}?`,
+      message: `Kategori "${cat.name}" dan ${cat._count.stands} booth di dalamnya akan disembunyikan sementara dari Beranda, Katalog, Peta, Budget Hunter, Quest, dan Titi AI tanpa menghapus datanya.`,
+      confirmLabel: "Ya, Nonaktifkan",
+      danger: true,
+      onConfirm: () => toggleCategoryActive(cat.id, cat.name, false),
+    });
+  }
+
+  function requestDeleteCategory(cat: AdminOverview["categories"][number]) {
+    const allCats = data?.categories ?? [];
+    if (allCats.length <= 1) {
+      notify("Minimal harus tersisa 1 kategori di sistem.");
+      return;
+    }
+    const otherActiveCount = allCats.filter(
+      (c) => c.id !== cat.id && c.isActive !== false
+    ).length;
+    if (otherActiveCount === 0) {
+      notify(
+        "Aktifkan kategori lain terlebih dahulu sebelum menghapus satu-satunya kategori aktif."
+      );
+      return;
+    }
+
+    const hasStands = cat._count.stands > 0;
+    setConfirmReason("");
+    setConfirmDialog({
+      title: `Hapus Kategori ${cat.name}?`,
+      message: hasStands
+        ? `PERINGATAN: Kategori "${cat.name}" masih memiliki ${cat._count.stands} booth. Menghapus kategori ini akan menghapus PERMANEN seluruh booth, produk, bookmark, dan stempel di dalamnya. Gunakan "Nonaktifkan" jika hanya ingin menyembunyikannya sementara.`
+        : `Kategori "${cat.name}" belum memiliki booth dan akan dihapus permanen.`,
+      confirmLabel: hasStands ? "Ya, Hapus Kategori & Booth" : "Ya, Hapus Permanen",
+      danger: true,
+      onConfirm: async () => {
+        const res = await fetch(`/api/categories/${cat.id}?force=true`, {
+          method: "DELETE",
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          notify(json.error || t("aToastCategoryDeleteFail"));
+          return;
+        }
+        recordLog(
+          `Kategori "${cat.name}" dihapus permanen (${json.deletedStands ?? 0} booth)`
+        );
+        notify(t("aToastCategoryDeleted"));
+        await loadOverview();
+      },
+    });
   }
 
   async function saveZone(zoneId: string, name: string, color: string) {
@@ -2084,9 +2178,16 @@ export default function AdminDashboardPage() {
         {tab === "categories" && (
           <div className="space-y-6">
             <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
-              <h2 className="text-base font-black uppercase">
-                {t("aCategoryMgmt", { n: data.categories.length })}
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-black uppercase">
+                  {t("aCategoryMgmt", { n: data.categories.length })}
+                </h2>
+                <span className="rounded-full border border-[#17352B]/30 bg-[#FBF3DF] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#17352B]">
+                  {data.categories.filter((c) => c.isActive !== false).length} Aktif
+                  {data.categories.some((c) => c.isActive === false) &&
+                    ` · ${data.categories.filter((c) => c.isActive === false).length} Nonaktif`}
+                </span>
+              </div>
               <form
                 onSubmit={createCategory}
                 className="flex flex-wrap gap-2.5 items-center"
@@ -2110,41 +2211,65 @@ export default function AdminDashboardPage() {
                 </button>
               </form>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                {data.categories.map((c) => (
-                  <div
-                    key={c.id}
-                    className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3 flex items-center justify-between gap-2"
-                  >
-                    <div>
-                      <p className="text-xs font-black uppercase">
-                        {categoryName(c.slug, c.name)}
-                      </p>
-                      <p className="text-[10px] font-semibold text-[#17352B]/65">
-                        {c._count.stands} {t("dStandWord")}
-                      </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {data.categories.map((c) => {
+                  const active = c.isActive !== false;
+                  return (
+                    <div
+                      key={c.id}
+                      className={`rounded-xl border-[1.5px] p-3.5 flex flex-col justify-between gap-2.5 ${
+                        active
+                          ? "bg-[#FBF3DF] border-[#17352B]"
+                          : "bg-[#FBF3DF]/60 border-dashed border-[#17352B]/60 opacity-85"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-black uppercase truncate">
+                            {categoryName(c.slug, c.name)}
+                          </p>
+                          <p className="text-[10.5px] font-semibold text-[#17352B]/65 mt-0.5">
+                            {c._count.stands} {t("dStandWord")}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9.5px] font-black uppercase shrink-0 ${
+                            active
+                              ? "bg-[#dff2e4] text-[#11603f] border-[#17624A]"
+                              : "bg-[#f8e2dc] text-[#8d2c19] border-[#C7432B]"
+                          }`}
+                        >
+                          {active ? "Aktif" : "Nonaktif"}
+                        </span>
+                      </div>
+
+                      <div className="pt-2 border-t border-[#17352B]/15 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => requestToggleCategoryActive(c)}
+                          className={`inline-flex items-center gap-1 h-7 rounded-full border border-[#17352B] px-3 text-[10px] font-extrabold uppercase cursor-pointer transition-colors ${
+                            active
+                              ? "bg-[#FFFDF7] text-[#17352B] hover:bg-[#F2A81D]"
+                              : "bg-[#17624A] text-white hover:bg-[#0e4634]"
+                          }`}
+                        >
+                          <Power className="w-3 h-3 shrink-0" />
+                          <span>{active ? "Nonaktifkan" : "Aktifkan"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => requestDeleteCategory(c)}
+                          aria-label={`Hapus kategori ${c.name}`}
+                          title={`Hapus kategori ${c.name}`}
+                          className="inline-flex items-center gap-1 h-7 rounded-full border border-[#17352B] bg-[#FFFDF7] text-[#17352B] hover:bg-[#C7432B] hover:text-[#FFFDF7] px-2.5 text-[10px] font-extrabold uppercase cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3 shrink-0" />
+                          <span>Hapus</span>
+                        </button>
+                      </div>
                     </div>
-                    {c._count.stands === 0 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setConfirmDialog({
-                            title: `Hapus Kategori ${c.name}?`,
-                            message: "Kategori kosong ini akan dihapus permanen.",
-                            confirmLabel: "Ya, Hapus",
-                            danger: true,
-                            onConfirm: () => deleteCategory(c.id),
-                          })
-                        }
-                        aria-label={`Hapus kategori ${c.name}`}
-                        title={`Hapus kategori ${c.name}`}
-                        className="p-1.5 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

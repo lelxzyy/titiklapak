@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     "Peta interaktif koridor jalan Sunmor UGM, Stadion Maguwoharjo, SSA Bantul, Sudirman, Malioboro, dan Denggung lengkap dengan rute jalan kaki dan mode multi-stop.",
 };
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive, isCategoryActive } from "@/lib/stand-visibility";
 import { isValidCoord } from "@/lib/validators";
 import { Shell } from "@/components/Shell";
 import { MapExplorerClient } from "@/components/MapExplorerClient";
@@ -81,13 +81,17 @@ export default async function MapPage({
     }
   }
 
+  const activeCategories = categories.filter(isCategoryActive);
   const activeLocations = locations.filter(isLocationActive);
   const activeLocationIds = new Set(activeLocations.map((l) => l.id));
   const activeZones = zones.filter(
     (z) => isZoneActive(z) && (!z.locationId || activeLocationIds.has(z.locationId))
   );
   const activeStands = stands.filter(
-    (s) => isLocationActive(s.location) && isZoneActive(s.zone)
+    (s) =>
+      isLocationActive(s.location) &&
+      isZoneActive(s.zone) &&
+      isCategoryActive(s.category)
   );
 
   const enrichedStands = activeStands.map((s) => ({
@@ -108,7 +112,7 @@ export default async function MapPage({
         locations={activeLocations}
         zones={activeZones}
         stands={enrichedStands}
-        categories={categories}
+        categories={activeCategories}
         initialStandCode={stand ?? null}
         initialLocationSlug={location ?? null}
         initialStopCodes={initialStopCodes}

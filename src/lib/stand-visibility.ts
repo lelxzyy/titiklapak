@@ -1,5 +1,5 @@
 /**
- * Lokasi/zona dianggap aktif bila isActive tidak bernilai false
+ * Lokasi/zona/kategori dianggap aktif bila isActive tidak bernilai false
  * (menjaga kompatibilitas dokumen lama yang belum memiliki field isActive).
  */
 export function isRecordActive(
@@ -10,27 +10,31 @@ export function isRecordActive(
 
 export const isLocationActive = isRecordActive;
 export const isZoneActive = isRecordActive;
+export const isCategoryActive = isRecordActive;
 
-/** Booth tampil di katalog/peta publik hanya jika disetujui serta kawasan dan zonanya aktif. */
+/** Booth tampil di katalog/peta publik hanya jika disetujui serta kawasan, zona, dan kategorinya aktif. */
 export function isStandPubliclyVisible(stand: {
   isVerified: boolean;
   location?: { isActive?: boolean | null } | null;
   zone?: { isActive?: boolean | null } | null;
+  category?: { isActive?: boolean | null } | null;
 }): boolean {
   return (
     stand.isVerified &&
     isLocationActive(stand.location) &&
-    isZoneActive(stand.zone)
+    isZoneActive(stand.zone) &&
+    isCategoryActive(stand.category)
   );
 }
 
-/** Booth yang belum disetujui atau kawasan/zonanya nonaktif hanya boleh dilihat pemilik dan admin. */
+/** Booth yang belum disetujui atau kawasan/zona/kategorinya nonaktif hanya boleh dilihat pemilik dan admin. */
 export function canViewStand(
   stand: {
     isVerified: boolean;
     merchantId: string | null;
     location?: { isActive?: boolean | null } | null;
     zone?: { isActive?: boolean | null } | null;
+    category?: { isActive?: boolean | null } | null;
   },
   user: { id: string; role: string } | null
 ): boolean {

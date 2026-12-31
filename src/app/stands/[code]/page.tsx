@@ -10,7 +10,7 @@ import {
 } from "@/lib/stand-status";
 import { Shell } from "@/components/Shell";
 import { getSessionUser } from "@/lib/auth";
-import { canViewStand, isLocationActive, isZoneActive } from "@/lib/stand-visibility";
+import { canViewStand, isLocationActive, isZoneActive, isCategoryActive } from "@/lib/stand-visibility";
 import { StandStatusBadge, StockStatusBadge } from "@/components/StatusBadge";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { QuestCheckInButton } from "@/components/QuestCheckInButton";
@@ -117,6 +117,7 @@ export default async function StandDetailPage({
   const computed = computeStandStatus(stand);
   const areaActive = isLocationActive(stand.location);
   const zoneActive = isZoneActive(stand.zone);
+  const categoryActive = isCategoryActive(stand.category);
   const minPrice =
     stand.products.length > 0
       ? Math.min(...stand.products.map((p) => p.price))
@@ -124,7 +125,7 @@ export default async function StandDetailPage({
 
   return (
     <Shell>
-      {stand.isVerified && areaActive && zoneActive && (
+      {stand.isVerified && areaActive && zoneActive && categoryActive && (
         <VisitTracker standCode={stand.code} />
       )}
 
@@ -179,6 +180,11 @@ export default async function StandDetailPage({
                   {!zoneActive && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#fff0c2] text-[#7a5600] border border-[#17352B]/40 px-2.5 py-1 text-[11px] font-bold">
                       Zona Nonaktif
+                    </span>
+                  )}
+                  {!categoryActive && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#fff0c2] text-[#7a5600] border border-[#17352B]/40 px-2.5 py-1 text-[11px] font-bold">
+                      Kategori Nonaktif
                     </span>
                   )}
                   {stand.isSample ? (

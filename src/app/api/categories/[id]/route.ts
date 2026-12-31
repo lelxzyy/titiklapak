@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
+import { isCategoryActive } from "@/lib/stand-visibility";
 import {
   asStrictString,
   isSafeImageUrl,
@@ -34,6 +35,31 @@ export async function PATCH(
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }
     const body = parsed.data;
+
+    let nextIsActive: boolean | undefined;
+    if (body.isActive !== undefined) {
+      if (typeof body.isActive !== "boolean") {
+        return NextResponse.json(
+          { error: "Nilai isActive harus berupa boolean." },
+          { status: 400 }
+        );
+      }
+      if (!body.isActive) {
+        const allCategories = await prisma.category.findMany({
+          select: { id: true, isActive: true },
+        });
+        const otherActiveCount = allCategories.filter(
+          (c) => c.id !== id && isCategoryActive(c)
+        ).length;
+        if (otherActiveCount === 0) {
+          return NextResponse.json(
+            { error: "Minimal harus ada 1 kategori UMKM yang aktif." },
+            { status: 400 }
+          );
+        }
+      }
+      nextIsActive = body.isActive;
+    }
 
     let nextName: string | undefined;
     if (body.name !== undefined) {
@@ -74,10 +100,12 @@ export async function PATCH(
     const category = await prisma.category.update({
       where: { id },
       data: {
+        ...(nextIsActive !== undefined ? { isActive: nextIsActive } : {}),
         ...(nextName !== undefined ? { name: nextName } : {}),
         ...(nextImage !== undefined ? { image: nextImage } : {}),
         ...(nextColor !== undefined ? { accentColor: nextColor } : {}),
       },
+      include: { _count: { select: { stands: true } } },
     });
     return NextResponse.json({ category });
   } catch (err) {
@@ -96,7 +124,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -114,15 +142,76 @@ export async function DELETE(
         { status: 400 }
       );
     }
-    const standCount = await prisma.stand.count({ where: { categoryId: id } });
-    if (standCount > 0) {
+
+    const allCategories = await prisma.category.findMany({
+      select: { id: true, name: true, isActive: true },
+    });
+    const target = allCategories.find((c) => c.id === id);
+    if (!target) {
       return NextResponse.json(
-        { error: "Kategori yang masih memiliki booth tidak dapat dihapus." },
+        { error: "Kategori tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+    if (allCategories.length <= 1) {
+      return NextResponse.json(
+        { error: "Minimal harus tersisa 1 kategori di sistem." },
         { status: 400 }
       );
     }
+    const otherActiveCount = allCategories.filter(
+      (c) => c.id !== id && isCategoryActive(c)
+    ).length;
+    if (otherActiveCount === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Aktifkan kategori lain terlebih dahulu sebelum menghapus satu-satunya kategori aktif.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const stands = await prisma.stand.findMany({
+      where: { categoryId: id },
+      select: { id: true, code: true },
+    });
+    const standIds = stands.map((s) => s.id);
+    const standCodes = stands.map((s) => s.code);
+
+    const force = new URL(req.url).searchParams.get("force") === "true";
+    if (!force && stands.length > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Kategori masih memiliki booth. Kirim ?force=true setelah konfirmasi admin.",
+        },
+        { status: 409 }
+      );
+    }
+
+    if (standCodes.length > 0) {
+      await prisma.questStamp.deleteMany({
+        where: { standCode: { in: standCodes } },
+      });
+    }
+    if (standIds.length > 0) {
+      await prisma.bookmark.deleteMany({
+        where: { standId: { in: standIds } },
+      });
+      await prisma.product.deleteMany({
+        where: { standId: { in: standIds } },
+      });
+      await prisma.stand.deleteMany({
+        where: { id: { in: standIds } },
+      });
+    }
+
     await prisma.category.delete({ where: { id } });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({
+      ok: true,
+      deletedStands: standIds.length,
+    });
   } catch (err) {
     if ((err as { code?: string })?.code === "P2025") {
       return NextResponse.json(
@@ -133,7 +222,7 @@ export async function DELETE(
     console.error("DELETE /api/categories/[id] error:", err);
     return NextResponse.json(
       { error: "Gagal menghapus kategori." },
-      { status: 400 }
+      { status: 500 }
     );
   }
 }

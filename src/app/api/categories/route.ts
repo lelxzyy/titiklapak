@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
+import { isCategoryActive } from "@/lib/stand-visibility";
 import {
   asStrictString,
   isSafeImageUrl,
@@ -11,12 +12,13 @@ import {
 export async function GET() {
   try {
     await ensureSeeded();
-    const categories = await prisma.category.findMany({
+    const rawCategories = await prisma.category.findMany({
       include: {
         _count: { select: { stands: { where: { isVerified: true } } } },
       },
       orderBy: { name: "asc" },
     });
+    const categories = rawCategories.filter(isCategoryActive);
     return NextResponse.json({ categories });
   } catch (err) {
     console.error("GET /api/categories error:", err);
@@ -80,7 +82,7 @@ export async function POST(req: Request) {
     }
 
     const category = await prisma.category.create({
-      data: { name, slug, image, accentColor },
+      data: { name, slug, image, accentColor, isActive: true },
     });
     return NextResponse.json({ category }, { status: 201 });
   } catch (err) {

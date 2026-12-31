@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive, isCategoryActive } from "@/lib/stand-visibility";
 import { distanceMeters, type LatLng } from "@/lib/sunmor-graph";
 import { isValidCoord } from "@/lib/validators";
 
@@ -64,6 +64,7 @@ export async function GET(req: Request) {
       (s) =>
         isLocationActive(s.location) &&
         isZoneActive(s.zone) &&
+        isCategoryActive(s.category) &&
         computeStandStatus(s).isOpenNow
     );
 

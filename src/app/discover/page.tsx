@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive, isCategoryActive } from "@/lib/stand-visibility";
 import { Shell } from "@/components/Shell";
 import { T } from "@/lib/i18n";
 import { DiscoverClient } from "@/components/DiscoverClient";
@@ -59,13 +59,17 @@ export default async function DiscoverPage({
     prisma.mapBoundary.findFirst(),
   ]);
 
+  const activeCategories = categories.filter(isCategoryActive);
   const activeLocations = locations.filter(isLocationActive);
   const activeLocationIds = new Set(activeLocations.map((l) => l.id));
   const activeZones = zones.filter(
     (z) => isZoneActive(z) && (!z.locationId || activeLocationIds.has(z.locationId))
   );
   const activeStands = stands.filter(
-    (s) => isLocationActive(s.location) && isZoneActive(s.zone)
+    (s) =>
+      isLocationActive(s.location) &&
+      isZoneActive(s.zone) &&
+      isCategoryActive(s.category)
   );
 
   const enriched = activeStands.map((s) => ({
@@ -144,7 +148,7 @@ export default async function DiscoverPage({
         <div className="mt-8">
           <DiscoverClient
             stands={enriched}
-            categories={categories}
+            categories={activeCategories}
             zones={activeZones}
             locations={activeLocations}
             initialQuery={q ?? ""}

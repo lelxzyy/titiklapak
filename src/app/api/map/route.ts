@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive, isCategoryActive } from "@/lib/stand-visibility";
 
 export async function GET(req: Request) {
   try {
@@ -55,7 +55,10 @@ export async function GET(req: Request) {
         (!z.locationId || activeLocationIds.has(z.locationId))
     );
     const activeStands = stands.filter(
-      (s) => isLocationActive(s.location) && isZoneActive(s.zone)
+      (s) =>
+        isLocationActive(s.location) &&
+        isZoneActive(s.zone) &&
+        isCategoryActive(s.category)
     );
 
     const enrichedStands = activeStands.map((s) => ({
