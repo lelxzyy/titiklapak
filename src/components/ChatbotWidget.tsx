@@ -148,8 +148,13 @@ export function ChatbotWidget() {
   const { lang } = useLanguage();
   const pathname = usePathname();
   const isMapPage = pathname?.startsWith("/map") ?? false;
-  const isAuthPage =
-    pathname?.startsWith("/login") || pathname?.startsWith("/register") || false;
+  const isHiddenRoute =
+    pathname?.startsWith("/login") ||
+    pathname?.startsWith("/register") ||
+    pathname?.startsWith("/forgot-password") ||
+    pathname?.startsWith("/merchant") ||
+    pathname?.startsWith("/admin") ||
+    false;
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
@@ -411,7 +416,7 @@ export function ChatbotWidget() {
 
   const handleCloseOnNav = () => setOpen(false);
 
-  if (isAuthPage) {
+  if (isHiddenRoute) {
     return null;
   }
 

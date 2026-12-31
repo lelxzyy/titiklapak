@@ -35,6 +35,11 @@ import {
   Loader2,
   X,
   User,
+  BadgeCheck,
+  Clock,
+  RotateCcw,
+  CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import {
@@ -85,6 +90,69 @@ const STATUS_OPTIONS = [
   { value: "RELOCATED", labelKey: "mStatusRelocated" as DictKey, dotColor: "#7a4fa3", pillClass: "bg-[#eadff5] text-[#5b3482] border-[#7a4fa3]" },
 ];
 
+const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+const BASE_MINUTES = Array.from({ length: 12 }, (_, i) =>
+  String(i * 5).padStart(2, "0")
+);
+
+function Time24Select({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (nextHHMM: string) => void;
+}) {
+  const [rawH = "06", rawM = "00"] = value.split(":");
+  const hour = HOURS_24.includes(rawH) ? rawH : "06";
+  const minuteOptions = BASE_MINUTES.includes(rawM)
+    ? BASE_MINUTES
+    : [...BASE_MINUTES, rawM].sort();
+
+  return (
+    <div>
+      <label htmlFor={`${id}-h`} className="block text-[11px] font-bold uppercase mb-1">
+        {label}
+      </label>
+      <div className="flex items-center gap-1.5 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-2.5 h-10">
+        <select
+          id={`${id}-h`}
+          aria-label={`${label} (Jam)`}
+          value={hour}
+          onChange={(e) => onChange(`${e.target.value}:${rawM}`)}
+          className="bg-transparent text-xs font-extrabold text-[#17352B] focus:outline-none cursor-pointer"
+        >
+          {HOURS_24.map((h) => (
+            <option key={h} value={h}>
+              {h}
+            </option>
+          ))}
+        </select>
+        <span className="text-xs font-black text-[#17352B]/60">:</span>
+        <select
+          id={`${id}-m`}
+          aria-label={`${label} (Menit)`}
+          value={rawM}
+          onChange={(e) => onChange(`${hour}:${e.target.value}`)}
+          className="bg-transparent text-xs font-extrabold text-[#17352B] focus:outline-none cursor-pointer"
+        >
+          {minuteOptions.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+        <span className="ml-auto text-[10px] font-black uppercase text-[#17624A]">
+          WIB
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function MerchantDashboardPage() {
   const { t, lang, categoryName } = useLanguage();
   const router = useRouter();
@@ -103,6 +171,17 @@ export default function MerchantDashboardPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [savingLocation, setSavingLocation] = useState(false);
+  const [statusDraft, setStatusDraft] = useState<string>("OPEN");
+  const [confirmSoldOutId, setConfirmSoldOutId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [stockUndo, setStockUndo] = useState<{
+    productId: string;
+    productName: string;
+    prevQty: number;
+    prevStatus: string;
+  } | null>(null);
+  const stockUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedCodeRef = useRef<string>("");
 
   useEffect(() => {
@@ -184,6 +263,9 @@ export default function MerchantDashboardPage() {
       zoneId: stand.zoneId,
       categoryId: stand.categoryId,
     });
+    setStatusDraft(stand.manualStatus);
+    setConfirmSoldOutId(null);
+    setConfirmDeleteId(null);
     setEditingProductId(null);
   }, []);
 
@@ -398,6 +480,7 @@ export default function MerchantDashboardPage() {
               : s
           )
         );
+        setStatusDraft(data.stand.manualStatus ?? nextStatus);
       }
       const label =
         STATUS_OPTIONS.find((o) => o.value === nextStatus)?.labelKey;
@@ -407,6 +490,41 @@ export default function MerchantDashboardPage() {
       notify(t("mToastStatusConn"));
     } finally {
       setSavingStatus(false);
+    }
+  }
+
+  async function saveLocationOnly() {
+    if (!activeStand || savingLocation) return;
+    setSavingLocation(true);
+    try {
+      const res = await fetch(`/api/stands/${activeStand.code}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lat: profileForm.lat,
+          lng: profileForm.lng,
+          zoneId: profileForm.zoneId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data?.error || t("mToastProfileFail"));
+        return;
+      }
+      if (data?.stand) {
+        setStands((prev) =>
+          prev.map((s) =>
+            s.code === activeStand.code
+              ? { ...s, ...data.stand, location: data.stand.location ?? s.location }
+              : s
+          )
+        );
+      }
+      notify(lang === "en" ? "Stand location saved!" : "Titik lokasi booth tersimpan!");
+    } catch {
+      notify(t("mToastProfileConn"));
+    } finally {
+      setSavingLocation(false);
     }
   }
 
@@ -444,11 +562,26 @@ export default function MerchantDashboardPage() {
 
   async function adjustProductStock(
     productId: string,
-    payload: { stockQty?: number; stockStatus?: string; price?: number }
+    payload: { stockQty?: number; stockStatus?: string; price?: number },
+    skipUndoRecord = false
   ) {
     if (!activeStand) return;
     const prevStands = stands;
+    const targetProd = activeStand.products.find((p) => p.id === productId);
     const nowIso = new Date().toISOString();
+
+    if (!skipUndoRecord && targetProd && payload.stockQty !== undefined) {
+      if (stockUndoTimerRef.current) clearTimeout(stockUndoTimerRef.current);
+      setStockUndo({
+        productId,
+        productName: targetProd.name,
+        prevQty: targetProd.stockQty,
+        prevStatus: targetProd.stockStatus,
+      });
+      stockUndoTimerRef.current = setTimeout(() => {
+        setStockUndo(null);
+      }, 8500);
+    }
 
     // Update stok optimistik agar tombol -1 / +1 / +5 / Habis terasa instan
     setStands((prev) =>
@@ -505,11 +638,30 @@ export default function MerchantDashboardPage() {
           )
         );
       }
-      notify(t("mToastStockOk"));
+      if (!skipUndoRecord) {
+        notify(t("mToastStockOk"));
+      }
     } catch {
       setStands(prevStands);
       notify(t("mToastStockConn"));
     }
+  }
+
+  async function handleUndoStock() {
+    if (!stockUndo) return;
+    const { productId, prevQty, prevStatus, productName } = stockUndo;
+    if (stockUndoTimerRef.current) clearTimeout(stockUndoTimerRef.current);
+    setStockUndo(null);
+    await adjustProductStock(
+      productId,
+      { stockQty: prevQty, stockStatus: prevStatus },
+      true
+    );
+    notify(
+      lang === "en"
+        ? `Restored stock for "${productName}" (${prevQty}).`
+        : `Stok "${productName}" dikembalikan ke ${prevQty}.`
+    );
   }
 
   async function addProduct(e: React.FormEvent) {
@@ -546,9 +698,9 @@ export default function MerchantDashboardPage() {
     }
   }
 
-  async function deleteProduct(productId: string, productName: string) {
+  async function deleteProduct(productId: string) {
     if (!activeStand) return;
-    if (!window.confirm(t("mConfirmDeleteProduct", { name: productName }))) return;
+    setConfirmDeleteId(null);
     const prevStands = stands;
     setStands((prev) =>
       prev.map((s) =>
@@ -635,8 +787,16 @@ export default function MerchantDashboardPage() {
     : zones;
 
   const currentStatusMeta =
-    STATUS_OPTIONS.find((o) => o.value === activeStand?.manualStatus) ??
-    STATUS_OPTIONS[0];
+    STATUS_OPTIONS.find((o) => o.value === statusDraft) ?? STATUS_OPTIONS[0];
+  const statusDirty =
+    Boolean(activeStand) &&
+    (statusDraft !== activeStand?.manualStatus ||
+      profileForm.statusNote !== (activeStand?.statusNote ?? ""));
+  const locationDirty =
+    Boolean(activeStand) &&
+    (Math.abs(profileForm.lat - (activeStand?.lat ?? 0)) > 1e-6 ||
+      Math.abs(profileForm.lng - (activeStand?.lng ?? 0)) > 1e-6 ||
+      profileForm.zoneId !== activeStand?.zoneId);
 
   if (loading) {
     return (
@@ -802,13 +962,93 @@ export default function MerchantDashboardPage() {
           </div>
         ) : (
           <>
-            {!activeStand.isVerified && (
-              <p
+            {/* Ringkasan Daftar Booth jika memiliki > 1 booth */}
+            {stands.length > 1 && (
+              <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 space-y-2.5">
+                <p className="text-[11px] font-black uppercase tracking-wider text-[#17352B]/75">
+                  {lang === "en"
+                    ? `Your Booths (${stands.length})`
+                    : `Ringkasan Booth Kamu (${stands.length})`}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {stands.map((s) => {
+                    const selected = s.code === activeStand.code;
+                    return (
+                      <button
+                        key={s.code}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCode(s.code);
+                          syncProfileForm(s);
+                        }}
+                        className={`text-left rounded-xl border-[1.5px] p-3 transition-colors cursor-pointer ${
+                          selected
+                            ? "bg-[#17352B] text-[#FBF3DF] border-[#17352B]"
+                            : "bg-[#FBF3DF] text-[#17352B] border-[#17352B]/40 hover:border-[#17352B]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`text-[11px] font-black uppercase ${
+                              selected ? "text-[#F2A81D]" : "text-[#C7432B]"
+                            }`}
+                          >
+                            {s.code}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold uppercase ${
+                              s.isVerified
+                                ? "bg-[#dff2e4] text-[#11603f]"
+                                : "bg-[#fff0c2] text-[#7a5600]"
+                            }`}
+                          >
+                            {s.isVerified
+                              ? lang === "en"
+                                ? "Approved"
+                                : "Disetujui"
+                              : lang === "en"
+                              ? "Pending"
+                              : "Menunggu"}
+                          </span>
+                        </div>
+                        <p className="text-xs font-extrabold truncate mt-1">
+                          {s.name}
+                        </p>
+                        <p
+                          className={`text-[10.5px] truncate ${
+                            selected ? "text-[#FBF3DF]/75" : "text-[#17352B]/65"
+                          }`}
+                        >
+                          {s.location?.name ?? "Sunmor UGM"} · {s.ownerName}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Status Persetujuan Admin (selalu terlihat jelas baik Disetujui maupun Menunggu) */}
+            {activeStand.isVerified ? (
+              <div
                 role="status"
-                className="rounded-2xl bg-[#fff0c2] text-[#7a5600] border-[1.5px] border-[#d97c06] px-4 py-3 text-xs sm:text-sm font-bold"
+                className="rounded-2xl bg-[#dff2e4] text-[#11603f] border-[1.5px] border-[#17624A]/50 px-4 py-3 text-xs sm:text-sm font-bold flex items-start gap-2.5"
               >
-                {t("mPendingApproval")}
-              </p>
+                <BadgeCheck className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  {lang === "en"
+                    ? "Admin Approved — This booth is live and visible in the public catalog and zone map."
+                    : "Disetujui Admin — Booth ini sudah tampil di katalog dan peta publik untuk pengunjung."}
+                </span>
+              </div>
+            ) : (
+              <div
+                role="status"
+                className="rounded-2xl bg-[#fff0c2] text-[#7a5600] border-[1.5px] border-[#d97c06] px-4 py-3 text-xs sm:text-sm font-bold flex items-start gap-2.5"
+              >
+                <Clock className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{t("mPendingApproval")}</span>
+              </div>
             )}
 
             {/* Quick KPI Row */}
@@ -871,15 +1111,23 @@ export default function MerchantDashboardPage() {
                     })}
                   </p>
                 </div>
-                <span
-                  className={`inline-flex items-center gap-1.5 self-start sm:self-center rounded-full border px-3 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors duration-200 ${currentStatusMeta.pillClass}`}
-                >
+                {savingStatus ? (
+                  <span className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-full border border-[#17352B] bg-[#FBF3DF] px-3 py-1 text-[11px] font-extrabold">
+                    <Loader2 className="w-3 h-3 animate-spin" /> {t("dSaving")}
+                  </span>
+                ) : statusDirty ? (
+                  <span className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-full border border-[#d97c06] bg-[#fff0c2] text-[#7a5600] px-3 py-1 text-[11px] font-extrabold">
+                    <AlertTriangle className="w-3 h-3" />
+                    {lang === "en" ? "Unsaved changes" : "Belum disimpan"}
+                  </span>
+                ) : (
                   <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: currentStatusMeta.dotColor }}
-                  />
-                  {savingStatus ? t("dSaving") : t(currentStatusMeta.labelKey)}
-                </span>
+                    className={`inline-flex items-center gap-1.5 self-start sm:self-center rounded-full border px-3 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors duration-200 ${currentStatusMeta.pillClass}`}
+                  >
+                    <CheckCircle2 className="w-3 h-3 shrink-0" />
+                    {lang === "en" ? "Saved" : "Tersimpan"} · {t(currentStatusMeta.labelKey)}
+                  </span>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
@@ -889,8 +1137,8 @@ export default function MerchantDashboardPage() {
                   </label>
                   <select
                     id="merchant-status-select"
-                    value={activeStand.manualStatus}
-                    onChange={(e) => updateStandStatus(e.target.value)}
+                    value={statusDraft}
+                    onChange={(e) => setStatusDraft(e.target.value)}
                     className="w-full h-11 pl-4 pr-9 rounded-full border-2 border-[#17352B] bg-[#FBF3DF] text-xs font-extrabold text-[#17352B] cursor-pointer focus:outline-none focus:border-[#17624A]"
                   >
                     {STATUS_OPTIONS.map((opt) => (
@@ -914,30 +1162,56 @@ export default function MerchantDashboardPage() {
                   />
                   <button
                     type="button"
-                    onClick={() => updateStandStatus(activeStand.manualStatus)}
-                    disabled={savingStatus}
-                    className="h-11 px-5 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer transition-all duration-150 hover:bg-[#17624A] active:scale-95 whitespace-nowrap disabled:opacity-60"
+                    onClick={() => updateStandStatus(statusDraft)}
+                    disabled={savingStatus || !statusDirty}
+                    className={`inline-flex items-center justify-center gap-1.5 h-11 px-5 rounded-full border-[1.5px] border-[#17352B] text-xs font-extrabold uppercase cursor-pointer transition-all duration-150 active:scale-95 whitespace-nowrap disabled:opacity-55 ${
+                      statusDirty
+                        ? "bg-[#17624A] text-[#FFFDF7] hover:bg-[#17352B]"
+                        : "bg-[#17352B] text-[#FBF3DF]"
+                    }`}
                   >
-                    {t("mUpdateNote")}
+                    <Save className="w-3.5 h-3.5" />
+                    {lang === "en" ? "Save Status" : "Simpan Status"}
                   </button>
                 </div>
               </div>
 
+              <div className="rounded-xl border border-[#17352B]/15 bg-[#FBF3DF]/65 px-3.5 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+                <span className="font-semibold text-[#17352B]/80">
+                  {lang === "en" ? "Selected status:" : "Pilihanmu:"}{" "}
+                  <strong className="text-[#17352B]">
+                    {t(currentStatusMeta.labelKey)}
+                  </strong>
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#17352B]/80">
+                  {lang === "en" ? "Public map now:" : "Tampil di peta sekarang:"}
+                  <StandStatusBadge status={activeStand.computedStatus.status} compact />
+                </span>
+              </div>
+
               {activeStand.manualStatus === "OPEN" &&
                 !activeStand.computedStatus.isOpenNow && (
-                  <p className="rounded-xl border border-[#D97C06]/50 bg-[#FFF0C2]/70 px-3.5 py-2 text-xs font-semibold text-[#7A5600]">
-                    {t("mOpenOutsideSchedule", {
-                      status: t("mStatusOpen"),
-                      shown:
-                        activeStand.computedStatus.status === "NOT_OPEN_YET"
-                          ? t("statusNotYet")
-                          : t("statusClosed"),
-                      schedule: localizeSchedule(
-                        activeStand.computedStatus.scheduleSummary,
-                        lang
-                      ),
-                    })}
-                  </p>
+                  <div className="rounded-xl border border-[#D97C06]/50 bg-[#FFF0C2]/70 px-3.5 py-2.5 text-xs font-semibold text-[#7A5600] flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {t("mOpenOutsideSchedule", {
+                        status: t("mStatusOpen"),
+                        shown:
+                          activeStand.computedStatus.status === "NOT_OPEN_YET"
+                            ? t("statusNotYet")
+                            : t("statusClosed"),
+                        schedule: localizeSchedule(
+                          activeStand.computedStatus.scheduleSummary,
+                          lang
+                        ),
+                      })}
+                    </span>
+                    <a
+                      href="#m-profile-hours"
+                      className="underline font-extrabold text-[#17352B] shrink-0"
+                    >
+                      {lang === "en" ? "Edit hours below ↓" : "Atur jam buka di bawah ↓"}
+                    </a>
+                  </div>
                 )}
             </div>
 
@@ -958,9 +1232,16 @@ export default function MerchantDashboardPage() {
                     setShowNewProduct((v) => {
                       const next = !v;
                       if (next && activeStand) {
+                        const fallbackDistinct =
+                          activeStand.image === "/images/snacks-jajanan.jpg"
+                            ? "/images/dimsum-mentai.jpg"
+                            : "/images/snacks-jajanan.jpg";
                         setNewProd((prev) => ({
                           ...prev,
-                          image: activeStand.image,
+                          image:
+                            prev.image === activeStand.image
+                              ? fallbackDistinct
+                              : prev.image,
                         }));
                       }
                       return next;
@@ -972,11 +1253,45 @@ export default function MerchantDashboardPage() {
                 </button>
               </div>
 
+              {stockUndo && (
+                <div
+                  role="status"
+                  className="rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#17352B]"
+                >
+                  <span>
+                    {lang === "en"
+                      ? `Updated stock for "${stockUndo.productName}".`
+                      : `Stok "${stockUndo.productName}" baru diubah.`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleUndoStock}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#F2A81D] px-3 py-1 text-[11px] font-black uppercase cursor-pointer hover:bg-[#FFFDF7]"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    {lang === "en" ? "Undo" : "Urungkan"}
+                  </button>
+                </div>
+              )}
+
               {showNewProduct && (
                 <form
                   onSubmit={addProduct}
                   className="rounded-2xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-4 space-y-3"
                 >
+                  <div className="flex items-center justify-between gap-2 pb-1">
+                    <span className="text-xs font-black uppercase text-[#17352B]">
+                      {t("mAddProduct")}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewProduct(false)}
+                      aria-label={t("dCancel")}
+                      className="p-1 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#17352B] hover:text-[#FFFDF7] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                   <div className="flex flex-wrap items-center gap-3 pb-2 border-b border-[#17352B]/15">
                     <div className="relative w-14 h-14 rounded-xl border-[1.5px] border-[#17352B] overflow-hidden bg-[#FFFDF7] shrink-0">
                       <Image
@@ -1091,12 +1406,21 @@ export default function MerchantDashboardPage() {
                         className="w-full h-9 px-3 rounded-lg border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-medium"
                       />
                     </div>
-                    <button
-                      type="submit"
-                      className="h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
-                    >
-                      {t("mSaveProduct")}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="submit"
+                        className="flex-1 h-9 px-3 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
+                      >
+                        {t("mSaveProduct")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowNewProduct(false)}
+                        className="h-9 px-3.5 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-bold uppercase cursor-pointer hover:bg-[#F2A81D]"
+                      >
+                        {t("dCancel")}
+                      </button>
+                    </div>
                   </div>
                 </form>
               )}
@@ -1306,84 +1630,143 @@ export default function MerchantDashboardPage() {
                           </div>
 
                           <div className="pt-2 border-t border-[#17352B]/20 flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                aria-label={`Kurangi stok ${prod.name}`}
-                                onClick={() =>
-                                  adjustProductStock(prod.id, {
-                                    stockQty: Math.max(0, prod.stockQty - 1),
-                                  })
-                                }
-                                className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
-                              >
-                                -1
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Tambah 1 stok ${prod.name}`}
-                                onClick={() =>
-                                  adjustProductStock(prod.id, {
-                                    stockQty: prod.stockQty + 1,
-                                  })
-                                }
-                                className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
-                              >
-                                +1
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Tambah 5 stok ${prod.name}`}
-                                onClick={() =>
-                                  adjustProductStock(prod.id, {
-                                    stockQty: prod.stockQty + 5,
-                                  })
-                                }
-                                className="px-2.5 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[11px] font-black cursor-pointer"
-                              >
-                                +5
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Tandai habis ${prod.name}`}
-                                onClick={() =>
-                                  adjustProductStock(prod.id, {
-                                    stockQty: 0,
-                                    stockStatus: "SOLD_OUT",
-                                  })
-                                }
-                                className="px-3 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[11px] font-extrabold uppercase cursor-pointer"
-                              >
-                                {t("mSoldOutBtn")}
-                              </button>
-                            </div>
+                            {confirmDeleteId === prod.id ? (
+                              <div className="w-full flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#f8e2dc] border border-[#C7432B]/50 px-3 py-2 text-xs font-bold text-[#8d2c19]">
+                                <span>
+                                  {lang === "en"
+                                    ? `Delete "${prod.name}"?`
+                                    : `Hapus "${prod.name}" dari menu?`}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteProduct(prod.id)}
+                                    className="rounded-full border border-[#17352B] bg-[#C7432B] text-white px-3 py-1 text-[11px] font-extrabold uppercase cursor-pointer"
+                                  >
+                                    {lang === "en" ? "Delete" : "Ya, Hapus"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="rounded-full border border-[#17352B] bg-[#FFFDF7] text-[#17352B] px-3 py-1 text-[11px] font-bold uppercase cursor-pointer"
+                                  >
+                                    {t("dCancel")}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : confirmSoldOutId === prod.id ? (
+                              <div className="w-full flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#fff0c2] border border-[#d97c06]/60 px-3 py-2 text-xs font-bold text-[#7a5600]">
+                                <span>
+                                  {lang === "en"
+                                    ? `Mark "${prod.name}" as sold out (stock 0)?`
+                                    : `Tandai "${prod.name}" habis (stok 0)?`}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmSoldOutId(null);
+                                      adjustProductStock(prod.id, {
+                                        stockQty: 0,
+                                        stockStatus: "SOLD_OUT",
+                                      });
+                                    }}
+                                    className="rounded-full border border-[#17352B] bg-[#C7432B] text-white px-3 py-1 text-[11px] font-extrabold uppercase cursor-pointer"
+                                  >
+                                    {lang === "en" ? "Yes, Sold Out" : "Ya, Habis"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmSoldOutId(null)}
+                                    className="rounded-full border border-[#17352B] bg-[#FFFDF7] text-[#17352B] px-3 py-1 text-[11px] font-bold uppercase cursor-pointer"
+                                  >
+                                    {t("dCancel")}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    aria-label={`Kurangi stok ${prod.name}`}
+                                    onClick={() =>
+                                      adjustProductStock(prod.id, {
+                                        stockQty: Math.max(0, prod.stockQty - 1),
+                                      })
+                                    }
+                                    className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
+                                  >
+                                    -1
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Tambah 1 stok ${prod.name}`}
+                                    onClick={() =>
+                                      adjustProductStock(prod.id, {
+                                        stockQty: prod.stockQty + 1,
+                                      })
+                                    }
+                                    className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
+                                  >
+                                    +1
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Tambah 5 stok ${prod.name}`}
+                                    onClick={() =>
+                                      adjustProductStock(prod.id, {
+                                        stockQty: prod.stockQty + 5,
+                                      })
+                                    }
+                                    className="px-2.5 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[11px] font-black cursor-pointer"
+                                  >
+                                    +5
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Tandai habis ${prod.name}`}
+                                    onClick={() => {
+                                      setConfirmDeleteId(null);
+                                      setConfirmSoldOutId(prod.id);
+                                    }}
+                                    className="px-3 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[11px] font-extrabold uppercase cursor-pointer"
+                                  >
+                                    {t("mSoldOutBtn")}
+                                  </button>
+                                </div>
 
-                            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#17352B]/65">
-                              <span>
-                                {localizeRelativeTime(
-                                  formatRelativeTime(prod.stockUpdatedAt),
-                                  lang
-                                )}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => startEditProduct(prod)}
-                                title={t("mEditProduct")}
-                                aria-label={`${t("mEditProduct")} ${prod.name}`}
-                                className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#F2A81D] text-[#17352B] cursor-pointer"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => deleteProduct(prod.id, prod.name)}
-                                title={t("mDeleteProduct")}
-                                aria-label={`${t("mDeleteProduct")} ${prod.name}`}
-                                className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#17352B]/65">
+                                  <span>
+                                    {localizeRelativeTime(
+                                      formatRelativeTime(prod.stockUpdatedAt),
+                                      lang
+                                    )}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditProduct(prod)}
+                                    title={t("mEditProduct")}
+                                    aria-label={`${t("mEditProduct")} ${prod.name}`}
+                                    className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#F2A81D] text-[#17352B] cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmSoldOutId(null);
+                                      setConfirmDeleteId(prod.id);
+                                    }}
+                                    title={t("mDeleteProduct")}
+                                    aria-label={`${t("mDeleteProduct")} ${prod.name}`}
+                                    className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </>
+                            )}
                           </div>
                         </>
                       )}
@@ -1395,8 +1778,9 @@ export default function MerchantDashboardPage() {
 
             {/* STAND PROFILE, HOURS & MAP PIN PICKER */}
             <form
+              id="m-profile-hours"
               onSubmit={saveProfile}
-              className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6"
+              className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 scroll-mt-20"
             >
               <div className="min-w-0 lg:col-span-6 space-y-4">
                 <h2 className="text-lg font-black uppercase">
@@ -1556,40 +1940,22 @@ export default function MerchantDashboardPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="m-open-time" className="block text-[11px] font-bold uppercase mb-1">
-                      {t("mOpenTime")}
-                    </label>
-                    <input
-                      id="m-open-time"
-                      type="time"
-                      value={profileForm.openTime}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          openTime: e.target.value,
-                        })
-                      }
-                      className="w-full h-10 px-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="m-close-time" className="block text-[11px] font-bold uppercase mb-1">
-                      {t("mCloseTime")}
-                    </label>
-                    <input
-                      id="m-close-time"
-                      type="time"
-                      value={profileForm.closeTime}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          closeTime: e.target.value,
-                        })
-                      }
-                      className="w-full h-10 px-3 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
-                    />
-                  </div>
+                  <Time24Select
+                    id="m-open-time"
+                    label={t("mOpenTime")}
+                    value={profileForm.openTime}
+                    onChange={(next) =>
+                      setProfileForm({ ...profileForm, openTime: next })
+                    }
+                  />
+                  <Time24Select
+                    id="m-close-time"
+                    label={t("mCloseTime")}
+                    value={profileForm.closeTime}
+                    onChange={(next) =>
+                      setProfileForm({ ...profileForm, closeTime: next })
+                    }
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1660,10 +2026,21 @@ export default function MerchantDashboardPage() {
                   <h3 className="text-sm font-black uppercase flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-[#C7432B]" /> {t("mStandLocation")}
                   </h3>
-                  <span className="text-[11px] font-bold text-[#17352B]/70">
-                    {t("mClickMapPin")}
-                  </span>
+                  {locationDirty ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#d97c06] bg-[#fff0c2] text-[#7a5600] px-2.5 py-0.5 text-[10.5px] font-extrabold">
+                      <AlertTriangle className="w-3 h-3" />
+                      {lang === "en" ? "Pin moved (unsaved)" : "Titik berubah (belum disimpan)"}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#17624A]/50 bg-[#dff2e4] text-[#11603f] px-2.5 py-0.5 text-[10.5px] font-extrabold">
+                      <CheckCircle2 className="w-3 h-3" />
+                      {lang === "en" ? "Location saved" : "Lokasi tersimpan"}
+                    </span>
+                  )}
                 </div>
+                <p className="text-[11px] font-semibold text-[#17352B]/70">
+                  {t("mClickMapPin")}
+                </p>
                 <div className="h-[300px] rounded-2xl border-[1.5px] border-[#17352B] overflow-hidden">
                   <SunmorMap
                     boundaryPolygon={activeMapBoundary}
@@ -1683,6 +2060,43 @@ export default function MerchantDashboardPage() {
                     centerOverride={[profileForm.lat, profileForm.lng]}
                     zoom={17}
                   />
+                </div>
+                <div className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B]/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-mono font-bold text-[#17352B]">
+                    Lat {profileForm.lat.toFixed(6)}, Lng {profileForm.lng.toFixed(6)}
+                  </span>
+                  {locationDirty && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProfileForm((p) => ({
+                            ...p,
+                            lat: activeStand.lat,
+                            lng: activeStand.lng,
+                            zoneId: activeStand.zoneId,
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#FFFDF7] px-3 py-1 text-[10.5px] font-bold uppercase cursor-pointer hover:bg-[#F2A81D]"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        {lang === "en" ? "Undo Move" : "Undo Posisi"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={saveLocationOnly}
+                        disabled={savingLocation}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#17624A] text-[#FFFDF7] px-3.5 py-1 text-[10.5px] font-extrabold uppercase cursor-pointer hover:bg-[#17352B] disabled:opacity-60"
+                      >
+                        <Save className="w-3 h-3" />
+                        {savingLocation
+                          ? t("dSaving")
+                          : lang === "en"
+                          ? "Save Location"
+                          : "Simpan Lokasi"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </form>

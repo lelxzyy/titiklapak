@@ -3,6 +3,7 @@ import { randomBytes, scryptSync } from "crypto";
 import {
   CANONICAL_SAMPLE_STAND_IMAGES,
   labelSampleStands,
+  reconcileDemoMerchantStands,
   reconcileStrayStands,
   resolveSampleProductImage,
   syncSampleStandImages,
@@ -476,8 +477,8 @@ export async function seedDatabase(
       visitCount: 342,
       products: [
         { name: "Es Teh Manis Jumbo 1L", price: 5000, description: "Es teh Solo wangi melati porsi jumbo super segar.", image: "/images/es-teh-jumbo.jpg", stockQty: 85, stockStatus: "AVAILABLE" },
-        { name: "Es Teh Lemon Jeruk Nipis", price: 7000, description: "Perpaduan teh sepet wangi dengan irisan jeruk nipis segar.", image: "/images/es-teh-jumbo.jpg", stockQty: 14, stockStatus: "LIMITED_STOCK" },
-        { name: "Es Teh Lychee Yakult", price: 10000, description: "Es teh jumbo dengan topping buah leci dan Yakult.", image: "/images/es-teh-jumbo.jpg", stockQty: 0, stockStatus: "SOLD_OUT" },
+        { name: "Es Teh Lemon Jeruk Nipis", price: 7000, description: "Perpaduan teh sepet wangi dengan irisan jeruk nipis segar.", image: "/images/jus-buah-jeruk.webp", stockQty: 14, stockStatus: "LIMITED_STOCK" },
+        { name: "Es Teh Lychee Yakult", price: 10000, description: "Es teh jumbo dengan topping buah leci dan Yakult.", image: "/images/es-dawet-degan.webp", stockQty: 0, stockStatus: "SOLD_OUT" },
       ],
     },
     {
@@ -2191,10 +2192,20 @@ export async function seedDatabase(
 
   for (const s of standsData) {
     const { products, ...standFields } = s;
+    const isDemoMerchantPrimary = standFields.code === "SM-B012";
     const resolvedStandImage =
       CANONICAL_SAMPLE_STAND_IMAGES[standFields.code] ?? standFields.image;
+    const resolvedMerchantId =
+      !isDemoMerchantPrimary && standFields.merchantId === merchant1.id
+        ? merchant2.id
+        : standFields.merchantId;
     const createdStand = await prisma.stand.create({
-      data: { ...standFields, image: resolvedStandImage, isSample: true },
+      data: {
+        ...standFields,
+        merchantId: resolvedMerchantId,
+        image: resolvedStandImage,
+        isSample: !isDemoMerchantPrimary,
+      },
     });
     if (products.length > 0) {
       await prisma.product.createMany({
@@ -2350,6 +2361,7 @@ export async function ensureLocationsBackfilled(prisma: PrismaClient) {
     // Penertiban ringan & non-destruktif bila ada booth yang nyasar kawasan/zona/jam buka
     await reconcileStrayStands(prisma);
     await labelSampleStands(prisma);
+    await reconcileDemoMerchantStands(prisma);
     await syncSampleStandImages(prisma);
     await ensureUniqueIndexes(prisma);
     return;

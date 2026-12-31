@@ -226,7 +226,7 @@ export function resolveSampleProductImage(
   ) {
     return "/images/kopi-susu-aren.webp";
   }
-  if (/\bdawet\b|\bcendol\b|\bdegan\b|\bkelapa muda\b|\bmatcha\b|\bcincau\b/.test(n)) {
+  if (/\bdawet\b|\bcendol\b|\bdegan\b|\bkelapa muda\b|\bmatcha\b|\bcincau\b|\blychee\b|\bleci\b|\byakult\b/.test(n)) {
     return "/images/es-dawet-degan.webp";
   }
   if (/\bjeruk\b|\bjus\b|\bjuice\b|\bkunyit\b|\bberas kencur\b|\blemon\b/.test(n)) {
@@ -422,12 +422,60 @@ export function planStandReconciliations(
  * Hanya mengisi booth yang labelnya belum pernah diatur, jadi pilihan admin tidak tertimpa.
  */
 export async function labelSampleStands(prisma: PrismaClient): Promise<void> {
+  const sampleCodes = Object.keys(CANONICAL_STAND_COORDS).filter(
+    (c) => c !== "SM-B012"
+  );
   await prisma.stand.updateMany({
     where: {
-      code: { in: Object.keys(CANONICAL_STAND_COORDS) },
+      code: { in: sampleCodes },
       isSample: { isSet: false },
     },
     data: { isSample: true },
+  });
+}
+
+/**
+ * Merapikan akun demo pedagang utama (merchant@titiklapak.com / Cak Gendut):
+ * - Hanya memegang 1 booth utama (SM-B012) agar masuk akal saat demo/audit.
+ * - Booth contoh lainnya (isSample: true) dialihkan ke merchant2 / null.
+ * - Booth SM-B012 tidak diberi label "Data contoh" di katalog publik.
+ * - Booth kustom buatan user (isSample: false selain SM-B012) tidak pernah disentuh.
+ */
+export async function reconcileDemoMerchantStands(
+  prisma: PrismaClient
+): Promise<void> {
+  const demoMerchant = await prisma.user.findUnique({
+    where: { email: "merchant@titiklapak.com" },
+    select: { id: true },
+  });
+  if (!demoMerchant) return;
+
+  const backupOwner = await prisma.user.findUnique({
+    where: { email: "merchant2@titiklapak.com" },
+    select: { id: true },
+  });
+
+  await prisma.stand.updateMany({
+    where: { code: "SM-B012", merchantId: demoMerchant.id, isSample: true },
+    data: { isSample: false },
+  });
+
+  await prisma.stand.updateMany({
+    where: {
+      merchantId: demoMerchant.id,
+      code: { not: "SM-B012" },
+      isSample: true,
+    },
+    data: { merchantId: backupOwner?.id ?? null },
+  });
+
+  await prisma.stand.updateMany({
+    where: {
+      code: "MLB-A01",
+      isSample: true,
+      closeTime: "13:01",
+    },
+    data: { openTime: "05:00", closeTime: "09:00" },
   });
 }
 
@@ -439,7 +487,7 @@ export async function syncSampleStandImages(prisma: PrismaClient): Promise<numbe
   const sampleStands = await prisma.stand.findMany({
     where: {
       code: { in: Object.keys(CANONICAL_SAMPLE_STAND_IMAGES) },
-      isSample: true,
+      OR: [{ isSample: true }, { code: "SM-B012" }],
     },
     select: {
       id: true,
