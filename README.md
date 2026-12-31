@@ -86,7 +86,7 @@ bawaan proyek di bawah).
 ```bash
 npm install
 ```
-
+--
 Buat file `.env` dari `.env.example`, isi variabel berikut (jangan commit
 `.env`):
 
