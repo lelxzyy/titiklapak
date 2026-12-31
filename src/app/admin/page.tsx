@@ -34,6 +34,7 @@ import {
   MapPin,
   Clock,
   ExternalLink,
+  Power,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useLanguage, type DictKey } from "@/lib/i18n";
@@ -146,6 +147,7 @@ interface AdminOverview {
     centerLng: number;
     defaultZoom?: number;
     boundaryJson?: string;
+    isActive?: boolean | null;
     _count: { stands: number; zones: number };
   }>;
   boundary: {
@@ -769,6 +771,122 @@ export default function AdminDashboardPage() {
     } else {
       notify(json.error || t("aToastAreaAddFail"));
     }
+  }
+
+  async function toggleLocationActive(
+    locId: string,
+    locName: string,
+    nextActive: boolean,
+    skipUndo = false
+  ) {
+    const res = await fetch(`/api/locations/${locId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: nextActive }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      notify(
+        json.error ||
+          (lang === "en"
+            ? "Failed to update location status."
+            : "Gagal mengubah status kawasan.")
+      );
+      return;
+    }
+    recordLog(
+      `Kawasan "${locName}" ${nextActive ? "diaktifkan" : "dinonaktifkan"}`
+    );
+    notify(
+      nextActive
+        ? `Kawasan "${locName}" kembali aktif di publik.`
+        : `Kawasan "${locName}" dinonaktifkan dari publik.`,
+      !skipUndo
+        ? {
+            label: lang === "en" ? "Undo" : "Urungkan",
+            run: async () => {
+              await toggleLocationActive(locId, locName, !nextActive, true);
+            },
+          }
+        : undefined
+    );
+    await loadOverview();
+  }
+
+  function requestToggleLocationActive(
+    loc: NonNullable<AdminOverview["locations"]>[number]
+  ) {
+    const currentlyActive = loc.isActive !== false;
+    if (!currentlyActive) {
+      void toggleLocationActive(loc.id, loc.name, true);
+      return;
+    }
+
+    const activeLocationsCount = (data?.locations ?? []).filter(
+      (l) => l.isActive !== false
+    ).length;
+    if (activeLocationsCount <= 1) {
+      notify("Minimal harus ada 1 kawasan Sunmor yang aktif.");
+      return;
+    }
+
+    setConfirmReason("");
+    setConfirmDialog({
+      title: `Nonaktifkan ${loc.name}?`,
+      message: `Kawasan "${loc.name}" (${loc._count.zones} zona, ${loc._count.stands} booth) akan disembunyikan sementara dari Beranda, Katalog, Peta, Budget Hunter, Quest, dan Titi AI tanpa menghapus datanya.`,
+      confirmLabel: "Ya, Nonaktifkan",
+      danger: true,
+      onConfirm: () => toggleLocationActive(loc.id, loc.name, false),
+    });
+  }
+
+  function requestDeleteLocation(
+    loc: NonNullable<AdminOverview["locations"]>[number]
+  ) {
+    const allLocs = data?.locations ?? [];
+    if (allLocs.length <= 1) {
+      notify("Minimal harus tersisa 1 kawasan di sistem.");
+      return;
+    }
+    const otherActiveCount = allLocs.filter(
+      (l) => l.id !== loc.id && l.isActive !== false
+    ).length;
+    if (otherActiveCount === 0) {
+      notify(
+        "Aktifkan kawasan lain terlebih dahulu sebelum menghapus satu-satunya kawasan aktif."
+      );
+      return;
+    }
+
+    const hasChildren = loc._count.stands > 0 || loc._count.zones > 0;
+    setConfirmReason("");
+    setConfirmDialog({
+      title: `Hapus Kawasan ${loc.name}?`,
+      message: hasChildren
+        ? `PERINGATAN: Kawasan "${loc.name}" masih memiliki ${loc._count.zones} zona dan ${loc._count.stands} booth. Menghapusnya akan menghapus PERMANEN seluruh zona, booth, produk, bookmark, dan stempel di dalamnya. Gunakan "Nonaktifkan" jika hanya ingin menyembunyikan sementara.`
+        : `Kawasan "${loc.name}" belum memiliki zona maupun booth dan akan dihapus permanen.`,
+      confirmLabel: hasChildren ? "Ya, Hapus Kawasan & Booth" : "Ya, Hapus Permanen",
+      danger: true,
+      onConfirm: async () => {
+        const res = await fetch(`/api/locations/${loc.id}?force=true`, {
+          method: "DELETE",
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          notify(json.error || "Gagal menghapus kawasan.");
+          return;
+        }
+        recordLog(
+          `Kawasan "${loc.name}" dihapus permanen (${json.deletedZones ?? 0} zona, ${json.deletedStands ?? 0} booth)`
+        );
+        if (previewLocSlug === loc.slug) {
+          const fallback = allLocs.find((l) => l.id !== loc.id);
+          if (fallback) setPreviewLocSlug(fallback.slug);
+        }
+        notify(`Kawasan "${loc.name}" berhasil dihapus.`);
+        await loadOverview();
+      },
+    });
   }
 
   const filteredStands = useMemo(() => {
@@ -1943,9 +2061,17 @@ export default function AdminDashboardPage() {
           <div className="space-y-6">
             <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-black uppercase">
-                  {t("aAreas", { n: data.locations?.length ?? 0 })}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-black uppercase">
+                    {t("aAreas", { n: data.locations?.length ?? 0 })}
+                  </h2>
+                  <span className="rounded-full border border-[#17352B]/30 bg-[#FBF3DF] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#17352B]">
+                    {(data.locations ?? []).filter((l) => l.isActive !== false).length}{" "}
+                    Aktif
+                    {(data.locations ?? []).some((l) => l.isActive === false) &&
+                      ` · ${(data.locations ?? []).filter((l) => l.isActive === false).length} Nonaktif`}
+                  </span>
+                </div>
                 <span className="text-[11px] font-semibold text-[#17352B]/70">
                   Klik peta pratinjau di bawah untuk mengisi koordinat kawasan baru secara otomatis.
                 </span>
@@ -2009,44 +2135,90 @@ export default function AdminDashboardPage() {
                 </button>
               </form>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {(data.locations ?? []).map((loc) => (
-                  <button
-                    key={loc.id}
-                    type="button"
-                    onClick={() => setPreviewLocSlug(loc.slug)}
-                    className={`text-left rounded-xl border-[1.5px] p-3 transition-colors cursor-pointer ${
-                      previewLocSlug === loc.slug
-                        ? "bg-[#17352B] text-[#FBF3DF] border-[#17352B]"
-                        : "bg-[#FBF3DF] text-[#17352B] border-[#17352B]"
-                    }`}
-                  >
-                    <p
-                      className={`text-[10px] font-extrabold uppercase ${
-                        previewLocSlug === loc.slug
-                          ? "text-[#F2A81D]"
-                          : "text-[#C7432B]"
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {(data.locations ?? []).map((loc) => {
+                  const selected = previewLocSlug === loc.slug;
+                  const active = loc.isActive !== false;
+                  return (
+                    <div
+                      key={loc.id}
+                      className={`rounded-xl border-[1.5px] p-3.5 flex flex-col justify-between gap-3 transition-colors ${
+                        selected
+                          ? "bg-[#17352B] text-[#FBF3DF] border-[#17352B]"
+                          : active
+                          ? "bg-[#FBF3DF] text-[#17352B] border-[#17352B]"
+                          : "bg-[#FBF3DF]/60 text-[#17352B]/80 border-dashed border-[#17352B]/60"
                       }`}
                     >
-                      {loc.city}
-                    </p>
-                    <p className="text-xs font-black uppercase mt-0.5">
-                      {loc.name}
-                    </p>
-                    <p
-                      className={`text-[11px] font-semibold mt-1 ${
-                        previewLocSlug === loc.slug
-                          ? "text-[#FBF3DF]/75"
-                          : "text-[#17352B]/70"
-                      }`}
-                    >
-                      {t("aZoneStandCount", {
-                        zones: loc._count.zones,
-                        stands: loc._count.stands,
-                      })}
-                    </p>
-                  </button>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => setPreviewLocSlug(loc.slug)}
+                        className="text-left w-full cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p
+                            className={`text-[10px] font-extrabold uppercase truncate ${
+                              selected ? "text-[#F2A81D]" : "text-[#C7432B]"
+                            }`}
+                          >
+                            {loc.city}
+                          </p>
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9.5px] font-black uppercase shrink-0 ${
+                              active
+                                ? "bg-[#dff2e4] text-[#11603f] border-[#17624A]"
+                                : "bg-[#f8e2dc] text-[#8d2c19] border-[#C7432B]"
+                            }`}
+                          >
+                            {active ? "Aktif" : "Nonaktif"}
+                          </span>
+                        </div>
+                        <p className="text-xs font-black uppercase mt-1">
+                          {loc.name}
+                        </p>
+                        <p
+                          className={`text-[11px] font-semibold mt-1 ${
+                            selected ? "text-[#FBF3DF]/75" : "text-[#17352B]/70"
+                          }`}
+                        >
+                          {t("aZoneStandCount", {
+                            zones: loc._count.zones,
+                            stands: loc._count.stands,
+                          })}
+                        </p>
+                      </button>
+
+                      <div
+                        className={`pt-2.5 border-t flex items-center justify-between gap-2 ${
+                          selected ? "border-[#FBF3DF]/20" : "border-[#17352B]/15"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => requestToggleLocationActive(loc)}
+                          className={`inline-flex items-center gap-1 h-7 rounded-full border border-[#17352B] px-3 text-[10px] font-extrabold uppercase cursor-pointer transition-colors ${
+                            active
+                              ? "bg-[#FFFDF7] text-[#17352B] hover:bg-[#F2A81D]"
+                              : "bg-[#17624A] text-white hover:bg-[#0e4634]"
+                          }`}
+                        >
+                          <Power className="w-3 h-3 shrink-0" />
+                          <span>{active ? "Nonaktifkan" : "Aktifkan"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => requestDeleteLocation(loc)}
+                          aria-label={`Hapus kawasan ${loc.name}`}
+                          title={`Hapus kawasan ${loc.name}`}
+                          className="inline-flex items-center gap-1 h-7 rounded-full border border-[#17352B] bg-[#FFFDF7] text-[#17352B] hover:bg-[#C7432B] hover:text-[#FFFDF7] px-2.5 text-[10px] font-extrabold uppercase cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3 shrink-0" />
+                          <span>Hapus</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

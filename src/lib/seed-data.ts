@@ -2358,6 +2358,11 @@ export async function ensureLocationsBackfilled(prisma: PrismaClient) {
   ]);
 
   if (locationCount > 0 || standCount > 0) {
+    // Pastikan dokumen Location lama memiliki nilai default isActive: true
+    await prisma.location.updateMany({
+      where: { OR: [{ isActive: { isSet: false } }, { isActive: null }] },
+      data: { isActive: true },
+    });
     // Penertiban ringan & non-destruktif bila ada booth yang nyasar kawasan/zona/jam buka
     await reconcileStrayStands(prisma);
     await labelSampleStands(prisma);

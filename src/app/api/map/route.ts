@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
+import { isLocationActive } from "@/lib/stand-visibility";
 
 export async function GET(req: Request) {
   try {
@@ -45,7 +46,16 @@ export async function GET(req: Request) {
       }),
     ]);
 
-    const enrichedStands = stands.map((s) => ({
+    const activeLocations = locations.filter(isLocationActive);
+    const activeLocationIds = new Set(activeLocations.map((l) => l.id));
+    const activeZones = zones.filter(
+      (z) =>
+        isLocationActive(z.location) &&
+        (!z.locationId || activeLocationIds.has(z.locationId))
+    );
+    const activeStands = stands.filter((s) => isLocationActive(s.location));
+
+    const enrichedStands = activeStands.map((s) => ({
       ...s,
       computedStatus: computeStandStatus(s),
       minPrice:
@@ -58,8 +68,8 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       boundary: boundaries[0] ?? null,
-      locations,
-      zones,
+      locations: activeLocations,
+      zones: activeZones,
       stands: enrichedStands,
     });
   } catch (err) {

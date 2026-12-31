@@ -9,6 +9,7 @@ export const metadata: Metadata = {
 };
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
+import { isLocationActive } from "@/lib/stand-visibility";
 import { Shell } from "@/components/Shell";
 import { T } from "@/lib/i18n";
 import { DiscoverClient } from "@/components/DiscoverClient";
@@ -58,7 +59,14 @@ export default async function DiscoverPage({
     prisma.mapBoundary.findFirst(),
   ]);
 
-  const enriched = stands.map((s) => ({
+  const activeLocations = locations.filter(isLocationActive);
+  const activeLocationIds = new Set(activeLocations.map((l) => l.id));
+  const activeZones = zones.filter(
+    (z) => !z.locationId || activeLocationIds.has(z.locationId)
+  );
+  const activeStands = stands.filter((s) => isLocationActive(s.location));
+
+  const enriched = activeStands.map((s) => ({
     ...s,
     computedStatus: computeStandStatus(s),
     minPrice:
@@ -96,7 +104,7 @@ export default async function DiscoverPage({
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-2.5 text-xs font-extrabold">
               <span className="rounded-full bg-paper-2 border-2 border-line px-3.5 py-1.5 text-ink">
-                <T k="areaCountLabel" vars={{ n: locations.length }} />
+                <T k="areaCountLabel" vars={{ n: activeLocations.length }} />
               </span>
               <span className="rounded-full bg-paper-2 border-2 border-line px-3.5 py-1.5 text-ink">
                 <T k="boothCountLabel" vars={{ n: enriched.length }} />
@@ -122,8 +130,8 @@ export default async function DiscoverPage({
           <div className="lg:col-span-5 min-w-0 w-full overflow-hidden bg-card border-2 border-ink rounded-3xl p-3.5 shadow-[6px_6px_0_rgba(23,53,43,0.9)]">
             <MiniMapPreview
               boundaryPolygon={boundaryPolygon}
-              locations={locations}
-              zones={zones}
+              locations={activeLocations}
+              zones={activeZones}
               stands={enriched}
               initialSlug={location?.toLowerCase() ?? null}
               compact
@@ -135,8 +143,8 @@ export default async function DiscoverPage({
           <DiscoverClient
             stands={enriched}
             categories={categories}
-            zones={zones}
-            locations={locations}
+            zones={activeZones}
+            locations={activeLocations}
             initialQuery={q ?? ""}
             initialCategory={category?.toLowerCase() ?? "all"}
             initialStatus={status?.toUpperCase() ?? "ALL"}
@@ -172,7 +180,7 @@ export default async function DiscoverPage({
             </div>
           </div>
 
-          <BudgetHunterWidget locations={locations} />
+          <BudgetHunterWidget locations={activeLocations} />
         </div>
       </section>
     </Shell>

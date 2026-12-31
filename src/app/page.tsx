@@ -3,6 +3,7 @@ import Image from "next/image";
 import { T, CategoryName, LocationSchedule, LocationSummary } from "@/lib/i18n";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
+import { isLocationActive } from "@/lib/stand-visibility";
 import { getLocationMeta } from "@/lib/locations-meta";
 import { safeImageSrc } from "@/lib/validators";
 import { Shell } from "@/components/Shell";
@@ -73,7 +74,20 @@ async function loadHomeData() {
     }),
     prisma.mapBoundary.findFirst(),
   ]);
-  return { categories, stands, zones, locations, boundary, weekCutoffMs };
+  const activeLocations = locations.filter(isLocationActive);
+  const activeLocationIds = new Set(activeLocations.map((l) => l.id));
+  const activeZones = zones.filter(
+    (z) => !z.locationId || activeLocationIds.has(z.locationId)
+  );
+  const activeStands = stands.filter((s) => isLocationActive(s.location));
+  return {
+    categories,
+    stands: activeStands,
+    zones: activeZones,
+    locations: activeLocations,
+    boundary,
+    weekCutoffMs,
+  };
 }
 
 export default async function HomePage() {

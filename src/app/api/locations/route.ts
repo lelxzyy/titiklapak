@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
+import { isLocationActive } from "@/lib/stand-visibility";
 import {
   asStrictString,
   isValidCoord,
@@ -11,7 +12,7 @@ import {
 export async function GET() {
   try {
     await ensureSeeded();
-    const locations = await prisma.location.findMany({
+    const rawLocations = await prisma.location.findMany({
       include: {
         _count: {
           select: { stands: { where: { isVerified: true } }, zones: true },
@@ -19,6 +20,7 @@ export async function GET() {
       },
       orderBy: { createdAt: "asc" },
     });
+    const locations = rawLocations.filter(isLocationActive);
     return NextResponse.json({ locations });
   } catch (err) {
     console.error("GET /api/locations error:", err);
@@ -120,6 +122,7 @@ export async function POST(req: Request) {
         centerLng,
         defaultZoom: Math.round(defaultZoom),
         boundaryJson: customPoly ?? JSON.stringify(defaultPoly),
+        isActive: true,
       },
     });
 

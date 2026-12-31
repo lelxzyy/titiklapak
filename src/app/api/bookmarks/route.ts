@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { computeStandStatus } from "@/lib/stand-status";
+import { isLocationActive } from "@/lib/stand-visibility";
 import {
   checkPersistentRateLimit,
   hitPersistentRateLimit,
@@ -41,7 +42,9 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
     });
 
-    const enriched = bookmarks.map((b) => ({
+    const enriched = bookmarks
+      .filter((b) => isLocationActive(b.stand.location))
+      .map((b) => ({
       id: b.id,
       createdAt: b.createdAt,
       stand: {

@@ -39,7 +39,7 @@ import {
   validateOperatingHours,
 } from "../src/lib/validators";
 import { passwordHashFingerprint } from "../src/lib/auth";
-import { canViewStand } from "../src/lib/stand-visibility";
+import { canViewStand, isLocationActive } from "../src/lib/stand-visibility";
 import {
   damerauLevenshtein,
   getSearchSuggestions,
@@ -224,7 +224,7 @@ test("getClientIp hanya memercayai header dari proxy tepercaya", () => {
   );
 });
 
-test("booth yang belum disetujui hanya terlihat pemilik dan admin", () => {
+test("booth yang belum disetujui atau kawasannya nonaktif hanya terlihat pemilik dan admin", () => {
   const pending = { isVerified: false, merchantId: "m1" };
   assert.equal(canViewStand(pending, null), false);
   assert.equal(canViewStand({ isVerified: false, merchantId: null }, null), false);
@@ -232,6 +232,21 @@ test("booth yang belum disetujui hanya terlihat pemilik dan admin", () => {
   assert.equal(canViewStand(pending, { id: "m1", role: "MERCHANT" }), true);
   assert.equal(canViewStand(pending, { id: "a", role: "ADMIN" }), true);
   assert.equal(canViewStand({ ...pending, isVerified: true }, null), true);
+
+  assert.equal(isLocationActive(undefined), true);
+  assert.equal(isLocationActive({ isActive: null }), true);
+  assert.equal(isLocationActive({ isActive: true }), true);
+  assert.equal(isLocationActive({ isActive: false }), false);
+
+  const inactiveAreaStand = {
+    isVerified: true,
+    merchantId: "m1",
+    location: { isActive: false },
+  };
+  assert.equal(canViewStand(inactiveAreaStand, null), false);
+  assert.equal(canViewStand(inactiveAreaStand, { id: "m2", role: "MERCHANT" }), false);
+  assert.equal(canViewStand(inactiveAreaStand, { id: "m1", role: "MERCHANT" }), true);
+  assert.equal(canViewStand(inactiveAreaStand, { id: "a", role: "ADMIN" }), true);
 });
 
 test("computeNextStandCode auto-generates next sequential code per zone across all Jogja Sunmor areas", () => {

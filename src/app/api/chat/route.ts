@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus, formatIDR } from "@/lib/stand-status";
+import { isLocationActive } from "@/lib/stand-visibility";
 import {
   checkPersistentRateLimit,
   getClientIp,
@@ -348,7 +349,7 @@ export async function POST(req: Request) {
 
   await ensureSeeded();
 
-  const [locations, rawStands] = await Promise.all([
+  const [rawLocations, rawStands] = await Promise.all([
     prisma.location.findMany({ orderBy: { createdAt: "asc" } }),
     prisma.stand.findMany({
       where: { isVerified: true },
@@ -370,7 +371,10 @@ export async function POST(req: Request) {
     }),
   ]);
 
-  const standsSummary: StandSummary[] = rawStands.map((s) => {
+  const locations = rawLocations.filter(isLocationActive);
+  const standsSummary: StandSummary[] = rawStands
+    .filter((s) => isLocationActive(s.location))
+    .map((s) => {
     const computed = computeStandStatus(s);
     return {
       code: s.code,

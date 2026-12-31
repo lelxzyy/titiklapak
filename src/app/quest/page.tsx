@@ -7,6 +7,7 @@ import { Shell } from "@/components/Shell";
 import { QuestClient } from "@/components/QuestClient";
 import { T } from "@/lib/i18n";
 import { computeStandStatus } from "@/lib/stand-status";
+import { isLocationActive } from "@/lib/stand-visibility";
 
 export const metadata: Metadata = {
   title: "Pasar Quest",
@@ -26,6 +27,7 @@ async function QuestMission({ user }: { user: SessionUser }) {
         city: true,
         centerLat: true,
         centerLng: true,
+        isActive: true,
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -47,7 +49,7 @@ async function QuestMission({ user }: { user: SessionUser }) {
         isSample: true,
         category: { select: { name: true, slug: true } },
         zone: { select: { code: true, name: true } },
-        location: { select: { slug: true, name: true } },
+        location: { select: { slug: true, name: true, isActive: true } },
         products: { select: { price: true }, orderBy: { price: "asc" }, take: 1 },
       },
       orderBy: { code: "asc" },
@@ -70,7 +72,10 @@ async function QuestMission({ user }: { user: SessionUser }) {
     createdAt: s.createdAt.toISOString(),
   }));
 
-  const serializedStands = stands.map((s) => ({
+  const activeLocations = locations.filter(isLocationActive);
+  const activeStands = stands.filter((s) => isLocationActive(s.location));
+
+  const serializedStands = activeStands.map((s) => ({
     code: s.code,
     name: s.name,
     image: s.image,
@@ -91,7 +96,7 @@ async function QuestMission({ user }: { user: SessionUser }) {
 
   return (
     <QuestClient
-      locations={locations}
+      locations={activeLocations}
       stands={serializedStands}
       serverStamps={serializedStamps}
       userId={user.id}

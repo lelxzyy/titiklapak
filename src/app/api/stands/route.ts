@@ -3,6 +3,7 @@ import { ensureSeeded, prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { computeStandStatus, parseOpenDays } from "@/lib/stand-status";
 import { computeNextStandCode, getZoneCodePrefix } from "@/lib/stand-code";
+import { isLocationActive } from "@/lib/stand-visibility";
 import { smartSearchStands } from "@/lib/smart-search";
 import {
   checkPersistentRateLimit,
@@ -78,7 +79,12 @@ export async function GET(req: Request) {
       orderBy: [{ isFeatured: "desc" }, { code: "asc" }],
     });
 
-    const baseFiltered = stands
+    const visibleStands =
+      mine === "true"
+        ? stands
+        : stands.filter((s) => isLocationActive(s.location));
+
+    const baseFiltered = visibleStands
       .map((s) => {
         const computedStatus = computeStandStatus(s);
         const minPrice =
@@ -210,7 +216,10 @@ export async function POST(req: Request) {
 
     const [categoryObj, zoneObj] = await Promise.all([
       prisma.category.findUnique({ where: { id: categoryId } }),
-      prisma.zone.findUnique({ where: { id: zoneId } }),
+      prisma.zone.findUnique({
+        where: { id: zoneId },
+        include: { location: { select: { isActive: true, name: true } } },
+      }),
     ]);
     if (!categoryObj) {
       return NextResponse.json(
@@ -221,6 +230,14 @@ export async function POST(req: Request) {
     if (!zoneObj) {
       return NextResponse.json(
         { error: "Zona kawasan tidak ditemukan." },
+        { status: 400 }
+      );
+    }
+    if (zoneObj.location && !isLocationActive(zoneObj.location)) {
+      return NextResponse.json(
+        {
+          error: `Kawasan "${zoneObj.location.name}" sedang dinonaktifkan admin.`,
+        },
         { status: 400 }
       );
     }

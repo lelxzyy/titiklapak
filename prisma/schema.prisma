@@ -34,6 +34,7 @@ model Location {
   centerLng    Float
   defaultZoom  Int      @default(16)
   boundaryJson String   // JSON array of [lat, lng]
+  isActive     Boolean? @default(true)
   zones        Zone[]
   stands       Stand[]
   createdAt    DateTime @default(now())
