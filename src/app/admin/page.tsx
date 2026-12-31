@@ -306,9 +306,14 @@ export default function AdminDashboardPage() {
   const [newZone, setNewZone] = useState({
     code: "",
     name: "",
+    description: "",
     locationId: "",
+    centerLat: "",
+    centerLng: "",
     color: "#C7432B",
   });
+  const [mapPickTarget, setMapPickTarget] = useState<"location" | "zone">("location");
+  const [zoneFilterLocId, setZoneFilterLocId] = useState<string>("ALL");
 
   const recordLog = useCallback((summary: string) => {
     const time = new Date().toLocaleTimeString("id-ID", {
@@ -891,8 +896,33 @@ export default function AdminDashboardPage() {
       data?.locations?.find((l) => l.slug === previewLocSlug) ??
       data?.locations?.[0] ??
       null;
-    const centerLat = targetLoc?.centerLat ?? -7.7705;
-    const centerLng = targetLoc?.centerLng ?? 110.3837;
+
+    const hasCustomLat = newZone.centerLat.trim() !== "";
+    const hasCustomLng = newZone.centerLng.trim() !== "";
+    if (hasCustomLat !== hasCustomLng) {
+      notify("Isi kedua koordinat Latitude & Longitude zona, atau kosongkan keduanya.");
+      return;
+    }
+
+    const centerLat = hasCustomLat
+      ? Number(newZone.centerLat)
+      : targetLoc?.centerLat ?? -7.7705;
+    const centerLng = hasCustomLng
+      ? Number(newZone.centerLng)
+      : targetLoc?.centerLng ?? 110.3837;
+
+    if (
+      !Number.isFinite(centerLat) ||
+      !Number.isFinite(centerLng) ||
+      centerLat < -90 ||
+      centerLat > 90 ||
+      centerLng < -180 ||
+      centerLng > 180
+    ) {
+      notify("Koordinat zona tidak valid. Klik peta atau cek angka Latitude/Longitude.");
+      return;
+    }
+
     const d = 0.0008;
     const polygonJson = JSON.stringify([
       [centerLat - d, centerLng - d],
@@ -907,6 +937,7 @@ export default function AdminDashboardPage() {
       body: JSON.stringify({
         code: newZone.code.trim().toUpperCase(),
         name: newZone.name.trim(),
+        description: newZone.description.trim(),
         color: newZone.color,
         locationId: targetLoc?.id,
         centerLat,
@@ -917,7 +948,15 @@ export default function AdminDashboardPage() {
     const json = await res.json().catch(() => ({}));
     if (res.ok) {
       recordLog(`Zona baru ditambahkan: ${json.zone.code} (${json.zone.name})`);
-      setNewZone((prev) => ({ ...prev, code: "", name: "" }));
+      setNewZone((prev) => ({
+        ...prev,
+        code: "",
+        name: "",
+        description: "",
+        centerLat: "",
+        centerLng: "",
+      }));
+      if (targetLoc?.slug) setPreviewLocSlug(targetLoc.slug);
       notify(`Zona "${json.zone.code}" berhasil ditambahkan.`);
       await loadOverview();
     } else {
@@ -2227,7 +2266,7 @@ export default function AdminDashboardPage() {
                   </span>
                 </div>
                 <span className="text-[11px] font-semibold text-[#17352B]/70">
-                  Klik peta pratinjau di bawah untuk mengisi koordinat kawasan baru secara otomatis.
+                  Geser/zoom peta pratinjau ke daerah mana pun lalu klik untuk mengisi koordinat kawasan atau zona baru otomatis.
                 </span>
               </div>
 
@@ -2264,6 +2303,7 @@ export default function AdminDashboardPage() {
                   aria-label={t("aCenterLat")}
                   placeholder="Lat (mis. -7.7703)"
                   value={newLoc.centerLat}
+                  onFocus={() => setMapPickTarget("location")}
                   onChange={(e) =>
                     setNewLoc({ ...newLoc, centerLat: e.target.value })
                   }
@@ -2276,6 +2316,7 @@ export default function AdminDashboardPage() {
                   aria-label={t("aCenterLng")}
                   placeholder="Lng (mis. 110.3846)"
                   value={newLoc.centerLng}
+                  onFocus={() => setMapPickTarget("location")}
                   onChange={(e) =>
                     setNewLoc({ ...newLoc, centerLng: e.target.value })
                   }
@@ -2379,15 +2420,31 @@ export default function AdminDashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-6 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-black uppercase">
-                    {t("aZoneMgmt", { n: data.zones.length })}
-                  </h2>
-                  <span className="rounded-full border border-[#17352B]/30 bg-[#FBF3DF] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#17352B]">
-                    {data.zones.filter((z) => z.isActive !== false).length} Aktif
-                    {data.zones.some((z) => z.isActive === false) &&
-                      ` · ${data.zones.filter((z) => z.isActive === false).length} Nonaktif`}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-black uppercase">
+                      {t("aZoneMgmt", { n: data.zones.length })}
+                    </h2>
+                    <span className="rounded-full border border-[#17352B]/30 bg-[#FBF3DF] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#17352B]">
+                      {data.zones.filter((z) => z.isActive !== false).length} Aktif
+                      {data.zones.some((z) => z.isActive === false) &&
+                        ` · ${data.zones.filter((z) => z.isActive === false).length} Nonaktif`}
+                    </span>
+                  </div>
+                  <select
+                    aria-label="Filter daftar zona per kawasan"
+                    value={zoneFilterLocId}
+                    onChange={(e) => setZoneFilterLocId(e.target.value)}
+                    className="h-8 pl-2.5 pr-7 rounded-full border border-[#17352B] bg-[#FBF3DF] text-[10.5px] font-bold cursor-pointer"
+                  >
+                    <option value="ALL">Semua Kawasan ({data.zones.length})</option>
+                    {(data.locations ?? []).map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+
                 <form
                   onSubmit={createZone}
                   className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-[#17352B]/30 bg-[#FBF3DF] p-3"
@@ -2417,21 +2474,57 @@ export default function AdminDashboardPage() {
                   <select
                     aria-label="Pilih kawasan untuk zona baru"
                     value={newZone.locationId || previewLocationObj?.id || ""}
-                    onChange={(e) =>
-                      setNewZone((prev) => ({
-                        ...prev,
-                        locationId: e.target.value,
-                      }))
-                    }
-                    className="h-9 px-2.5 rounded-lg border border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setNewZone((prev) => ({ ...prev, locationId: nextId }));
+                      const matched = (data.locations ?? []).find(
+                        (l) => l.id === nextId
+                      );
+                      if (matched) setPreviewLocSlug(matched.slug);
+                    }}
+                    className="h-9 px-2.5 rounded-lg border border-[#17352B] bg-[#FFFDF7] text-xs font-bold sm:col-span-2"
                   >
                     {(data.locations ?? []).map((loc) => (
                       <option key={loc.id} value={loc.id}>
-                        {loc.name}
+                        {loc.name} ({loc.city})
                       </option>
                     ))}
                   </select>
-                  <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    step="any"
+                    aria-label="Latitude pusat zona baru"
+                    placeholder="Lat zona (opsional / klik peta)"
+                    value={newZone.centerLat}
+                    onFocus={() => setMapPickTarget("zone")}
+                    onChange={(e) =>
+                      setNewZone((prev) => ({ ...prev, centerLat: e.target.value }))
+                    }
+                    className="h-9 px-3 rounded-lg border border-[#17352B] bg-[#FFFDF7] text-xs font-mono"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    aria-label="Longitude pusat zona baru"
+                    placeholder="Lng zona (opsional / klik peta)"
+                    value={newZone.centerLng}
+                    onFocus={() => setMapPickTarget("zone")}
+                    onChange={(e) =>
+                      setNewZone((prev) => ({ ...prev, centerLng: e.target.value }))
+                    }
+                    className="h-9 px-3 rounded-lg border border-[#17352B] bg-[#FFFDF7] text-xs font-mono"
+                  />
+                  <input
+                    type="text"
+                    maxLength={400}
+                    placeholder="Keterangan singkat koridor zona (opsional)"
+                    value={newZone.description}
+                    onChange={(e) =>
+                      setNewZone((prev) => ({ ...prev, description: e.target.value }))
+                    }
+                    className="h-9 px-3 rounded-lg border border-[#17352B] bg-[#FFFDF7] text-xs sm:col-span-2"
+                  />
+                  <div className="flex items-center gap-2 sm:col-span-2">
                     <input
                       type="color"
                       aria-label="Warna zona baru"
@@ -2442,6 +2535,17 @@ export default function AdminDashboardPage() {
                       className="h-9 w-11 rounded-lg border border-[#17352B] bg-[#FFFDF7] p-1 cursor-pointer shrink-0"
                     />
                     <button
+                      type="button"
+                      onClick={() => setMapPickTarget("zone")}
+                      className={`h-9 px-3 rounded-full border border-[#17352B] text-[10.5px] font-bold uppercase cursor-pointer transition-colors ${
+                        mapPickTarget === "zone"
+                          ? "bg-[#17624A] text-white"
+                          : "bg-[#FFFDF7] text-[#17352B] hover:bg-[#F2A81D]"
+                      }`}
+                    >
+                      Pilih Titik di Peta
+                    </button>
+                    <button
                       type="submit"
                       className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-full border border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[11px] font-extrabold uppercase cursor-pointer"
                     >
@@ -2451,28 +2555,55 @@ export default function AdminDashboardPage() {
                 </form>
 
                 <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
-                  {data.zones.map((z) => (
-                    <ZoneEditorRow
-                      key={z.id}
-                      zone={z}
-                      onSave={saveZone}
-                      onToggleActive={() => requestToggleZoneActive(z)}
-                      onDelete={() => requestDeleteZone(z)}
-                    />
-                  ))}
+                  {data.zones
+                    .filter(
+                      (z) =>
+                        zoneFilterLocId === "ALL" ||
+                        z.locationId === zoneFilterLocId
+                    )
+                    .map((z) => (
+                      <ZoneEditorRow
+                        key={z.id}
+                        zone={z}
+                        onSave={saveZone}
+                        onToggleActive={() => requestToggleZoneActive(z)}
+                        onDelete={() => requestDeleteZone(z)}
+                      />
+                    ))}
                 </div>
               </div>
 
               <div className="lg:col-span-6 space-y-4">
                 <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-black uppercase">
                       Pratinjau Peta Kawasan:{" "}
                       {previewLocationObj?.name ?? "Sunmor UGM"}
                     </h3>
-                    <span className="text-[10.5px] font-bold text-[#17624A]">
-                      Klik peta untuk isi koordinat kawasan baru
-                    </span>
+                    <div className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#FBF3DF] p-0.5 text-[10px] font-extrabold">
+                      <button
+                        type="button"
+                        onClick={() => setMapPickTarget("location")}
+                        className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
+                          mapPickTarget === "location"
+                            ? "bg-[#17352B] text-[#FBF3DF]"
+                            : "text-[#17352B]"
+                        }`}
+                      >
+                        Isi Kawasan Baru
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMapPickTarget("zone")}
+                        className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
+                          mapPickTarget === "zone"
+                            ? "bg-[#17624A] text-white"
+                            : "text-[#17352B]"
+                        }`}
+                      >
+                        Isi Zona Baru
+                      </button>
+                    </div>
                   </div>
                   <div className="h-[280px] rounded-2xl border-[1.5px] border-[#17352B] overflow-hidden">
                     <SunmorMap
@@ -2480,13 +2611,25 @@ export default function AdminDashboardPage() {
                       zones={previewZones}
                       stands={[]}
                       pickLocationMode={true}
-                      onMapClick={(lat, lng) =>
-                        setNewLoc((prev) => ({
-                          ...prev,
-                          centerLat: lat.toFixed(6),
-                          centerLng: lng.toFixed(6),
-                        }))
-                      }
+                      onMapClick={(lat, lng) => {
+                        const latStr = lat.toFixed(6);
+                        const lngStr = lng.toFixed(6);
+                        if (mapPickTarget === "zone") {
+                          setNewZone((prev) => ({
+                            ...prev,
+                            centerLat: latStr,
+                            centerLng: lngStr,
+                          }));
+                          notify(`Koordinat zona baru diisi: ${latStr}, ${lngStr}`);
+                        } else {
+                          setNewLoc((prev) => ({
+                            ...prev,
+                            centerLat: latStr,
+                            centerLng: lngStr,
+                          }));
+                          notify(`Koordinat kawasan baru diisi: ${latStr}, ${lngStr}`);
+                        }
+                      }}
                       centerOverride={
                         previewLocationObj
                           ? [

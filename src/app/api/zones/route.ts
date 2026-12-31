@@ -30,13 +30,7 @@ export async function POST(req: Request) {
     const name = (asStrictString(body.name) ?? "").trim();
     const description = (asStrictString(body.description) ?? "").trim().slice(0, 400);
     const color = (asStrictString(body.color) ?? "#C7432B").trim();
-    const centerLat = Number(body.centerLat ?? -7.7705);
-    const centerLng = Number(body.centerLng ?? 110.3837);
     const locationId = asStrictString(body.locationId)?.trim() || undefined;
-    const polygonJson =
-      typeof body.polygonJson === "string"
-        ? body.polygonJson.trim()
-        : JSON.stringify(body.polygon ?? []);
 
     if (!/^[A-Z0-9-]{2,16}$/.test(code)) {
       return NextResponse.json(
@@ -56,21 +50,67 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    if (locationId && !isValidObjectId(locationId)) {
+      return NextResponse.json(
+        { error: "ID kawasan tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const targetLocation = locationId
+      ? await prisma.location.findUnique({
+          where: { id: locationId },
+          select: { id: true, centerLat: true, centerLng: true },
+        })
+      : null;
+    if (locationId && !targetLocation) {
+      return NextResponse.json(
+        { error: "Kawasan tujuan zona tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    const rawLat = body.centerLat;
+    const rawLng = body.centerLng;
+    const hasCustomLat =
+      rawLat !== undefined && rawLat !== null && String(rawLat).trim() !== "";
+    const hasCustomLng =
+      rawLng !== undefined && rawLng !== null && String(rawLng).trim() !== "";
+
+    const centerLat = hasCustomLat
+      ? Number(rawLat)
+      : targetLocation?.centerLat ?? -7.7705;
+    const centerLng = hasCustomLng
+      ? Number(rawLng)
+      : targetLocation?.centerLng ?? 110.3837;
+
     if (!isValidCoord(centerLat, centerLng)) {
       return NextResponse.json(
         { error: "Koordinat pusat zona tidak valid." },
         { status: 400 }
       );
     }
+
+    const rawPolygon =
+      typeof body.polygonJson === "string"
+        ? body.polygonJson.trim()
+        : Array.isArray(body.polygon) && body.polygon.length > 0
+        ? JSON.stringify(body.polygon)
+        : "";
+
+    const d = 0.0008;
+    const polygonJson =
+      rawPolygon ||
+      JSON.stringify([
+        [centerLat - d, centerLng - d],
+        [centerLat - d, centerLng + d],
+        [centerLat + d, centerLng + d],
+        [centerLat + d, centerLng - d],
+      ]);
+
     if (!isValidPolygonJson(polygonJson)) {
       return NextResponse.json(
         { error: "Poligon zona harus berupa array minimal 3 titik [lat, lng] valid." },
-        { status: 400 }
-      );
-    }
-    if (locationId && !isValidObjectId(locationId)) {
-      return NextResponse.json(
-        { error: "ID kawasan tidak valid." },
         { status: 400 }
       );
     }
