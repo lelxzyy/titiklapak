@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { StandStatusBadge, StockStatusBadge } from "@/components/StatusBadge";
 import { formatIDR, WEEKDAY_OPTIONS, parseOpenDays, formatOpenDaysSelection } from "@/lib/stand-status";
-import type { MapLocation, MapZone } from "@/components/SunmorMap";
+import type { MapLocation, MapStand, MapZone } from "@/components/SunmorMap";
 import type { LatLng } from "@/lib/sunmor-graph";
 import { isDataImageUrl, safeImageSrc } from "@/lib/validators";
 import {
@@ -35,6 +35,7 @@ import {
   Clock,
   ExternalLink,
   Power,
+  LocateFixed,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useLanguage, type DictKey } from "@/lib/i18n";
@@ -42,6 +43,8 @@ import { useLanguage, type DictKey } from "@/lib/i18n";
 const SunmorMap = dynamic(() => import("@/components/SunmorMap"), {
   ssr: false,
 });
+
+const EMPTY_PREVIEW_STANDS: MapStand[] = [];
 
 interface AdminStand {
   id: string;
@@ -315,6 +318,7 @@ export default function AdminDashboardPage() {
   });
   const [mapPickTarget, setMapPickTarget] = useState<"location" | "zone">("location");
   const [zoneFilterLocId, setZoneFilterLocId] = useState<string>("ALL");
+  const [mapCenterNonce, setMapCenterNonce] = useState(0);
 
   const recordLog = useCallback((summary: string) => {
     const time = new Date().toLocaleTimeString("id-ID", {
@@ -1203,6 +1207,92 @@ export default function AdminDashboardPage() {
     });
   }, [data, productSearch, stockFilter]);
 
+  const previewLocationObj: MapLocation | null = useMemo(
+    () =>
+      (data?.locations?.find((l) => l.slug === previewLocSlug) as MapLocation | undefined) ??
+      (data?.locations?.[0] as MapLocation | undefined) ??
+      null,
+    [data?.locations, previewLocSlug]
+  );
+
+  const previewBoundary: LatLng[] = useMemo(() => {
+    if (previewLocationObj?.boundaryJson) {
+      try {
+        const locPts = JSON.parse(previewLocationObj.boundaryJson) as LatLng[];
+        if (Array.isArray(locPts) && locPts.length >= 3) return locPts;
+      } catch {}
+    }
+    return boundaryValidation.valid ? boundaryValidation.points : [];
+  }, [previewLocationObj?.boundaryJson, boundaryValidation]);
+
+  const previewZones: MapZone[] = useMemo(() => {
+    const all = data?.zones ?? [];
+    return (
+      previewLocationObj
+        ? all.filter(
+            (z) => z.isActive !== false && z.locationId === previewLocationObj.id
+          )
+        : all.filter((z) => z.isActive !== false)
+    ) as MapZone[];
+  }, [data?.zones, previewLocationObj]);
+
+  const previewCenter: LatLng = useMemo(
+    () =>
+      previewLocationObj
+        ? [previewLocationObj.centerLat, previewLocationObj.centerLng]
+        : [-7.770327, 110.384622],
+    [previewLocationObj]
+  );
+
+  const draftPickedPoint: LatLng | null = useMemo(() => {
+    const rawLat = mapPickTarget === "zone" ? newZone.centerLat : newLoc.centerLat;
+    const rawLng = mapPickTarget === "zone" ? newZone.centerLng : newLoc.centerLng;
+    const lat = Number(rawLat);
+    const lng = Number(rawLng);
+    if (
+      rawLat.trim() !== "" &&
+      rawLng.trim() !== "" &&
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lng >= -180 &&
+      lng <= 180
+    ) {
+      return [lat, lng];
+    }
+    return null;
+  }, [
+    mapPickTarget,
+    newZone.centerLat,
+    newZone.centerLng,
+    newLoc.centerLat,
+    newLoc.centerLng,
+  ]);
+
+  const handlePreviewMapClick = useCallback(
+    (lat: number, lng: number) => {
+      const latStr = lat.toFixed(6);
+      const lngStr = lng.toFixed(6);
+      if (mapPickTarget === "zone") {
+        setNewZone((prev) => ({
+          ...prev,
+          centerLat: latStr,
+          centerLng: lngStr,
+        }));
+        notify(`Koordinat zona baru diisi: ${latStr}, ${lngStr}`);
+      } else {
+        setNewLoc((prev) => ({
+          ...prev,
+          centerLat: latStr,
+          centerLng: lngStr,
+        }));
+        notify(`Koordinat kawasan baru diisi: ${latStr}, ${lngStr}`);
+      }
+    },
+    [mapPickTarget, notify]
+  );
+
   if (loading || !data) {
     return (
       <Shell>
@@ -1210,29 +1300,6 @@ export default function AdminDashboardPage() {
       </Shell>
     );
   }
-
-  const previewLocationObj: MapLocation | null =
-    (data.locations?.find((l) => l.slug === previewLocSlug) as MapLocation | undefined) ??
-    (data.locations?.[0] as MapLocation | undefined) ??
-    null;
-
-  let previewBoundary: LatLng[] = boundaryValidation.valid
-    ? boundaryValidation.points
-    : [];
-  if (previewLocationObj?.boundaryJson) {
-    try {
-      const locPts = JSON.parse(previewLocationObj.boundaryJson) as LatLng[];
-      if (Array.isArray(locPts) && locPts.length >= 3) previewBoundary = locPts;
-    } catch {}
-  }
-
-  const previewZones: MapZone[] = (
-    previewLocationObj
-      ? data.zones.filter(
-          (z) => z.isActive !== false && z.locationId === previewLocationObj.id
-        )
-      : data.zones.filter((z) => z.isActive !== false)
-  ) as MapZone[];
 
   const pendingCount = data.stands.filter((s) => !s.isVerified).length;
   const approvedCount = data.stands.length - pendingCount;
@@ -2705,28 +2772,38 @@ export default function AdminDashboardPage() {
                       Pratinjau Peta Kawasan:{" "}
                       {previewLocationObj?.name ?? "Sunmor UGM"}
                     </h3>
-                    <div className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#FBF3DF] p-0.5 text-[10px] font-extrabold">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#FBF3DF] p-0.5 text-[10px] font-extrabold">
+                        <button
+                          type="button"
+                          onClick={() => setMapPickTarget("location")}
+                          className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
+                            mapPickTarget === "location"
+                              ? "bg-[#17352B] text-[#FBF3DF]"
+                              : "text-[#17352B]"
+                          }`}
+                        >
+                          Isi Kawasan Baru
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMapPickTarget("zone")}
+                          className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
+                            mapPickTarget === "zone"
+                              ? "bg-[#17624A] text-white"
+                              : "text-[#17352B]"
+                          }`}
+                        >
+                          Isi Zona Baru
+                        </button>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => setMapPickTarget("location")}
-                        className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
-                          mapPickTarget === "location"
-                            ? "bg-[#17352B] text-[#FBF3DF]"
-                            : "text-[#17352B]"
-                        }`}
+                        onClick={() => setMapCenterNonce((n) => n + 1)}
+                        title="Pusatkan ulang peta ke kawasan terpilih"
+                        className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#F2A81D] px-2.5 py-1 text-[10px] font-extrabold uppercase cursor-pointer"
                       >
-                        Isi Kawasan Baru
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMapPickTarget("zone")}
-                        className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
-                          mapPickTarget === "zone"
-                            ? "bg-[#17624A] text-white"
-                            : "text-[#17352B]"
-                        }`}
-                      >
-                        Isi Zona Baru
+                        <LocateFixed className="w-3 h-3" /> Pusatkan
                       </button>
                     </div>
                   </div>
@@ -2734,36 +2811,22 @@ export default function AdminDashboardPage() {
                     <SunmorMap
                       boundaryPolygon={previewBoundary}
                       zones={previewZones}
-                      stands={[]}
-                      pickLocationMode={true}
-                      onMapClick={(lat, lng) => {
-                        const latStr = lat.toFixed(6);
-                        const lngStr = lng.toFixed(6);
-                        if (mapPickTarget === "zone") {
-                          setNewZone((prev) => ({
-                            ...prev,
-                            centerLat: latStr,
-                            centerLng: lngStr,
-                          }));
-                          notify(`Koordinat zona baru diisi: ${latStr}, ${lngStr}`);
-                        } else {
-                          setNewLoc((prev) => ({
-                            ...prev,
-                            centerLat: latStr,
-                            centerLng: lngStr,
-                          }));
-                          notify(`Koordinat kawasan baru diisi: ${latStr}, ${lngStr}`);
-                        }
-                      }}
-                      centerOverride={
-                        previewLocationObj
-                          ? [
-                              previewLocationObj.centerLat,
-                              previewLocationObj.centerLng,
-                            ]
-                          : [-7.770327, 110.384622]
+                      stands={EMPTY_PREVIEW_STANDS}
+                      userPosition={draftPickedPoint}
+                      youAreHereLabel={
+                        mapPickTarget === "zone"
+                          ? "Titik Zona Baru"
+                          : "Titik Kawasan Baru"
                       }
-                      fitBoundsTrigger={previewLocationObj?.slug ?? "init"}
+                      pickLocationMode={true}
+                      onMapClick={handlePreviewMapClick}
+                      centerOverride={previewCenter}
+                      zoomOverride={previewLocationObj?.defaultZoom ?? 16}
+                      fitBoundsTrigger={
+                        previewLocationObj
+                          ? `${previewLocationObj.slug}:${mapCenterNonce}`
+                          : `init:${mapCenterNonce}`
+                      }
                       zoom={previewLocationObj?.defaultZoom ?? 16}
                     />
                   </div>

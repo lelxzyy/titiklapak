@@ -113,6 +113,11 @@ export default function SunmorMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const hasFitRouteForRef = useRef<string | null>(null);
+  const onMapClickRef = useRef(onMapClick);
+  const onSelectStandRef = useRef(onSelectStand);
+  const boundaryDataRef = useRef({ boundaryPolygon, extraBoundaries });
+  const lastFitTriggerRef = useRef<string | number | null>(null);
+  const lastViewKeyRef = useRef<string | null>(null);
   const initialMapConfigRef = useRef({
     center: centerOverride ?? ([-7.7711, 110.3841] as LatLng),
     zoom,
@@ -167,6 +172,11 @@ export default function SunmorMap({
     mapRef.current = map;
     layersRef.current = layers;
 
+    const handleClick = (e: L.LeafletMouseEvent) => {
+      onMapClickRef.current?.(e.latlng.lat, e.latlng.lng);
+    };
+    map.on("click", handleClick);
+
     const handleZoom = () => setCurrentZoom(map.getZoom());
     map.on("zoomend", handleZoom);
 
@@ -175,6 +185,7 @@ export default function SunmorMap({
     resizeObserver.observe(containerRef.current);
 
     return () => {
+      map.off("click", handleClick);
       map.off("zoomend", handleZoom);
       resizeObserver.disconnect();
       map.remove();
@@ -183,21 +194,12 @@ export default function SunmorMap({
     };
   }, []);
 
-  // Update map click handler
+  // Sinkronkan ref callback & boundary terbaru sebelum efek kamera berjalan
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    const handler = (e: L.LeafletMouseEvent) => {
-      if (onMapClick) {
-        onMapClick(e.latlng.lat, e.latlng.lng);
-      }
-    };
-    map.on("click", handler);
-    return () => {
-      map.off("click", handler);
-    };
-  }, [onMapClick]);
+    onMapClickRef.current = onMapClick;
+    onSelectStandRef.current = onSelectStand;
+    boundaryDataRef.current = { boundaryPolygon, extraBoundaries };
+  }, [onMapClick, onSelectStand, boundaryPolygon, extraBoundaries]);
 
   // Cursor style when picking location
   useEffect(() => {
@@ -205,48 +207,63 @@ export default function SunmorMap({
     containerRef.current.style.cursor = pickLocationMode ? "crosshair" : "";
   }, [pickLocationMode]);
 
-  // Pan to centerOverride when requested
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !centerOverride) return;
-    // Di HP ada search melayang di atas dan bottom sheet di bawah,
-    // jadi titik fokus digeser sedikit ke utara agar marker tujuan
-    // tampil di area peta yang benar-benar terlihat.
-    const isMobile = window.innerWidth < 1024;
-    const target: LatLng =
-      isMobile && (!zoomOverride || zoomOverride >= 16)
-        ? [centerOverride[0] - 0.00045, centerOverride[1]]
-        : centerOverride;
-    const nextZoom = zoomOverride ?? Math.max(map.getZoom(), 17);
-    map.setView(target, nextZoom, {
-      animate: true,
-    });
-  }, [centerOverride, zoomOverride]);
+  const centerLatVal = centerOverride?.[0] ?? null;
+  const centerLngVal = centerOverride?.[1] ?? null;
 
-  // Fit bounds when switching locations / mini-map preview
+  // Sesuaikan kamera hanya saat trigger/koordinat benar-benar berubah (cegah loop zoom saat mengetik/re-render)
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || fitBoundsTrigger === null || fitBoundsTrigger === undefined) return;
-    const allPolys =
-      extraBoundaries.length > 0
-        ? extraBoundaries
-        : boundaryPolygon.length >= 3
-        ? [boundaryPolygon]
-        : [];
-    if (allPolys.length === 0) return;
-    const flatPoints = allPolys.flat();
-    if (flatPoints.length < 3) return;
-    const bounds = L.latLngBounds(flatPoints as L.LatLngExpression[]);
-    if (bounds.isValid()) {
+    if (!map) return;
+
+    const triggerChanged =
+      fitBoundsTrigger !== null &&
+      fitBoundsTrigger !== undefined &&
+      fitBoundsTrigger !== lastFitTriggerRef.current;
+
+    if (triggerChanged) {
+      lastFitTriggerRef.current = fitBoundsTrigger;
+      const { boundaryPolygon: poly, extraBoundaries: extras } =
+        boundaryDataRef.current;
+      const allPolys =
+        extras.length > 0 ? extras : poly.length >= 3 ? [poly] : [];
+      const flatPoints = allPolys.flat();
+      if (flatPoints.length >= 3) {
+        const bounds = L.latLngBounds(flatPoints as L.LatLngExpression[]);
+        if (bounds.isValid()) {
+          if (centerLatVal !== null && centerLngVal !== null) {
+            lastViewKeyRef.current = `${centerLatVal}:${centerLngVal}:${zoomOverride ?? ""}`;
+          }
+          const isMobile = window.innerWidth < 1024;
+          map.fitBounds(bounds, {
+            paddingTopLeft: isMobile ? [24, 64] : [36, 36],
+            paddingBottomRight: isMobile ? [24, 40] : [36, 36],
+            maxZoom: extras.length > 1 ? 13 : 17,
+            animate: true,
+          });
+          return;
+        }
+      }
+    }
+
+    if (fitBoundsTrigger === null || fitBoundsTrigger === undefined) {
+      lastFitTriggerRef.current = null;
+    }
+
+    if (centerLatVal !== null && centerLngVal !== null) {
+      const viewKey = `${centerLatVal}:${centerLngVal}:${zoomOverride ?? ""}`;
+      if (viewKey === lastViewKeyRef.current) return;
+      lastViewKeyRef.current = viewKey;
       const isMobile = window.innerWidth < 1024;
-      map.fitBounds(bounds, {
-        paddingTopLeft: isMobile ? [24, 64] : [36, 36],
-        paddingBottomRight: isMobile ? [24, 40] : [36, 36],
-        maxZoom: extraBoundaries.length > 1 ? 13 : 17,
+      const target: LatLng =
+        isMobile && (!zoomOverride || zoomOverride >= 16)
+          ? [centerLatVal - 0.00045, centerLngVal]
+          : [centerLatVal, centerLngVal];
+      const nextZoom = zoomOverride ?? Math.max(map.getZoom(), 17);
+      map.setView(target, nextZoom, {
         animate: true,
       });
     }
-  }, [fitBoundsTrigger, boundaryPolygon, extraBoundaries]);
+  }, [fitBoundsTrigger, centerLatVal, centerLngVal, zoomOverride]);
 
   // Render Boundary & Zones
   useEffect(() => {
@@ -368,9 +385,7 @@ export default function SunmorMap({
 
       marker.on("click", (ev) => {
         L.DomEvent.stopPropagation(ev);
-        if (onSelectStand) {
-          onSelectStand(stand);
-        }
+        onSelectStandRef.current?.(stand);
       });
     };
 
@@ -454,7 +469,7 @@ export default function SunmorMap({
     for (const stand of pinnedStands) {
       renderSingleStand(stand);
     }
-  }, [stands, selectedStandCode, routeStopOrder, onSelectStand, currentZoom, pickLocationMode, clusterBoothUnit]);
+  }, [stands, selectedStandCode, routeStopOrder, currentZoom, pickLocationMode, clusterBoothUnit]);
 
   // Render User Position Marker
   useEffect(() => {
