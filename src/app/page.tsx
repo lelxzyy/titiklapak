@@ -455,7 +455,7 @@ export default async function HomePage() {
           </article>
           <article className="min-w-0 bg-paper-2 border-2 border-line rounded-3xl p-5 sm:p-6">
             <MessagesSquare className="w-7 h-7 text-leaf mb-3" />
-            <p className="font-display font-black text-3xl">“…”</p>
+            <p className="font-display font-black text-3xl">5 dari 11</p>
             <h3 className="font-extrabold mt-1"><T k="visitorVoice" /></h3>
             <p className="text-ink-2 text-sm mt-1">
               <T k="visitorQuote" />
@@ -466,7 +466,7 @@ export default async function HomePage() {
           </article>
           <article className="min-w-0 bg-paper-2 border-2 border-line rounded-3xl p-5 sm:p-6">
             <Store className="w-7 h-7 text-zone-d mb-3" />
-            <p className="font-display font-black text-3xl">“…”</p>
+            <p className="font-display font-black text-3xl">1 penjual</p>
             <h3 className="font-extrabold mt-1"><T k="merchantVoice" /></h3>
             <p className="text-ink-2 text-sm mt-1">
               <T k="merchantQuote" />

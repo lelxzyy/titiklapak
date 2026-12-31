@@ -23,10 +23,10 @@ UMKM dari Program Studi Informatika Universitas Islam Indonesia
 - Info tersebar dan tidak konsisten, tidak ada sumber terpusat yang
   terstruktur.
 
-Survei kecil tim ke pengunjung Sunmor (27 Desember 2026, 3 responden):
-2 dari 3 pernah kesulitan menemukan booth viral dari media sosial, 2 dari 3
+Survei tim ke 11 pengunjung dan 1 penjual booth Sunmor:
+5 dari 11 pengunjung pernah kesulitan menemukan booth viral dari media sosial, 3 dari 11
 pernah batal beli karena booth tidak ketemu, dan minat memakai pencari booth
-rata-rata 4 dari 5. Jumlah responden masih kecil — angka ini temuan awal,
+rata-rata 3,9 dari 5. Satu penjual yang kami survei belum punya promosi online dan bersedia ikut halaman online booth. Jumlah responden masih kecil - angka ini temuan awal,
 bukan statistik final.
 
 ## Cakupan

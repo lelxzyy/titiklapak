@@ -142,17 +142,17 @@ const id = {
   problemTitle: "Kenapa TitikLapak dibuat",
   problemDesc:
     "Pengunjung Sunmor Jogja kesulitan menemukan booth yang dicari di tengah keramaian karena lokasi persis, menu, harga, dan status buka tersebar; pedagang pun sulit ditemukan pelanggan baru. Bagian bukti di bawah diisi dari survei dan turun lapangan tim — bukan angka karangan.",
-  respondents: "3 responden",
-  surveyTitle: "Survei pengunjung Sunmor",
+  respondents: "12 responden",
+  surveyTitle: "Survei pengunjung & penjual Sunmor",
   surveyBody:
-    "Survei kecil tim pada 27 Desember 2026: 2 dari 3 responden pernah kesulitan menemukan booth viral dari media sosial, dan 2 dari 3 pernah batal beli karena booth-nya tidak ketemu. Minat memakai pencari booth rata-rata 4 dari 5.",
-  fillAfterSurvey: "Survei pengunjung · 27 Desember 2026",
+    "Survei tim ke 11 pengunjung dan 1 penjual booth: 5 dari 11 pengunjung pernah kesulitan menemukan booth viral dari media sosial, 3 dari 11 pernah batal beli karena booth-nya tidak ketemu, dan minat memakai pencari booth rata-rata 3,9 dari 5.",
+  fillAfterSurvey: "Survei pengunjung & penjual · Desember 2026",
   visitorVoice: "Temuan pengunjung",
   visitorQuote:
-    "2 dari 3 responden pernah kesulitan menemukan booth viral dari media sosial, dan 2 dari 3 pernah membatalkan pembelian karena booth tidak ketemu.",
+    "5 dari 11 pengunjung pernah kesulitan menemukan booth viral dari media sosial, dan 3 dari 11 pernah membatalkan pembelian karena booth tidak ketemu.",
   merchantVoice: "Sisi pedagang",
   merchantQuote:
-    "Survei penjual masih berjalan dan belum ada respons yang masuk, jadi kebutuhan pedagang belum kami klaim dari survei. Bagian ini diperbarui setelah wawancara pedagang terkumpul.",
+    "Satu penjual minuman yang kami survei sudah berjualan lebih dari 3 tahun, belum punya promosi online, dan bersedia ikut halaman online booth kalau gratis. Ia juga bersedia booth-nya difoto dan datanya ditampilkan.",
   fillAfterInterview: "Diperbarui mengikuti data lapangan",
   verifiedNote:
     "Booth berlabel \"Data contoh\" diisi tim untuk demo, bukan data asli pedagang. Booth yang didaftarkan pedagang baru tampil setelah disetujui admin.",
@@ -241,11 +241,11 @@ const id = {
   evidenceEyebrow: "Bukti di Lapangan",
   evidenceTitle: "Masalahnya kami verifikasi, bukan kami karang",
   surveyBodyAbout:
-    "Survei kecil tim pada 27 Desember 2026 dengan 3 responden pengunjung: 2 dari 3 pernah kesulitan menemukan booth viral dari media sosial, 2 dari 3 pernah batal beli karena booth tidak ketemu, dan minat memakai pencari booth rata-rata 4 dari 5. Jumlah responden masih kecil, jadi angka ini kami tampilkan apa adanya sebagai temuan awal.",
+    "Survei tim ke 11 pengunjung dan 1 penjual booth: 5 dari 11 pengunjung pernah kesulitan menemukan booth viral dari media sosial, 3 dari 11 pernah batal beli karena booth tidak ketemu, dan minat memakai pencari booth rata-rata 3,9 dari 5. Jumlah responden masih kecil, jadi angka ini kami tampilkan apa adanya sebagai temuan awal.",
   visitorQuoteAbout:
-    "2 dari 3 responden pernah kesulitan menemukan booth viral dari media sosial, dan 2 dari 3 pernah membatalkan pembelian karena booth tidak ketemu.",
+    "5 dari 11 pengunjung pernah kesulitan menemukan booth viral dari media sosial, dan 3 dari 11 pernah membatalkan pembelian karena booth tidak ketemu.",
   merchantQuoteAbout:
-    "Survei penjual masih berjalan dan belum ada respons yang masuk, jadi kebutuhan pedagang belum kami klaim dari survei. Bagian ini diperbarui setelah wawancara pedagang terkumpul.",
+    "Satu penjual minuman yang kami survei sudah berjualan lebih dari 3 tahun, belum punya promosi online, dan bersedia ikut halaman online booth kalau gratis. Ia juga bersedia booth-nya difoto dan datanya ditampilkan.",
   dataMethod:
     "Tentang data booth: sebagian katalog saat ini masih data contoh untuk demo dan diberi label \"Data contoh\". Booth yang didaftarkan pedagang baru tampil setelah disetujui admin. Status dan stok menampilkan waktu pembaruan terakhirnya.",
   howEyebrow: "Cara Kerja",
@@ -723,17 +723,17 @@ const en: Record<DictKey, string> = {
   problemTitle: "Why TitikLapak was built",
   problemDesc:
     "Visitors at Jogja's Sunmor markets struggle to find booths in the crowd because exact locations, menus, prices, and opening status are scattered; merchants also struggle to be found by new customers. The evidence below comes from our survey and fieldwork — not made-up numbers.",
-  respondents: "3 respondents",
+  respondents: "12 respondents",
   surveyTitle: "Sunmor visitor survey",
   surveyBody:
-    "Our small team survey on 27 December 2026: 2 of 3 respondents have struggled to find a viral booth they saw on social media, and 2 of 3 have cancelled a purchase because the booth could not be found. Interest in using a booth finder averaged 4 out of 5.",
+    "Our team survey of 11 visitors and 1 booth seller: 5 of 11 visitors have struggled to find a viral booth they saw on social media, 3 of 11 have cancelled a purchase because the booth could not be found, and interest in using a booth finder averaged 3.9 out of 5.",
   fillAfterSurvey: "Visitor survey · 27 December 2026",
   visitorVoice: "Visitor findings",
   visitorQuote:
-    "2 of 3 respondents have struggled to find a viral booth they saw on social media, and 2 of 3 have cancelled a purchase because the booth could not be found.",
+    "5 of 11 visitors have struggled to find a viral booth they saw on social media, and 3 of 11 have cancelled a purchase because the booth could not be found.",
   merchantVoice: "The merchant side",
   merchantQuote:
-    "Our merchant survey is still running with no responses yet, so we do not claim merchant needs from survey data. This section will be updated once merchant interviews are collected.",
+    "One drinks seller we surveyed has traded for over 3 years, has no online promotion yet, and is willing to join an online booth page if it is free. They also agreed to have their booth photographed and its data shown.",
   fillAfterInterview: "Updated as field data comes in",
   verifiedNote:
     "Booths labeled \"Sample data\" were filled in by our team for demo purposes, not by real vendors. Booths registered by vendors appear only after admin approval.",
@@ -822,11 +822,11 @@ const en: Record<DictKey, string> = {
   evidenceEyebrow: "Field Evidence",
   evidenceTitle: "We verify the problem, we don't make it up",
   surveyBodyAbout:
-    "Our small team survey on 27 December 2026 with 3 visitor respondents: 2 of 3 have struggled to find a viral booth they saw on social media, 2 of 3 have cancelled a purchase because the booth could not be found, and interest in using a booth finder averaged 4 out of 5. The sample is still small, so we show these numbers as they are — early findings, not final statistics.",
+    "Our team survey of 11 visitors and 1 booth seller: 5 of 11 visitors have struggled to find a viral booth they saw on social media, 3 of 11 have cancelled a purchase because the booth could not be found, and interest in using a booth finder averaged 3.9 out of 5. The sample is still small, so we show these numbers as early findings.",
   visitorQuoteAbout:
-    "2 of 3 respondents have struggled to find a viral booth they saw on social media, and 2 of 3 have cancelled a purchase because the booth could not be found.",
+    "5 of 11 visitors have struggled to find a viral booth they saw on social media, and 3 of 11 have cancelled a purchase because the booth could not be found.",
   merchantQuoteAbout:
-    "Our merchant survey is still running with no responses yet, so we do not claim merchant needs from survey data. This section will be updated once merchant interviews are collected.",
+    "One drinks seller we surveyed has traded for over 3 years, has no online promotion yet, and is willing to join an online booth page if it is free. They also agreed to have their booth photographed and its data shown.",
   dataMethod:
     "About booth data: part of the catalog is still sample data for demo purposes and is labeled \"Sample data\". Booths registered by vendors appear only after admin approval. Status and stock show when they were last updated.",
   howEyebrow: "How It Works",
