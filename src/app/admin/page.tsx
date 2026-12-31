@@ -17,6 +17,7 @@ import {
   Trash2,
   Plus,
   Save,
+  User,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useLanguage, type DictKey } from "@/lib/i18n";
@@ -385,12 +386,21 @@ export default function AdminDashboardPage() {
               {t("aMonitoring")}
             </h1>
           </div>
-          <Link
-            href="/map"
-            className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] self-start"
-          >
-            <MapIcon className="w-4 h-4" /> {t("aOpenLiveMap")}
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <Link
+              href="/account"
+              className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[#17352B] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
+            >
+              <User className="w-4 h-4" />{" "}
+              {lang === "en" ? "Profile & Password" : "Profil & Password"}
+            </Link>
+            <Link
+              href="/map"
+              className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B]"
+            >
+              <MapIcon className="w-4 h-4" /> {t("aOpenLiveMap")}
+            </Link>
+          </div>
         </div>
 
         {/* KPI Cards */}

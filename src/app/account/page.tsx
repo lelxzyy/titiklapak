@@ -21,6 +21,8 @@ import {
   EyeOff,
   Loader2,
   CheckCircle2,
+  Award,
+  Phone,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 
@@ -176,54 +178,107 @@ export default function AccountPage() {
                   <p className="text-xs font-medium text-[#17352B]/75 flex items-center gap-1.5">
                     <Mail className="w-3.5 h-3.5" /> {user.email}
                   </p>
+                  {user.phone && (
+                    <p className="text-xs font-medium text-[#17352B]/75 flex items-center gap-1.5 mt-0.5">
+                      <Phone className="w-3.5 h-3.5" /> {user.phone}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
 
             <div className="space-y-2.5">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#17352B]/70">
-                {t("accountMenu")}
+                {user.role === "ADMIN"
+                  ? lang === "en"
+                    ? "Admin Menu"
+                    : "Menu Admin"
+                  : user.role === "MERCHANT"
+                  ? lang === "en"
+                    ? "Merchant Menu"
+                    : "Menu Pedagang"
+                  : t("accountMenu")}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {user.role === "ADMIN" && (
-                  <Link
-                    href="/admin"
-                    className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#C7432B] transition-colors"
-                  >
-                    <ShieldCheck className="w-4 h-4" /> {t("adminConsole")}
-                  </Link>
+                  <>
+                    <Link
+                      href="/admin"
+                      className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#C7432B] transition-colors"
+                    >
+                      <ShieldCheck className="w-4 h-4" /> {t("adminConsole")}
+                    </Link>
+                    <Link
+                      href="/map"
+                      className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
+                    >
+                      <MapPin className="w-4 h-4 text-[#C7432B]" />{" "}
+                      {lang === "en" ? "Monitor Zone Map" : "Pantau Peta & Zona"}
+                    </Link>
+                    <Link
+                      href="/discover"
+                      className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
+                    >
+                      <Compass className="w-4 h-4" />{" "}
+                      {lang === "en" ? "All Booth Catalog" : "Katalog Semua Booth"}
+                    </Link>
+                  </>
                 )}
 
-                {(user.role === "MERCHANT" || user.role === "ADMIN") && (
-                  <Link
-                    href="/merchant"
-                    className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#F2A81D] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
-                  >
-                    <Store className="w-4 h-4" /> {t("merchantDashboard")}
-                  </Link>
+                {user.role === "MERCHANT" && (
+                  <>
+                    <Link
+                      href="/merchant"
+                      className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#F2A81D] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
+                    >
+                      <Store className="w-4 h-4" /> {t("merchantDashboard")}
+                    </Link>
+                    <Link
+                      href="/map"
+                      className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
+                    >
+                      <MapPin className="w-4 h-4 text-[#C7432B]" />{" "}
+                      {lang === "en" ? "Booth Location Map" : "Peta Lokasi Stand"}
+                    </Link>
+                    <Link
+                      href="/discover"
+                      className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
+                    >
+                      <Compass className="w-4 h-4" />{" "}
+                      {lang === "en" ? "Booth Catalog" : "Katalog Booth"}
+                    </Link>
+                  </>
                 )}
 
-                <Link
-                  href="/saved"
-                  className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
-                >
-                  <Bookmark className="w-4 h-4 text-[#C7432B]" /> {t("navSavedBooth")}
-                </Link>
-
-                <Link
-                  href="/map"
-                  className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
-                >
-                  <MapPin className="w-4 h-4 text-[#C7432B]" /> {t("navMap")}
-                </Link>
-
-                <Link
-                  href="/discover"
-                  className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
-                >
-                  <Compass className="w-4 h-4" /> {t("exploreUmkm")}
-                </Link>
+                {user.role === "VISITOR" && (
+                  <>
+                    <Link
+                      href="/saved"
+                      className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
+                    >
+                      <Bookmark className="w-4 h-4 text-[#C7432B]" /> {t("navSavedBooth")}
+                    </Link>
+                    <Link
+                      href="/quest"
+                      className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
+                    >
+                      <Award className="w-4 h-4 text-leaf" /> Sunmor Quest
+                    </Link>
+                    <Link
+                      href="/map"
+                      className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
+                    >
+                      <MapPin className="w-4 h-4 text-[#C7432B]" /> {t("navMap")}
+                    </Link>
+                    <Link
+                      href="/discover"
+                      className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[#17352B] p-3.5 text-xs font-bold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
+                    >
+                      <Compass className="w-4 h-4" /> {t("exploreUmkm")}
+                    </Link>
+                  </>
+                )}
 
                 <button
                   type="button"

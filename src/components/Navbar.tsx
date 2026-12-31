@@ -159,13 +159,11 @@ export function Navbar() {
       icon: MapPin,
     },
     {
-      href: user ? dashboardHref : "/login",
+      href: user ? "/account" : "/login",
       label: !authReady || user ? t("navAccount") : t("loginShort"),
       active:
         pathname.startsWith("/login") ||
-        pathname.startsWith("/merchant") ||
-        pathname.startsWith("/account") ||
-        pathname.startsWith("/admin"),
+        pathname.startsWith("/account"),
       icon: User,
     },
   ];
@@ -217,9 +215,19 @@ export function Navbar() {
       >
         {user.role === "ADMIN" ? <ShieldCheck className="w-4 h-4" />
           : user.role === "MERCHANT" ? <Store className="w-4 h-4" />
-          : <Bookmark className="w-4 h-4" />}
+          : <User className="w-4 h-4" />}
         {user.role === "ADMIN" ? "Admin" : user.role === "MERCHANT" ? t("myBooth") : t("navAccount")}
       </Link>
+      {(user.role === "ADMIN" || user.role === "MERCHANT") && (
+        <Link
+          href="/account"
+          title={t("myAccount")}
+          aria-label={t("myAccount")}
+          className="grid place-items-center p-2 rounded-full border-2 border-ink bg-paper-2 hover:bg-sun transition-colors"
+        >
+          <User className="w-4 h-4" />
+        </Link>
+      )}
       <button
         onClick={handleLogout}
         title={t("logout")}
@@ -466,23 +474,35 @@ export function Navbar() {
                 )}
 
                 {user ? (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <Link
-                      href={dashboardHref}
-                      tabIndex={mobileOpen ? 0 : -1}
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center justify-center gap-1.5 rounded-full bg-leaf text-white border-2 border-ink px-4 py-2.5 text-sm font-semibold"
-                    >
-                      {user.role === "ADMIN" ? <ShieldCheck className="w-4 h-4" /> : <Store className="w-4 h-4" />}
-                      {user.role === "ADMIN" ? t("dashboardAdmin") : user.role === "MERCHANT" ? t("dashboardBooth") : t("myAccount")}
-                    </Link>
-                    <button
-                      onClick={handleLogout}
-                      tabIndex={mobileOpen ? 0 : -1}
-                      className="flex items-center justify-center gap-1.5 rounded-full bg-paper-2 text-brick border-2 border-ink px-4 py-2.5 text-sm font-semibold cursor-pointer"
-                    >
-                      <LogOut className="w-4 h-4" /> {t("logout")} ({user.name})
-                    </button>
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Link
+                        href={dashboardHref}
+                        tabIndex={mobileOpen ? 0 : -1}
+                        onClick={() => setMobileOpen(false)}
+                        className="flex items-center justify-center gap-1.5 rounded-full bg-leaf text-white border-2 border-ink px-4 py-2.5 text-sm font-semibold"
+                      >
+                        {user.role === "ADMIN" ? <ShieldCheck className="w-4 h-4" /> : user.role === "MERCHANT" ? <Store className="w-4 h-4" /> : <User className="w-4 h-4" />}
+                        {user.role === "ADMIN" ? t("dashboardAdmin") : user.role === "MERCHANT" ? t("dashboardBooth") : t("myAccount")}
+                      </Link>
+                      <button
+                        onClick={handleLogout}
+                        tabIndex={mobileOpen ? 0 : -1}
+                        className="flex items-center justify-center gap-1.5 rounded-full bg-paper-2 text-brick border-2 border-ink px-4 py-2.5 text-sm font-semibold cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" /> {t("logout")} ({user.name})
+                      </button>
+                    </div>
+                    {(user.role === "ADMIN" || user.role === "MERCHANT") && (
+                      <Link
+                        href="/account"
+                        tabIndex={mobileOpen ? 0 : -1}
+                        onClick={() => setMobileOpen(false)}
+                        className="flex items-center justify-center gap-1.5 rounded-full bg-paper-2 text-ink border-2 border-ink px-4 py-2 text-xs font-semibold"
+                      >
+                        <User className="w-3.5 h-3.5" /> {t("myAccount")}
+                      </Link>
+                    )}
                   </div>
                 ) : (
                   <Link

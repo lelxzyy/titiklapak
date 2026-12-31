@@ -34,6 +34,7 @@ import {
   Pencil,
   Loader2,
   X,
+  User,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import {
@@ -691,6 +692,13 @@ export default function MerchantDashboardPage() {
             >
               <Plus className="w-3.5 h-3.5" /> {t("mNewStand")}
             </button>
+            <Link
+              href="/account"
+              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-[#17352B] text-xs font-extrabold uppercase tracking-wider hover:bg-[#F2A81D] transition-colors"
+            >
+              <User className="w-3.5 h-3.5" />{" "}
+              {lang === "en" ? "Profile & Password" : "Profil & Password"}
+            </Link>
           </div>
         </div>
 
