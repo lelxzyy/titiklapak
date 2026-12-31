@@ -170,7 +170,11 @@ interface ConfirmDialogState {
   message: string;
   confirmLabel: string;
   danger?: boolean;
-  onConfirm: () => Promise<void> | void;
+  reasonInput?: {
+    label: string;
+    placeholder: string;
+  };
+  onConfirm: (reason?: string) => Promise<void> | void;
 }
 
 function validatePolygonInput(raw: string, lang: "id" | "en"): {
@@ -250,6 +254,7 @@ export default function AdminDashboardPage() {
 
   // Confirm modal & session change log
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [confirmReason, setConfirmReason] = useState("");
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [showAuditLog, setShowAuditLog] = useState(false);
@@ -258,8 +263,6 @@ export default function AdminDashboardPage() {
   const [standFilter, setStandFilter] = useState<StandQueueFilter>("all");
   const [standSearch, setStandSearch] = useState("");
   const [reviewStandCode, setReviewStandCode] = useState<string | null>(null);
-  const [rejectionReason, setRejectionReason] = useState("");
-  const [showRejectBox, setShowRejectBox] = useState(false);
   const [savingReviewEdit, setSavingReviewEdit] = useState(false);
   const [editStandForm, setEditStandForm] = useState({
     name: "",
@@ -361,8 +364,6 @@ export default function AdminDashboardPage() {
 
   function openReviewDrawer(stand: AdminStand) {
     setReviewStandCode(stand.code);
-    setShowRejectBox(false);
-    setRejectionReason("");
     const parsedDays = parseOpenDays(stand.openDays);
     setEditStandForm({
       name: stand.name,
@@ -502,8 +503,6 @@ export default function AdminDashboardPage() {
         ? `${code} marked pending / rejected.`
         : `${code} dikembalikan ke status menunggu${reason ? " dengan alasan" : ""}.`
     );
-    setShowRejectBox(false);
-    setRejectionReason("");
     await loadOverview();
   }
 
@@ -811,100 +810,126 @@ export default function AdminDashboardPage() {
 
   return (
     <Shell>
-      <section className="py-7 sm:py-10 space-y-6 sm:space-y-8">
-        {toast && (
-          <div className="fixed bottom-24 md:bottom-6 right-4 z-50 rounded-2xl bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] editorial-shadow-sm px-4 py-2.5 text-xs font-bold flex items-center gap-3 max-w-sm">
-            <span className="min-w-0 flex-1">{toast}</span>
-            {undoAction && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const run = undoAction.run;
-                  setUndoAction(null);
-                  setToast(null);
-                  await run();
-                }}
-                className="inline-flex items-center gap-1 rounded-full bg-[#F2A81D] text-[#17352B] px-3 py-1 text-[11px] font-black uppercase cursor-pointer shrink-0"
-              >
-                <RotateCcw className="w-3 h-3" /> {undoAction.label}
-              </button>
-            )}
-          </div>
-        )}
+      {/* Floating overlays placed outside space-y section so margin-bottom does not crop fixed inset-0 */}
+      {toast && (
+        <div className="fixed bottom-24 md:bottom-6 right-4 z-[90] rounded-2xl bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] editorial-shadow-sm px-4 py-2.5 text-xs font-bold flex items-center gap-3 max-w-sm">
+          <span className="min-w-0 flex-1">{toast}</span>
+          {undoAction && (
+            <button
+              type="button"
+              onClick={async () => {
+                const run = undoAction.run;
+                setUndoAction(null);
+                setToast(null);
+                await run();
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-[#F2A81D] text-[#17352B] px-3 py-1 text-[11px] font-black uppercase cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3 h-3" /> {undoAction.label}
+            </button>
+          )}
+        </div>
+      )}
 
-        {/* Modal Konfirmasi Aksi Penting / Merusak */}
-        {confirmDialog && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="fixed inset-0 z-[80] bg-[#17352B]/55 flex items-center justify-center p-4"
-          >
-            <div className="w-full max-w-md rounded-3xl bg-[#FFFDF7] border-2 border-[#17352B] shadow-[0_8px_0_#17352B] p-6 space-y-4">
-              <div className="flex items-start gap-3">
-                <div
-                  className={`w-10 h-10 rounded-2xl border-2 border-[#17352B] flex items-center justify-center shrink-0 ${
-                    confirmDialog.danger
-                      ? "bg-[#C7432B] text-white"
-                      : "bg-[#F2A81D] text-[#17352B]"
-                  }`}
-                >
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-                <div className="space-y-1">
-                  <h2 className="text-base font-black uppercase text-[#17352B]">
-                    {confirmDialog.title}
-                  </h2>
-                  <p className="text-xs text-[#17352B]/80 leading-relaxed">
-                    {confirmDialog.message}
-                  </p>
-                </div>
+      {/* Modal Konfirmasi Aksi Penting / Merusak */}
+      {confirmDialog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (!confirmBusy && e.target === e.currentTarget) {
+              setConfirmDialog(null);
+              setConfirmReason("");
+            }
+          }}
+          className="fixed inset-0 z-[80] bg-[#17352B]/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md rounded-3xl bg-[#FFFDF7] border-2 border-[#17352B] shadow-[0_18px_45px_rgba(23,53,43,0.35)] p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-10 h-10 rounded-2xl border-2 border-[#17352B] flex items-center justify-center shrink-0 ${
+                  confirmDialog.danger
+                    ? "bg-[#C7432B] text-white"
+                    : "bg-[#F2A81D] text-[#17352B]"
+                }`}
+              >
+                <AlertTriangle className="w-5 h-5" />
               </div>
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={confirmBusy}
-                  onClick={() => setConfirmDialog(null)}
-                  className="rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-4 py-2 text-xs font-bold uppercase cursor-pointer"
-                >
-                  {t("dCancel")}
-                </button>
-                <button
-                  type="button"
-                  disabled={confirmBusy}
-                  onClick={async () => {
-                    setConfirmBusy(true);
-                    try {
-                      await confirmDialog.onConfirm();
-                    } finally {
-                      setConfirmBusy(false);
-                      setConfirmDialog(null);
-                    }
-                  }}
-                  className={`rounded-full border-[1.5px] border-[#17352B] px-5 py-2 text-xs font-extrabold uppercase cursor-pointer disabled:opacity-60 ${
-                    confirmDialog.danger
-                      ? "bg-[#C7432B] text-white"
-                      : "bg-[#17624A] text-white"
-                  }`}
-                >
-                  {confirmBusy ? t("dSaving") : confirmDialog.confirmLabel}
-                </button>
+              <div className="space-y-1 min-w-0">
+                <h2 className="text-base font-black uppercase text-[#17352B]">
+                  {confirmDialog.title}
+                </h2>
+                <p className="text-xs text-[#17352B]/80 leading-relaxed">
+                  {confirmDialog.message}
+                </p>
               </div>
             </div>
+            {confirmDialog.reasonInput && (
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold text-[#17352B]">
+                  {confirmDialog.reasonInput.label}
+                </label>
+                <input
+                  type="text"
+                  maxLength={180}
+                  value={confirmReason}
+                  onChange={(e) => setConfirmReason(e.target.value)}
+                  placeholder={confirmDialog.reasonInput.placeholder}
+                  className="w-full h-10 px-3.5 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
+                />
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => {
+                  setConfirmDialog(null);
+                  setConfirmReason("");
+                }}
+                className="rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-4 py-2 text-xs font-bold uppercase cursor-pointer hover:bg-[#efe4c9]"
+              >
+                {t("dCancel")}
+              </button>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={async () => {
+                  const submittedReason = confirmReason.trim();
+                  setConfirmBusy(true);
+                  try {
+                    await confirmDialog.onConfirm(submittedReason);
+                  } finally {
+                    setConfirmBusy(false);
+                    setConfirmDialog(null);
+                    setConfirmReason("");
+                  }
+                }}
+                className={`rounded-full border-[1.5px] border-[#17352B] px-5 py-2 text-xs font-extrabold uppercase cursor-pointer disabled:opacity-60 ${
+                  confirmDialog.danger
+                    ? "bg-[#C7432B] text-white hover:bg-[#a83520]"
+                    : "bg-[#17624A] text-white hover:bg-[#17352B]"
+                }`}
+              >
+                {confirmBusy ? t("dSaving") : confirmDialog.confirmLabel}
+              </button>
+            </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Drawer Panel Peninjauan & Edit Booth */}
-        {reviewStand && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Peninjauan ${reviewStand.code}`}
-            className="fixed inset-0 z-[75] bg-[#17352B]/55 flex justify-end"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setReviewStandCode(null);
-            }}
-          >
-            <div className="w-full max-w-2xl h-full bg-[#FFFDF7] border-l-2 border-[#17352B] overflow-y-auto p-5 sm:p-7 space-y-6">
+      {/* Drawer Panel Peninjauan & Edit Booth */}
+      {reviewStand && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Peninjauan ${reviewStand.code}`}
+          className="fixed inset-0 z-[75] bg-[#17352B]/60 backdrop-blur-[2px] flex justify-end"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setReviewStandCode(null);
+          }}
+        >
+          <div className="w-full max-w-2xl h-dvh max-h-dvh bg-[#FFFDF7] border-l-2 border-[#17352B] shadow-[-12px_0_40px_rgba(23,53,43,0.28)] overflow-y-auto p-5 sm:p-7 pb-24 sm:pb-8 space-y-6">
               <div className="flex items-start justify-between gap-3 border-b-[1.5px] border-[#17352B] pb-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1004,7 +1029,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              {/* Aksi Setujui / Tolak dengan Alasan */}
+              {/* Aksi Setujui / Tolak dengan Konfirmasi */}
               <div className="rounded-2xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] p-4 space-y-3">
                 <p className="text-xs font-black uppercase">
                   Keputusan Peninjauan Admin
@@ -1022,50 +1047,33 @@ export default function AdminDashboardPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowRejectBox((v) => !v)}
-                    className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-white px-5 py-2 text-xs font-extrabold uppercase cursor-pointer"
+                    onClick={() => {
+                      setConfirmReason("");
+                      setConfirmDialog({
+                        title: reviewStand.isVerified
+                          ? `Cabut Persetujuan ${reviewStand.code}?`
+                          : `Tolak Pengajuan ${reviewStand.code}?`,
+                        message: `Booth "${reviewStand.name}" akan dikembalikan ke status Menunggu dan disembunyikan dari katalog serta peta publik hingga disetujui ulang.`,
+                        confirmLabel: "Ya, Kembalikan ke Menunggu",
+                        danger: true,
+                        reasonInput: {
+                          label: "Alasan Penolakan / Catatan ke Pedagang (opsional)",
+                          placeholder:
+                            "Contoh: Foto booth belum jelas atau titik peta belum sesuai zona",
+                        },
+                        onConfirm: (reason) =>
+                          verifyStandDecision(
+                            reviewStand.code,
+                            false,
+                            reason || undefined
+                          ),
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-white px-5 py-2 text-xs font-extrabold uppercase cursor-pointer hover:bg-[#a83520]"
                   >
                     Tolak / Kembalikan ke Menunggu
                   </button>
                 </div>
-
-                {showRejectBox && (
-                  <div className="pt-2 space-y-2 border-t border-[#17352B]/20">
-                    <label className="block text-[11px] font-bold">
-                      Alasan Penolakan (ditampilkan ke pedagang di catatan booth)
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={180}
-                      value={rejectionReason}
-                      onChange={(e) => setRejectionReason(e.target.value)}
-                      placeholder="Contoh: Foto booth belum jelas atau titik peta belum sesuai zona"
-                      className="w-full h-10 px-3.5 rounded-xl border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs"
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          verifyStandDecision(
-                            reviewStand.code,
-                            false,
-                            rejectionReason.trim()
-                          )
-                        }
-                        className="rounded-full border border-[#17352B] bg-[#C7432B] text-white px-4 py-1.5 text-xs font-extrabold uppercase cursor-pointer"
-                      >
-                        Konfirmasi Tolak
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowRejectBox(false)}
-                        className="rounded-full border border-[#17352B] bg-[#FFFDF7] px-4 py-1.5 text-xs font-bold uppercase cursor-pointer"
-                      >
-                        {t("dCancel")}
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* Menu & Stok Pengajuan */}
@@ -1299,6 +1307,7 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
+      <section className="py-7 sm:py-10 space-y-6 sm:space-y-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-[1.5px] border-[#17352B] pb-6">
           <div>
@@ -1516,7 +1525,7 @@ export default function AdminDashboardPage() {
                     </tr>
                   ) : (
                     filteredStands.map((stand) => (
-                      <tr key={stand.id} className="hover:bg-[#FBF3DF]/50">
+                      <tr key={stand.id} className="hover:bg-[#FBF3DF]/50 [&>td]:align-middle">
                         <td className="p-3 font-black text-[#C7432B] whitespace-nowrap">
                           <button
                             type="button"
@@ -1556,7 +1565,7 @@ export default function AdminDashboardPage() {
                                 })
                               }
                               aria-label={t("aManualStatus", { code: stand.code })}
-                              className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2.5 pr-7 py-1 text-[10px] font-bold cursor-pointer"
+                              className="h-7 rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2.5 pr-7 text-[10px] font-bold cursor-pointer"
                             >
                               <option value="OPEN">{t("aOptOpen")}</option>
                               <option value="CLOSED">{t("aOptClosed")}</option>
@@ -1574,83 +1583,90 @@ export default function AdminDashboardPage() {
                                 isFeatured: !stand.isFeatured,
                               })
                             }
-                            className={`inline-flex items-center gap-1 rounded-full border border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                            className={`inline-flex items-center justify-center gap-1 min-w-[84px] h-6 rounded-full border border-[#17352B] px-2.5 text-[10px] font-bold uppercase leading-none whitespace-nowrap cursor-pointer ${
                               stand.isFeatured
                                 ? "bg-[#F2A81D] text-[#17352B]"
                                 : "bg-[#FBF3DF] text-[#17352B]/60"
                             }`}
                           >
-                            <Star className="w-3 h-3" />
-                            {stand.isFeatured ? t("aFeatured") : t("aRegular")}
+                            <Star className="w-3 h-3 shrink-0" />
+                            <span>{stand.isFeatured ? t("aFeatured") : t("aRegular")}</span>
                           </button>
                         </td>
                         <td className="p-3 whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (stand.isVerified) {
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (stand.isVerified) {
+                                  setConfirmReason("");
+                                  setConfirmDialog({
+                                    title: `Cabut Persetujuan ${stand.code}?`,
+                                    message: `Booth "${stand.name}" akan disembunyikan dari katalog dan peta publik hingga disetujui ulang.`,
+                                    confirmLabel: "Ya, Cabut Persetujuan",
+                                    danger: true,
+                                    onConfirm: () =>
+                                      toggleStandField(stand.code, {
+                                        isVerified: false,
+                                      }),
+                                  });
+                                } else {
+                                  toggleStandField(stand.code, {
+                                    isVerified: true,
+                                  });
+                                }
+                              }}
+                              className={`inline-flex items-center justify-center gap-1 min-w-[96px] h-6 rounded-full border border-[#17352B] px-2.5 text-[10px] font-bold uppercase leading-none whitespace-nowrap cursor-pointer ${
+                                stand.isVerified
+                                  ? "bg-[#17624A] text-[#FFFDF7]"
+                                  : "bg-[#C7432B] text-[#FFFDF7]"
+                              }`}
+                            >
+                              <CheckCircle className="w-3 h-3 shrink-0" />
+                              <span>{stand.isVerified ? t("aApproved") : t("aPending")}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmReason("");
                                 setConfirmDialog({
-                                  title: `Cabut Persetujuan ${stand.code}?`,
-                                  message: `Booth "${stand.name}" akan disembunyikan dari katalog dan peta publik hingga disetujui ulang.`,
-                                  confirmLabel: "Ya, Cabut Persetujuan",
-                                  danger: true,
+                                  title: `Ubah Label Data ${stand.code}?`,
+                                  message: stand.isSample
+                                    ? `Ubah label "${stand.name}" dari Data Contoh menjadi Data Asli?`
+                                    : `Tandai "${stand.name}" sebagai Data Contoh?`,
+                                  confirmLabel: "Ya, Ubah Label",
                                   onConfirm: () =>
                                     toggleStandField(stand.code, {
-                                      isVerified: false,
+                                      isSample: !stand.isSample,
                                     }),
                                 });
-                              } else {
-                                toggleStandField(stand.code, {
-                                  isVerified: true,
-                                });
-                              }
-                            }}
-                            className={`inline-flex items-center gap-1 rounded-full border border-[#17352B] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
-                              stand.isVerified
-                                ? "bg-[#17624A] text-[#FFFDF7]"
-                                : "bg-[#C7432B] text-[#FFFDF7]"
-                            }`}
-                          >
-                            <CheckCircle className="w-3 h-3" />
-                            {stand.isVerified ? t("aApproved") : t("aPending")}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setConfirmDialog({
-                                title: `Ubah Label Data ${stand.code}?`,
-                                message: stand.isSample
-                                  ? `Ubah label "${stand.name}" dari Data Contoh menjadi Data Asli?`
-                                  : `Tandai "${stand.name}" sebagai Data Contoh?`,
-                                confirmLabel: "Ya, Ubah Label",
-                                onConfirm: () =>
-                                  toggleStandField(stand.code, {
-                                    isSample: !stand.isSample,
-                                  }),
-                              });
-                            }}
-                            className="ml-1.5 inline-flex items-center rounded-full border border-[#17352B] bg-[#FBF3DF] px-2.5 py-0.5 text-[10px] font-bold uppercase cursor-pointer"
-                          >
-                            {stand.isSample ? t("sampleBoothBadge") : t("aRealData")}
-                          </button>
+                              }}
+                              className="inline-flex items-center justify-center min-w-[96px] h-6 rounded-full border border-[#17352B] bg-[#FBF3DF] hover:bg-[#F2A81D] px-2.5 text-[10px] font-bold uppercase leading-none whitespace-nowrap cursor-pointer transition-colors"
+                            >
+                              <span>{stand.isSample ? t("sampleBoothBadge") : t("aRealData")}</span>
+                            </button>
+                          </div>
                         </td>
-                        <td className="p-3 text-right whitespace-nowrap space-x-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openReviewDrawer(stand)}
-                            className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#F2A81D] text-[#17352B] px-3 py-1 text-[10px] font-extrabold uppercase cursor-pointer hover:bg-[#17352B] hover:text-[#FBF3DF]"
-                          >
-                            <Eye className="w-3 h-3" /> Tinjau
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => requestDeleteStand(stand.code, stand.name)}
-                            aria-label={`Hapus booth ${stand.code}`}
-                            title={`Hapus booth ${stand.code}`}
-                            className="p-2 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer align-middle"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                        <td className="p-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openReviewDrawer(stand)}
+                              className="inline-flex items-center justify-center gap-1 h-7 rounded-full border border-[#17352B] bg-[#F2A81D] text-[#17352B] px-3 text-[10px] font-extrabold uppercase leading-none cursor-pointer hover:bg-[#17352B] hover:text-[#FBF3DF]"
+                            >
+                              <Eye className="w-3 h-3 shrink-0" />
+                              <span>Tinjau</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => requestDeleteStand(stand.code, stand.name)}
+                              aria-label={`Hapus booth ${stand.code}`}
+                              title={`Hapus booth ${stand.code}`}
+                              className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
