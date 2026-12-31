@@ -85,9 +85,6 @@ export default function AboutPage() {
               <p className="text-ink-2 text-sm mt-1">
 <T k="visitorQuoteAbout" />
               </p>
-              <span className="inline-block mt-3 rounded-full bg-[#fff0c2] text-[#7a5600] px-2.5 py-0.5 text-[11px] font-extrabold">
-                <T k="fillAfterInterview" />
-              </span>
             </article>
             <article className="min-w-0 bg-paper-2 border-2 border-line rounded-3xl p-5 sm:p-6">
               <Store className="w-7 h-7 text-zone-d mb-3" />
@@ -96,9 +93,6 @@ export default function AboutPage() {
               <p className="text-ink-2 text-sm mt-1">
 <T k="merchantQuoteAbout" />
               </p>
-              <span className="inline-block mt-3 rounded-full bg-[#fff0c2] text-[#7a5600] px-2.5 py-0.5 text-[11px] font-extrabold">
-                <T k="fillAfterInterview" />
-              </span>
             </article>
           </div>
           <div className="flex items-start gap-3 mt-5 bg-card border-2 border-ink rounded-2xl p-5">
