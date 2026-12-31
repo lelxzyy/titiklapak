@@ -474,7 +474,8 @@ export default function AdminDashboardPage() {
   async function verifyStandDecision(
     code: string,
     approve: boolean,
-    reason?: string
+    reason?: string,
+    skipUndo = false
   ) {
     const res = await fetch(`/api/admin/stands/${code}/verify`, {
       method: "PATCH",
@@ -501,9 +502,39 @@ export default function AdminDashboardPage() {
           : `${code} disetujui dan tampil di katalog & peta.`
         : lang === "en"
         ? `${code} marked pending / rejected.`
-        : `${code} dikembalikan ke status menunggu${reason ? " dengan alasan" : ""}.`
+        : `${code} dikembalikan ke status menunggu${reason ? " dengan alasan" : ""}.`,
+      !skipUndo
+        ? {
+            label: lang === "en" ? "Undo" : "Urungkan",
+            run: async () => {
+              await verifyStandDecision(code, !approve, undefined, true);
+            },
+          }
+        : undefined
     );
     await loadOverview();
+  }
+
+  /**
+   * Buka dialog konfirmasi pencabutan persetujuan/penolakan booth dengan kolom alasan opsional.
+   */
+  function requestRevokeApproval(stand: AdminStand) {
+    setConfirmReason("");
+    setConfirmDialog({
+      title: stand.isVerified
+        ? `Cabut Persetujuan ${stand.code}?`
+        : `Tolak Pengajuan ${stand.code}?`,
+      message: `Booth "${stand.name}" akan dikembalikan ke status Menunggu dan disembunyikan dari katalog serta peta publik hingga disetujui ulang.`,
+      confirmLabel: "Ya, Kembalikan ke Menunggu",
+      danger: true,
+      reasonInput: {
+        label: "Alasan Penolakan / Catatan ke Pedagang (opsional)",
+        placeholder:
+          "Contoh: Foto booth belum jelas atau titik peta belum sesuai zona",
+      },
+      onConfirm: (reason) =>
+        verifyStandDecision(stand.code, false, reason || undefined),
+    });
   }
 
   async function saveStandContentEdit(e: React.FormEvent) {
@@ -1047,28 +1078,7 @@ export default function AdminDashboardPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setConfirmReason("");
-                      setConfirmDialog({
-                        title: reviewStand.isVerified
-                          ? `Cabut Persetujuan ${reviewStand.code}?`
-                          : `Tolak Pengajuan ${reviewStand.code}?`,
-                        message: `Booth "${reviewStand.name}" akan dikembalikan ke status Menunggu dan disembunyikan dari katalog serta peta publik hingga disetujui ulang.`,
-                        confirmLabel: "Ya, Kembalikan ke Menunggu",
-                        danger: true,
-                        reasonInput: {
-                          label: "Alasan Penolakan / Catatan ke Pedagang (opsional)",
-                          placeholder:
-                            "Contoh: Foto booth belum jelas atau titik peta belum sesuai zona",
-                        },
-                        onConfirm: (reason) =>
-                          verifyStandDecision(
-                            reviewStand.code,
-                            false,
-                            reason || undefined
-                          ),
-                      });
-                    }}
+                    onClick={() => requestRevokeApproval(reviewStand)}
                     className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-white px-5 py-2 text-xs font-extrabold uppercase cursor-pointer hover:bg-[#a83520]"
                   >
                     Tolak / Kembalikan ke Menunggu
@@ -1599,21 +1609,9 @@ export default function AdminDashboardPage() {
                               type="button"
                               onClick={() => {
                                 if (stand.isVerified) {
-                                  setConfirmReason("");
-                                  setConfirmDialog({
-                                    title: `Cabut Persetujuan ${stand.code}?`,
-                                    message: `Booth "${stand.name}" akan disembunyikan dari katalog dan peta publik hingga disetujui ulang.`,
-                                    confirmLabel: "Ya, Cabut Persetujuan",
-                                    danger: true,
-                                    onConfirm: () =>
-                                      toggleStandField(stand.code, {
-                                        isVerified: false,
-                                      }),
-                                  });
+                                  requestRevokeApproval(stand);
                                 } else {
-                                  toggleStandField(stand.code, {
-                                    isVerified: true,
-                                  });
+                                  verifyStandDecision(stand.code, true);
                                 }
                               }}
                               className={`inline-flex items-center justify-center gap-1 min-w-[96px] h-6 rounded-full border border-[#17352B] px-2.5 text-[10px] font-bold uppercase leading-none whitespace-nowrap cursor-pointer ${
