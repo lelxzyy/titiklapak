@@ -31,7 +31,7 @@ bukan statistik final.
 
 ## Cakupan
 
-6 kawasan, 66 booth terdaftar, 15 zona koridor jalan:
+6 kawasan pasar pagi dan CFD, 66 booth di katalog demo, 15 zona koridor jalan:
 
 | Kawasan | Jadwal |
 | --- | --- |
@@ -64,8 +64,8 @@ bukan statistik final.
 - **Pasar Quest** — check-in di booth tiap zona, kumpulkan stempel digital,
   unduh kartu untuk dibagikan.
 - **Budget Hunter** — cari booth sesuai anggaran.
-- **Chatbot Titi** — asisten demo dengan jawaban dari data booth yang ada
-  (masih versi demo, belum model AI penuh).
+- **Chatbot Titi** - asisten AI (Groq) dengan guard, menjawab dari data booth yang ada.
+
 - **Dashboard pedagang** — pedagang memperbarui status, catatan, menu, harga,
   stok, jam buka, dan titik lokasi booth-nya sendiri.
 - **Simpan booth** — bookmark booth favorit setelah masuk akun.
