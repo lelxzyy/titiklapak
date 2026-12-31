@@ -39,7 +39,7 @@ import {
   validateOperatingHours,
 } from "../src/lib/validators";
 import { passwordHashFingerprint } from "../src/lib/auth";
-import { canViewStand, isLocationActive } from "../src/lib/stand-visibility";
+import { canViewStand, isLocationActive, isZoneActive } from "../src/lib/stand-visibility";
 import {
   damerauLevenshtein,
   getSearchSuggestions,
@@ -247,6 +247,22 @@ test("booth yang belum disetujui atau kawasannya nonaktif hanya terlihat pemilik
   assert.equal(canViewStand(inactiveAreaStand, { id: "m2", role: "MERCHANT" }), false);
   assert.equal(canViewStand(inactiveAreaStand, { id: "m1", role: "MERCHANT" }), true);
   assert.equal(canViewStand(inactiveAreaStand, { id: "a", role: "ADMIN" }), true);
+
+  assert.equal(isZoneActive(undefined), true);
+  assert.equal(isZoneActive({ isActive: null }), true);
+  assert.equal(isZoneActive({ isActive: true }), true);
+  assert.equal(isZoneActive({ isActive: false }), false);
+
+  const inactiveZoneStand = {
+    isVerified: true,
+    merchantId: "m1",
+    location: { isActive: true },
+    zone: { isActive: false },
+  };
+  assert.equal(canViewStand(inactiveZoneStand, null), false);
+  assert.equal(canViewStand(inactiveZoneStand, { id: "m2", role: "MERCHANT" }), false);
+  assert.equal(canViewStand(inactiveZoneStand, { id: "m1", role: "MERCHANT" }), true);
+  assert.equal(canViewStand(inactiveZoneStand, { id: "a", role: "ADMIN" }), true);
 });
 
 test("computeNextStandCode auto-generates next sequential code per zone across all Jogja Sunmor areas", () => {

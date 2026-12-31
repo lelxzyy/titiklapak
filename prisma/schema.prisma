@@ -49,6 +49,7 @@ model Zone {
   polygonJson String    // JSON array of [lat, lng]
   centerLat   Float
   centerLng   Float
+  isActive    Boolean?  @default(true)
   locationId  String?   @db.ObjectId
   location    Location?    @relation(fields: [locationId], references: [id], onDelete: NoAction)
   stands      Stand[]

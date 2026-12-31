@@ -92,6 +92,7 @@ export async function POST(req: Request) {
         polygonJson,
         centerLat,
         centerLng,
+        isActive: true,
         ...(locationId ? { locationId } : {}),
       },
     });

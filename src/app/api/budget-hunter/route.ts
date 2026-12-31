@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
 import { distanceMeters, type LatLng } from "@/lib/sunmor-graph";
 import { isValidCoord } from "@/lib/validators";
 
@@ -61,7 +61,10 @@ export async function GET(req: Request) {
     });
 
     const openStands = stands.filter(
-      (s) => isLocationActive(s.location) && computeStandStatus(s).isOpenNow
+      (s) =>
+        isLocationActive(s.location) &&
+        isZoneActive(s.zone) &&
+        computeStandStatus(s).isOpenNow
     );
 
     const allItems: BudgetSingleItem[] = [];

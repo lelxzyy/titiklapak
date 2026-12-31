@@ -7,7 +7,7 @@ import {
   hitPersistentRateLimit,
 } from "@/lib/rate-limit";
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
 import {
   asStrictString,
   parseSafeJsonObject,
@@ -28,7 +28,7 @@ export async function GET() {
       orderBy: { code: "asc" },
     });
     const zones = rawZones.filter(
-      (z) => !z.location || isLocationActive(z.location)
+      (z) => isZoneActive(z) && (!z.location || isLocationActive(z.location))
     );
 
     const stamps = user
@@ -126,7 +126,7 @@ export async function POST(req: Request) {
       include: { zone: true, location: { select: { isActive: true } } },
     });
 
-    if (!stand || !isLocationActive(stand.location)) {
+    if (!stand || !isLocationActive(stand.location) || !isZoneActive(stand.zone)) {
       return NextResponse.json(
         { error: isEn ? "Booth not found." : "Booth tidak ditemukan." },
         { status: 404 }

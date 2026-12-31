@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { computeStandStatus, formatIDR } from "@/lib/stand-status";
-import { isLocationActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
 import {
   checkPersistentRateLimit,
   getClientIp,
@@ -373,7 +373,7 @@ export async function POST(req: Request) {
 
   const locations = rawLocations.filter(isLocationActive);
   const standsSummary: StandSummary[] = rawStands
-    .filter((s) => isLocationActive(s.location))
+    .filter((s) => isLocationActive(s.location) && isZoneActive(s.zone))
     .map((s) => {
     const computed = computeStandStatus(s);
     return {

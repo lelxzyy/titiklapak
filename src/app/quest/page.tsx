@@ -7,7 +7,7 @@ import { Shell } from "@/components/Shell";
 import { QuestClient } from "@/components/QuestClient";
 import { T } from "@/lib/i18n";
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
 
 export const metadata: Metadata = {
   title: "Pasar Quest",
@@ -48,7 +48,7 @@ async function QuestMission({ user }: { user: SessionUser }) {
         statusUpdatedAt: true,
         isSample: true,
         category: { select: { name: true, slug: true } },
-        zone: { select: { code: true, name: true } },
+        zone: { select: { code: true, name: true, isActive: true } },
         location: { select: { slug: true, name: true, isActive: true } },
         products: { select: { price: true }, orderBy: { price: "asc" }, take: 1 },
       },
@@ -73,7 +73,9 @@ async function QuestMission({ user }: { user: SessionUser }) {
   }));
 
   const activeLocations = locations.filter(isLocationActive);
-  const activeStands = stands.filter((s) => isLocationActive(s.location));
+  const activeStands = stands.filter(
+    (s) => isLocationActive(s.location) && isZoneActive(s.zone)
+  );
 
   const serializedStands = activeStands.map((s) => ({
     code: s.code,

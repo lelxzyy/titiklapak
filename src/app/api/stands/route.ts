@@ -3,7 +3,7 @@ import { ensureSeeded, prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { computeStandStatus, parseOpenDays } from "@/lib/stand-status";
 import { computeNextStandCode, getZoneCodePrefix } from "@/lib/stand-code";
-import { isLocationActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
 import { smartSearchStands } from "@/lib/smart-search";
 import {
   checkPersistentRateLimit,
@@ -82,7 +82,9 @@ export async function GET(req: Request) {
     const visibleStands =
       mine === "true"
         ? stands
-        : stands.filter((s) => isLocationActive(s.location));
+        : stands.filter(
+            (s) => isLocationActive(s.location) && isZoneActive(s.zone)
+          );
 
     const baseFiltered = visibleStands
       .map((s) => {
@@ -237,6 +239,14 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error: `Kawasan "${zoneObj.location.name}" sedang dinonaktifkan admin.`,
+        },
+        { status: 400 }
+      );
+    }
+    if (!isZoneActive(zoneObj)) {
+      return NextResponse.json(
+        {
+          error: `Zona "${zoneObj.code}" sedang dinonaktifkan admin.`,
         },
         { status: 400 }
       );

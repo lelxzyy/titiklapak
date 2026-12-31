@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     "Peta interaktif koridor jalan Sunmor UGM, Stadion Maguwoharjo, SSA Bantul, Sudirman, Malioboro, dan Denggung lengkap dengan rute jalan kaki dan mode multi-stop.",
 };
 import { computeStandStatus } from "@/lib/stand-status";
-import { isLocationActive } from "@/lib/stand-visibility";
+import { isLocationActive, isZoneActive } from "@/lib/stand-visibility";
 import { isValidCoord } from "@/lib/validators";
 import { Shell } from "@/components/Shell";
 import { MapExplorerClient } from "@/components/MapExplorerClient";
@@ -84,9 +84,11 @@ export default async function MapPage({
   const activeLocations = locations.filter(isLocationActive);
   const activeLocationIds = new Set(activeLocations.map((l) => l.id));
   const activeZones = zones.filter(
-    (z) => !z.locationId || activeLocationIds.has(z.locationId)
+    (z) => isZoneActive(z) && (!z.locationId || activeLocationIds.has(z.locationId))
   );
-  const activeStands = stands.filter((s) => isLocationActive(s.location));
+  const activeStands = stands.filter(
+    (s) => isLocationActive(s.location) && isZoneActive(s.zone)
+  );
 
   const enrichedStands = activeStands.map((s) => ({
     ...s,

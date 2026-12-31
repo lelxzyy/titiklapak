@@ -136,6 +136,8 @@ interface AdminOverview {
     centerLat: number;
     centerLng: number;
     locationId: string | null;
+    isActive?: boolean | null;
+    location?: { name: string; slug: string } | null;
     _count: { stands: number };
   }>;
   locations?: Array<{
@@ -695,6 +697,107 @@ export default function AdminDashboardPage() {
     }
   }
 
+  async function toggleZoneActive(
+    zoneId: string,
+    zoneCode: string,
+    nextActive: boolean,
+    skipUndo = false
+  ) {
+    const res = await fetch(`/api/zones/${zoneId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: nextActive }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      notify(json.error || "Gagal mengubah status zona.");
+      return;
+    }
+    recordLog(`Zona "${zoneCode}" ${nextActive ? "diaktifkan" : "dinonaktifkan"}`);
+    notify(
+      nextActive
+        ? `Zona "${zoneCode}" kembali aktif di publik.`
+        : `Zona "${zoneCode}" dinonaktifkan dari publik.`,
+      !skipUndo
+        ? {
+            label: lang === "en" ? "Undo" : "Urungkan",
+            run: async () => {
+              await toggleZoneActive(zoneId, zoneCode, !nextActive, true);
+            },
+          }
+        : undefined
+    );
+    await loadOverview();
+  }
+
+  function requestToggleZoneActive(zone: AdminOverview["zones"][number]) {
+    const currentlyActive = zone.isActive !== false;
+    if (!currentlyActive) {
+      void toggleZoneActive(zone.id, zone.code, true);
+      return;
+    }
+
+    const activeZonesCount = (data?.zones ?? []).filter(
+      (z) => z.isActive !== false
+    ).length;
+    if (activeZonesCount <= 1) {
+      notify("Minimal harus ada 1 zona Sunmor yang aktif.");
+      return;
+    }
+
+    setConfirmReason("");
+    setConfirmDialog({
+      title: `Nonaktifkan Zona ${zone.code}?`,
+      message: `Zona "${zone.code} (${zone.name})" dan ${zone._count.stands} booth di dalamnya akan disembunyikan sementara dari Beranda, Katalog, Peta, Budget Hunter, Quest, dan Titi AI tanpa menghapus datanya.`,
+      confirmLabel: "Ya, Nonaktifkan",
+      danger: true,
+      onConfirm: () => toggleZoneActive(zone.id, zone.code, false),
+    });
+  }
+
+  function requestDeleteZone(zone: AdminOverview["zones"][number]) {
+    const allZones = data?.zones ?? [];
+    if (allZones.length <= 1) {
+      notify("Minimal harus tersisa 1 zona di sistem.");
+      return;
+    }
+    const otherActiveCount = allZones.filter(
+      (z) => z.id !== zone.id && z.isActive !== false
+    ).length;
+    if (otherActiveCount === 0) {
+      notify(
+        "Aktifkan zona lain terlebih dahulu sebelum menghapus satu-satunya zona aktif."
+      );
+      return;
+    }
+
+    const hasStands = zone._count.stands > 0;
+    setConfirmReason("");
+    setConfirmDialog({
+      title: `Hapus Zona ${zone.code}?`,
+      message: hasStands
+        ? `PERINGATAN: Zona "${zone.code} (${zone.name})" masih memiliki ${zone._count.stands} booth. Menghapus zona ini akan menghapus PERMANEN seluruh booth, produk, bookmark, dan stempel di dalamnya. Gunakan "Nonaktifkan" jika hanya ingin menyembunyikannya sementara.`
+        : `Zona "${zone.code} (${zone.name})" belum memiliki booth dan akan dihapus permanen.`,
+      confirmLabel: hasStands ? "Ya, Hapus Zona & Booth" : "Ya, Hapus Permanen",
+      danger: true,
+      onConfirm: async () => {
+        const res = await fetch(`/api/zones/${zone.id}?force=true`, {
+          method: "DELETE",
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          notify(json.error || "Gagal menghapus zona.");
+          return;
+        }
+        recordLog(
+          `Zona "${zone.code}" dihapus permanen (${json.deletedStands ?? 0} booth)`
+        );
+        notify(`Zona "${zone.code}" berhasil dihapus.`);
+        await loadOverview();
+      },
+    });
+  }
+
   const boundaryValidation = useMemo(
     () => validatePolygonInput(boundaryPoly, lang),
     [boundaryPoly, lang]
@@ -943,8 +1046,10 @@ export default function AdminDashboardPage() {
 
   const previewZones: MapZone[] = (
     previewLocationObj
-      ? data.zones.filter((z) => z.locationId === previewLocationObj.id)
-      : data.zones
+      ? data.zones.filter(
+          (z) => z.isActive !== false && z.locationId === previewLocationObj.id
+        )
+      : data.zones.filter((z) => z.isActive !== false)
   ) as MapZone[];
 
   const pendingCount = data.stands.filter((s) => !s.isVerified).length;
@@ -2224,12 +2329,25 @@ export default function AdminDashboardPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-6 rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-5 space-y-4">
-                <h2 className="text-base font-black uppercase">
-                  {t("aZoneMgmt", { n: data.zones.length })}
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-black uppercase">
+                    {t("aZoneMgmt", { n: data.zones.length })}
+                  </h2>
+                  <span className="rounded-full border border-[#17352B]/30 bg-[#FBF3DF] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#17352B]">
+                    {data.zones.filter((z) => z.isActive !== false).length} Aktif
+                    {data.zones.some((z) => z.isActive === false) &&
+                      ` · ${data.zones.filter((z) => z.isActive === false).length} Nonaktif`}
+                  </span>
+                </div>
                 <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
                   {data.zones.map((z) => (
-                    <ZoneEditorRow key={z.id} zone={z} onSave={saveZone} />
+                    <ZoneEditorRow
+                      key={z.id}
+                      zone={z}
+                      onSave={saveZone}
+                      onToggleActive={() => requestToggleZoneActive(z)}
+                      onDelete={() => requestDeleteZone(z)}
+                    />
                   ))}
                 </div>
               </div>
@@ -2339,19 +2457,46 @@ export default function AdminDashboardPage() {
 function ZoneEditorRow({
   zone,
   onSave,
+  onToggleActive,
+  onDelete,
 }: {
   zone: AdminOverview["zones"][number];
   onSave: (id: string, name: string, color: string) => void;
+  onToggleActive: () => void;
+  onDelete: () => void;
 }) {
   const { t } = useLanguage();
   const [name, setName] = useState(zone.name);
   const [color, setColor] = useState(zone.color);
+  const active = zone.isActive !== false;
 
   return (
-    <div className="rounded-xl bg-[#FBF3DF] border-[1.5px] border-[#17352B] p-3.5 space-y-2">
-      <div className="flex items-center justify-between text-xs font-black">
-        <span>{zone.code}</span>
-        <span>
+    <div
+      className={`rounded-xl border-[1.5px] p-3.5 space-y-2.5 ${
+        active
+          ? "bg-[#FBF3DF] border-[#17352B]"
+          : "bg-[#FBF3DF]/60 border-dashed border-[#17352B]/60 opacity-85"
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span>{zone.code}</span>
+          {zone.location?.name && (
+            <span className="text-[10px] font-bold text-[#17352B]/65 truncate">
+              · {zone.location.name}
+            </span>
+          )}
+          <span
+            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9.5px] font-black uppercase ${
+              active
+                ? "bg-[#dff2e4] text-[#11603f] border-[#17624A]"
+                : "bg-[#f8e2dc] text-[#8d2c19] border-[#C7432B]"
+            }`}
+          >
+            {active ? "Aktif" : "Nonaktif"}
+          </span>
+        </div>
+        <span className="text-[11px] font-extrabold shrink-0">
           {zone._count.stands} {t("dStandWord")}
         </span>
       </div>
@@ -2373,9 +2518,33 @@ function ZoneEditorRow({
         <button
           type="button"
           onClick={() => onSave(zone.id, name, color)}
-          className="h-9 px-4 rounded-full border border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-[11px] font-extrabold uppercase cursor-pointer"
+          className="h-9 px-4 rounded-full border border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-[11px] font-extrabold uppercase cursor-pointer hover:bg-[#17624A]"
         >
           {t("dSave")}
+        </button>
+      </div>
+      <div className="pt-2 border-t border-[#17352B]/15 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onToggleActive}
+          className={`inline-flex items-center gap-1 h-7 rounded-full border border-[#17352B] px-3 text-[10px] font-extrabold uppercase cursor-pointer transition-colors ${
+            active
+              ? "bg-[#FFFDF7] text-[#17352B] hover:bg-[#F2A81D]"
+              : "bg-[#17624A] text-white hover:bg-[#0e4634]"
+          }`}
+        >
+          <Power className="w-3 h-3 shrink-0" />
+          <span>{active ? "Nonaktifkan" : "Aktifkan"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={`Hapus zona ${zone.code}`}
+          title={`Hapus zona ${zone.code}`}
+          className="inline-flex items-center gap-1 h-7 rounded-full border border-[#17352B] bg-[#FFFDF7] text-[#17352B] hover:bg-[#C7432B] hover:text-[#FFFDF7] px-2.5 text-[10px] font-extrabold uppercase cursor-pointer transition-colors"
+        >
+          <Trash2 className="w-3 h-3 shrink-0" />
+          <span>Hapus</span>
         </button>
       </div>
     </div>
