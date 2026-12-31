@@ -31,7 +31,7 @@ export async function PATCH(
       );
     }
 
-    const parsed = await parseSafeJsonObject(req, 64_000);
+    const parsed = await parseSafeJsonObject(req, 120_000);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }
@@ -151,6 +151,20 @@ export async function PATCH(
       },
       include: { _count: { select: { stands: true, zones: true } } },
     });
+
+    // Jaga sinkronisasi batas fallback legacy MapBoundary saat kawasan utama (sunmor-ugm) diperbarui
+    if (nextBoundaryJson !== undefined && location.slug === "sunmor-ugm") {
+      const existingBoundary = await prisma.mapBoundary.findFirst();
+      if (existingBoundary) {
+        await prisma.mapBoundary.update({
+          where: { id: existingBoundary.id },
+          data: {
+            name: location.name,
+            polygonJson: nextBoundaryJson,
+          },
+        });
+      }
+    }
 
     return NextResponse.json({ location });
   } catch (err) {

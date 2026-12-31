@@ -53,6 +53,18 @@ export async function PUT(req: Request) {
           data: { name, polygonJson },
         });
 
+    // Sinkronkan pula Location sunmor-ugm agar batas peta publik selalu konsisten
+    const ugmLoc = await prisma.location.findUnique({
+      where: { slug: "sunmor-ugm" },
+      select: { id: true },
+    });
+    if (ugmLoc) {
+      await prisma.location.update({
+        where: { id: ugmLoc.id },
+        data: { boundaryJson: polygonJson },
+      });
+    }
+
     return NextResponse.json({ boundary });
   } catch (err) {
     console.error("PUT /api/map-boundary error:", err);

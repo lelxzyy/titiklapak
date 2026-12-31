@@ -31,7 +31,7 @@ export async function PATCH(
       );
     }
 
-    const parsed = await parseSafeJsonObject(req, 64_000);
+    const parsed = await parseSafeJsonObject(req, 120_000);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }
