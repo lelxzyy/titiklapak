@@ -47,7 +47,7 @@ export function MiniMapPreview({
     [locations, activeSlug]
   );
 
-  const activeMeta = getLocationMeta(activeLocation?.slug);
+  const activeMeta = getLocationMeta(activeLocation);
 
   const activeBoundary = useMemo<LatLng[]>(() => {
     if (activeLocation?.boundaryJson) {
@@ -97,7 +97,7 @@ export function MiniMapPreview({
           aria-label="Pilih kawasan Sunmor"
         >
           {locations.map((loc) => {
-            const meta = getLocationMeta(loc.slug);
+            const meta = getLocationMeta(loc);
             const active = loc.slug === activeLocation?.slug;
             return (
               <button

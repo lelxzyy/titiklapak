@@ -11,6 +11,9 @@ export interface OverviewLocation {
   slug: string;
   name: string;
   city: string;
+  description?: string;
+  centerLat?: number;
+  centerLng?: number;
 }
 
 export interface OverviewZone {
@@ -82,7 +85,7 @@ export function SunmorOverviewSection({
     [locations, selectedLocationSlug]
   );
   const selectedLocationMeta = selectedLocation
-    ? getLocationMeta(selectedLocation.slug)
+    ? getLocationMeta(selectedLocation)
     : null;
 
   const standCountByLocation = useMemo(() => {
@@ -389,7 +392,7 @@ export function SunmorOverviewSection({
                 {locations.map((loc) => {
                   const shortLabel =
                     COMPACT_AREA_LABEL[loc.slug] ??
-                    getLocationMeta(loc.slug).shortName;
+                    getLocationMeta(loc).shortName;
                   const active = selectedLocationSlug === loc.slug;
                   const count = standCountByLocation.get(loc.slug) ?? 0;
                   return (

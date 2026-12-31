@@ -764,7 +764,7 @@ export default function MerchantDashboardPage() {
   // Helper label zona dengan nama kawasan singkat agar pedagang tidak bingung
   const zoneOptionLabel = (z: MapZone) => {
     const loc = locations.find((l) => l.id === z.locationId);
-    return loc ? `${z.code} · ${getLocationMeta(loc.slug).shortName}` : z.code;
+    return loc ? `${z.code} · ${getLocationMeta(loc).shortName}` : z.code;
   };
 
   // Boundary & zona yang cocok dengan lokasi stand yang sedang diedit (bukan selalu Sunmor UGM)

@@ -333,7 +333,7 @@ export function DiscoverClient({
               >
                 <option value="ALL">{t("allAreas")}</option>
                 {locations.map((loc) => (
-                  <option key={loc.id} value={loc.slug}>{getLocationMeta(loc.slug).shortName}</option>
+                  <option key={loc.id} value={loc.slug}>{getLocationMeta(loc).shortName}</option>
                 ))}
               </select>
               <select

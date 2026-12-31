@@ -279,7 +279,7 @@ export function QuestClient({
     [locations, activeLocationSlug]
   );
 
-  const activeMeta = getLocationMeta(activeLocationSlug);
+  const activeMeta = getLocationMeta(activeLocationSlug, activeLocation);
 
   const missionStands = useMemo(
     () =>

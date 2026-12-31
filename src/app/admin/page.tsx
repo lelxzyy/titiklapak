@@ -303,6 +303,12 @@ export default function AdminDashboardPage() {
     centerLat: "",
     centerLng: "",
   });
+  const [newZone, setNewZone] = useState({
+    code: "",
+    name: "",
+    locationId: "",
+    color: "#C7432B",
+  });
 
   const recordLog = useCallback((summary: string) => {
     const time = new Date().toLocaleTimeString("id-ID", {
@@ -869,10 +875,53 @@ export default function AdminDashboardPage() {
     if (res.ok) {
       recordLog(`Kawasan baru ditambahkan: ${json.location.name}`);
       setNewLoc({ name: "", city: "Yogyakarta", centerLat: "", centerLng: "" });
+      setPreviewLocSlug(json.location.slug);
+      setNewZone((prev) => ({ ...prev, locationId: json.location.id }));
       notify(t("aToastAreaAdded", { name: json.location.name }));
       await loadOverview();
     } else {
       notify(json.error || t("aToastAreaAddFail"));
+    }
+  }
+
+  async function createZone(e: React.FormEvent) {
+    e.preventDefault();
+    const targetLoc =
+      data?.locations?.find((l) => l.id === newZone.locationId) ??
+      data?.locations?.find((l) => l.slug === previewLocSlug) ??
+      data?.locations?.[0] ??
+      null;
+    const centerLat = targetLoc?.centerLat ?? -7.7705;
+    const centerLng = targetLoc?.centerLng ?? 110.3837;
+    const d = 0.0008;
+    const polygonJson = JSON.stringify([
+      [centerLat - d, centerLng - d],
+      [centerLat - d, centerLng + d],
+      [centerLat + d, centerLng + d],
+      [centerLat + d, centerLng - d],
+    ]);
+
+    const res = await fetch("/api/zones", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: newZone.code.trim().toUpperCase(),
+        name: newZone.name.trim(),
+        color: newZone.color,
+        locationId: targetLoc?.id,
+        centerLat,
+        centerLng,
+        polygonJson,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) {
+      recordLog(`Zona baru ditambahkan: ${json.zone.code} (${json.zone.name})`);
+      setNewZone((prev) => ({ ...prev, code: "", name: "" }));
+      notify(`Zona "${json.zone.code}" berhasil ditambahkan.`);
+      await loadOverview();
+    } else {
+      notify(json.error || "Gagal menambahkan zona baru.");
     }
   }
 
@@ -2339,6 +2388,68 @@ export default function AdminDashboardPage() {
                       ` · ${data.zones.filter((z) => z.isActive === false).length} Nonaktif`}
                   </span>
                 </div>
+                <form
+                  onSubmit={createZone}
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-[#17352B]/30 bg-[#FBF3DF] p-3"
+                >
+                  <input
+                    type="text"
+                    required
+                    maxLength={16}
+                    placeholder="Kode zona (mis. KRG-A)"
+                    value={newZone.code}
+                    onChange={(e) =>
+                      setNewZone((prev) => ({ ...prev, code: e.target.value }))
+                    }
+                    className="h-9 px-3 rounded-lg border border-[#17352B] bg-[#FFFDF7] text-xs font-bold uppercase"
+                  />
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    placeholder="Nama zona (mis. Zona A Kuliner)"
+                    value={newZone.name}
+                    onChange={(e) =>
+                      setNewZone((prev) => ({ ...prev, name: e.target.value }))
+                    }
+                    className="h-9 px-3 rounded-lg border border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
+                  />
+                  <select
+                    aria-label="Pilih kawasan untuk zona baru"
+                    value={newZone.locationId || previewLocationObj?.id || ""}
+                    onChange={(e) =>
+                      setNewZone((prev) => ({
+                        ...prev,
+                        locationId: e.target.value,
+                      }))
+                    }
+                    className="h-9 px-2.5 rounded-lg border border-[#17352B] bg-[#FFFDF7] text-xs font-bold"
+                  >
+                    {(data.locations ?? []).map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      aria-label="Warna zona baru"
+                      value={newZone.color}
+                      onChange={(e) =>
+                        setNewZone((prev) => ({ ...prev, color: e.target.value }))
+                      }
+                      className="h-9 w-11 rounded-lg border border-[#17352B] bg-[#FFFDF7] p-1 cursor-pointer shrink-0"
+                    />
+                    <button
+                      type="submit"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-full border border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[11px] font-extrabold uppercase cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Tambah Zona
+                    </button>
+                  </div>
+                </form>
+
                 <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
                   {data.zones.map((z) => (
                     <ZoneEditorRow
@@ -2384,6 +2495,7 @@ export default function AdminDashboardPage() {
                             ]
                           : [-7.770327, 110.384622]
                       }
+                      fitBoundsTrigger={previewLocationObj?.slug ?? "init"}
                       zoom={previewLocationObj?.defaultZoom ?? 16}
                     />
                   </div>

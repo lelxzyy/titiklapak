@@ -40,6 +40,7 @@ import {
 } from "../src/lib/validators";
 import { passwordHashFingerprint } from "../src/lib/auth";
 import { canViewStand, isLocationActive, isZoneActive } from "../src/lib/stand-visibility";
+import { getLocationMeta } from "../src/lib/locations-meta";
 import {
   damerauLevenshtein,
   getSearchSuggestions,
@@ -263,6 +264,32 @@ test("booth yang belum disetujui atau kawasannya nonaktif hanya terlihat pemilik
   assert.equal(canViewStand(inactiveZoneStand, { id: "m2", role: "MERCHANT" }), false);
   assert.equal(canViewStand(inactiveZoneStand, { id: "m1", role: "MERCHANT" }), true);
   assert.equal(canViewStand(inactiveZoneStand, { id: "a", role: "ADMIN" }), true);
+});
+
+test("getLocationMeta memakai metadata lokasi baru dari database tanpa fallback ke Sunmor UGM", () => {
+  const custom = getLocationMeta({
+    slug: "pasar-kranggan",
+    name: "Pasar Kranggan",
+    city: "Kota Yogyakarta",
+    description: "Pasar rakyat pagi hari di utara Tugu Jogja.",
+    centerLat: -7.7832,
+    centerLng: 110.3652,
+  });
+  assert.equal(custom.slug, "pasar-kranggan");
+  assert.equal(custom.shortName, "Pasar Kranggan");
+  assert.equal(custom.areaLabel, "Pasar Kranggan, Kota Yogyakarta");
+  assert.deepEqual(custom.simStart, [-7.7832, 110.3652]);
+  assert.equal(
+    custom.mapsUrl,
+    "https://www.google.com/maps/search/?api=1&query=-7.7832,110.3652"
+  );
+
+  const bySlugOnly = getLocationMeta("pasar-beringharjo");
+  assert.equal(bySlugOnly.shortName, "Pasar Beringharjo");
+  assert.notEqual(bySlugOnly.shortName, "Sunmor UGM");
+
+  const ugm = getLocationMeta("sunmor-ugm");
+  assert.equal(ugm.shortName, "Sunmor UGM");
 });
 
 test("computeNextStandCode auto-generates next sequential code per zone across all Jogja Sunmor areas", () => {

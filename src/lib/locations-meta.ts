@@ -106,7 +106,68 @@ export const LOCATION_META: Record<string, LocationMeta> = {
   },
 };
 
-export function getLocationMeta(slug?: string | null): LocationMeta {
+export interface LocationRecordHint {
+  slug?: string | null;
+  name?: string | null;
+  city?: string | null;
+  description?: string | null;
+  centerLat?: number | null;
+  centerLng?: number | null;
+}
+
+function formatSlugFallbackName(slug: string): string {
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+export function getLocationMeta(
+  slugOrRecord?: string | LocationRecordHint | null,
+  record?: LocationRecordHint | null
+): LocationMeta {
+  const hint =
+    slugOrRecord && typeof slugOrRecord === "object"
+      ? slugOrRecord
+      : record ?? null;
+  const slug =
+    typeof slugOrRecord === "string"
+      ? slugOrRecord.trim() || null
+      : hint?.slug?.trim() || null;
+
   if (slug && LOCATION_META[slug]) return LOCATION_META[slug];
+
+  if (hint?.name?.trim() || (slug && slug !== "sunmor-ugm")) {
+    const resolvedName =
+      hint?.name?.trim() ||
+      (slug ? formatSlugFallbackName(slug) : "Kawasan Sunmor");
+    const city = hint?.city?.trim() || "Yogyakarta";
+    const lat =
+      typeof hint?.centerLat === "number" && Number.isFinite(hint.centerLat)
+        ? hint.centerLat
+        : -7.7829;
+    const lng =
+      typeof hint?.centerLng === "number" && Number.isFinite(hint.centerLng)
+        ? hint.centerLng
+        : 110.3671;
+    const desc =
+      hint?.description?.trim() ||
+      `Kawasan UMKM & pasar rakyat ${resolvedName} di ${city}.`;
+
+    return {
+      slug: slug || "custom",
+      shortName: resolvedName,
+      areaLabel: `${resolvedName}, ${city}`,
+      descEn: desc,
+      scheduleId: "Sesuai jadwal booth / kawasan",
+      scheduleEn: "Follows booth / area hours",
+      mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+      simStart: [lat, lng],
+      simLabelId: `Pusat ${resolvedName}`,
+      simLabelEn: `${resolvedName} Center`,
+    };
+  }
+
   return LOCATION_META["sunmor-ugm"];
 }

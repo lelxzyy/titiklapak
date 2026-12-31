@@ -51,9 +51,9 @@ export function StandCard({
   const { t, lang, categoryName } = useLanguage();
   const color = zoneColor(stand.zone.code);
   const categoryLabel = categoryName(stand.category.slug, stand.category.name);
-  const shortLocation = stand.location?.slug
-    ? getLocationMeta(stand.location.slug).shortName
-    : stand.location?.name ?? "";
+  const shortLocation = stand.location
+    ? getLocationMeta(stand.location).shortName
+    : "";
 
   return (
     <article className="group relative h-full w-full flex flex-col bg-card border-2 border-ink rounded-2xl overflow-hidden shadow-[0_3px_0_rgba(23,53,43,0.85)] sm:shadow-[0_4px_0_rgba(23,53,43,0.85)] hover:-translate-y-0.5 transition-transform">

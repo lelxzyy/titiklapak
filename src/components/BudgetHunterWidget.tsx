@@ -49,7 +49,14 @@ const PRESETS = [10000, 15000, 20000, 25000, 30000, 50000];
 export function BudgetHunterWidget({
   locations = [],
 }: {
-  locations?: Array<{ id: string; slug: string; name: string }>;
+  locations?: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    city?: string;
+    centerLat?: number;
+    centerLng?: number;
+  }>;
 }) {
   const router = useRouter();
   const { lang, categoryName } = useLanguage();
@@ -76,8 +83,13 @@ export function BudgetHunterWidget({
   const [locStatus, setLocStatus] = useState<string | null>(null);
   const [routingComboId, setRoutingComboId] = useState<string | null>(null);
 
+  const selectedArea =
+    locationSlug !== "all"
+      ? locations.find((l) => l.slug === locationSlug) ?? null
+      : null;
   const fallbackMeta = getLocationMeta(
-    locationSlug !== "all" ? locationSlug : "sunmor-ugm"
+    locationSlug !== "all" ? locationSlug : "sunmor-ugm",
+    selectedArea
   );
 
   const detectLocation = () => {
@@ -106,7 +118,13 @@ export function BudgetHunterWidget({
 
   const handleTrackAndRouteCombo = (combo: BudgetCombo) => {
     setRoutingComboId(combo.id);
-    const areaStart = getLocationMeta(combo.food.locationSlug).simStart;
+    const areaRecord = locations.find(
+      (l) => l.slug === combo.food.locationSlug
+    );
+    const areaStart = getLocationMeta(combo.food.locationSlug, areaRecord ?? {
+      slug: combo.food.locationSlug,
+      name: combo.food.locationName,
+    }).simStart;
     const go = (lat: number, lng: number) => {
       router.push(
         `/map?stops=${encodeURIComponent(
@@ -243,7 +261,7 @@ export function BudgetHunterWidget({
               </option>
               {locations.map((l) => (
                 <option key={l.id} value={l.slug}>
-                  {getLocationMeta(l.slug).shortName}
+                  {getLocationMeta(l).shortName}
                 </option>
               ))}
             </select>

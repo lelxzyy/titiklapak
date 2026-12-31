@@ -8,7 +8,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { getLocationMeta } from "./locations-meta";
+import { getLocationMeta, type LocationRecordHint } from "./locations-meta";
 
 export type Lang = "id" | "en";
 
@@ -1300,9 +1300,15 @@ export function CategoryName({
 }
 
 /** Menampilkan jadwal kawasan sesuai bahasa aktif (ID/EN). */
-export function LocationSchedule({ slug }: { slug: string }) {
+export function LocationSchedule({
+  slug,
+  location,
+}: {
+  slug: string;
+  location?: LocationRecordHint | null;
+}) {
   const { lang } = useLanguage();
-  const meta = getLocationMeta(slug);
+  const meta = getLocationMeta(slug, location);
   return <>{lang === "en" ? meta.scheduleEn : meta.scheduleId}</>;
 }
 
@@ -1310,12 +1316,14 @@ export function LocationSchedule({ slug }: { slug: string }) {
 export function LocationSummary({
   slug,
   fallbackDescription,
+  location,
 }: {
   slug: string;
   fallbackDescription: string;
+  location?: LocationRecordHint | null;
 }) {
   const { lang } = useLanguage();
-  const meta = getLocationMeta(slug);
+  const meta = getLocationMeta(slug, location);
   if (lang === "en") {
     return (
       <>

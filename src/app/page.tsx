@@ -178,6 +178,9 @@ export default async function HomePage() {
           slug: l.slug,
           name: l.name,
           city: l.city,
+          description: l.description,
+          centerLat: l.centerLat,
+          centerLng: l.centerLng,
         }))}
         zones={zones.map((z) => ({
           id: z.id,
@@ -242,7 +245,7 @@ export default async function HomePage() {
 
         <HorizontalCarousel ariaLabel="Daftar 6 kawasan Sunmor Jogja" gapClass="gap-3 sm:gap-4">
           {locations.map((loc, idx) => {
-            const meta = getLocationMeta(loc.slug);
+            const meta = getLocationMeta(loc);
             return (
               <div
                 key={loc.id}
@@ -271,11 +274,11 @@ export default async function HomePage() {
 
                     <p className="text-xs font-bold text-ink flex items-center gap-1.5 bg-paper-2 border border-line rounded-xl px-3 py-2 truncate">
                       <Clock className="w-3.5 h-3.5 text-leaf shrink-0" />
-                      <span className="truncate"><LocationSchedule slug={loc.slug} /></span>
+                      <span className="truncate"><LocationSchedule slug={loc.slug} location={loc} /></span>
                     </p>
 
                     <p className="text-xs text-ink-2 leading-relaxed line-clamp-2 min-h-[2.3rem]">
-                      <LocationSummary slug={loc.slug} fallbackDescription={loc.description} />
+                      <LocationSummary slug={loc.slug} fallbackDescription={loc.description} location={loc} />
                     </p>
                   </div>
 
@@ -552,7 +555,7 @@ export default async function HomePage() {
           </p>
           <ul className="mt-5 space-y-2.5">
             {locations.map((loc) => {
-              const meta = getLocationMeta(loc.slug);
+              const meta = getLocationMeta(loc);
               return (
                 <li
                   key={loc.id}
@@ -564,7 +567,7 @@ export default async function HomePage() {
                   >
                     <span className="block font-extrabold text-sm truncate">{meta.shortName}</span>
                     <span className="block text-[11px] font-semibold text-ink-2 truncate">
-                      <LocationSchedule slug={loc.slug} />
+                      <LocationSchedule slug={loc.slug} location={loc} />
                     </span>
                   </Link>
                   <span className="rounded-full bg-[#dff2e4] text-[#11603f] px-2.5 py-0.5 text-[11px] font-extrabold shrink-0 whitespace-nowrap">

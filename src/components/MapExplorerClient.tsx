@@ -152,7 +152,7 @@ export function MapExplorerClient({
   }, [selectedLocation, uniqueLocations]);
 
   const activeLocationMeta = useMemo(
-    () => getLocationMeta(activeLocationObj?.slug),
+    () => getLocationMeta(activeLocationObj),
     [activeLocationObj]
   );
 
@@ -423,7 +423,7 @@ export function MapExplorerClient({
       setCenterOverride([loc.centerLat, loc.centerLng]);
       setZoomOverride(loc.defaultZoom || 16);
       if (gpsMode === "simulated") {
-        setUserPosition(getLocationMeta(slug).simStart);
+        setUserPosition(getLocationMeta(loc).simStart);
       }
     }
   };
@@ -489,9 +489,12 @@ export function MapExplorerClient({
     let origin = userPosition;
     if (!origin) {
       // Auto-place simulated user at the active location's corridor start
-      origin = getLocationMeta(
-        selectedStand.location?.slug ?? activeLocationObj?.slug
-      ).simStart;
+      const targetLocSlug = selectedStand.location?.slug ?? activeLocationObj?.slug;
+      const targetLocObj =
+        uniqueLocations.find((l) => l.slug === targetLocSlug) ??
+        selectedStand.location ??
+        activeLocationObj;
+      origin = getLocationMeta(targetLocSlug, targetLocObj).simStart;
       setGpsMode("simulated");
       setUserPosition(origin);
     }
@@ -525,7 +528,10 @@ export function MapExplorerClient({
 
     // Cegah mencampur booth dari 2 kawasan Sunmor berbeda dalam 1 rute jalan kaki
     if (crawlLocationSlug && standLocSlug && standLocSlug !== crawlLocationSlug) {
-      const lockedName = getLocationMeta(crawlLocationSlug).shortName;
+      const lockedLocObj = uniqueLocations.find(
+        (l) => l.slug === crawlLocationSlug
+      );
+      const lockedName = getLocationMeta(crawlLocationSlug, lockedLocObj).shortName;
       setCrawlNotice(
         lang === "en"
           ? `Multi-stop route is locked to ${lockedName}. Reset the route first to switch areas.`
@@ -560,9 +566,13 @@ export function MapExplorerClient({
 
       let origin = userPosition;
       if (!origin) {
-        origin = getLocationMeta(
-          targetStops[0]?.location?.slug ?? activeLocationObj?.slug
-        ).simStart;
+        const targetLocSlug =
+          targetStops[0]?.location?.slug ?? activeLocationObj?.slug;
+        const targetLocObj =
+          uniqueLocations.find((l) => l.slug === targetLocSlug) ??
+          targetStops[0]?.location ??
+          activeLocationObj;
+        origin = getLocationMeta(targetLocSlug, targetLocObj).simStart;
         setGpsMode("simulated");
         setUserPosition(origin);
       }
@@ -607,7 +617,7 @@ export function MapExplorerClient({
         setRouteLoading(false);
       }
     },
-    [crawlStops, userPosition, activeLocationObj, lang]
+    [crawlStops, userPosition, activeLocationObj, uniqueLocations, lang]
   );
 
   useEffect(() => {
@@ -836,7 +846,7 @@ export function MapExplorerClient({
                 <option value="all">{t("allLocations")} ({uniqueLocations.length})</option>
                 {uniqueLocations.map((loc) => (
                   <option key={loc.id} value={loc.slug}>
-                    {getLocationMeta(loc.slug).shortName}
+                    {getLocationMeta(loc).shortName}
                   </option>
                 ))}
               </select>
@@ -1210,7 +1220,12 @@ export function MapExplorerClient({
                 {crawlLocationSlug && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#dff2e4] text-[#11603f] px-2 py-0.5 text-[10px] font-bold truncate">
                     <MapPin className="w-2.5 h-2.5 shrink-0" />
-                    {getLocationMeta(crawlLocationSlug).shortName}
+                    {
+                      getLocationMeta(
+                        crawlLocationSlug,
+                        uniqueLocations.find((l) => l.slug === crawlLocationSlug)
+                      ).shortName
+                    }
                   </span>
                 )}
               </div>
@@ -1487,8 +1502,8 @@ export function MapExplorerClient({
                       {stand.name}
                     </p>
                     <p className="text-[10px] font-medium text-[#17352B]/65 truncate">
-                      {selectedLocation === "all" && stand.location?.slug
-                        ? `${getLocationMeta(stand.location.slug).shortName} · `
+                      {selectedLocation === "all" && stand.location
+                        ? `${getLocationMeta(stand.location).shortName} · `
                         : ""}
                       {categoryName(stand.category.slug, stand.category.name)} · {stand.zone.code}
                     </p>
