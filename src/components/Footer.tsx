@@ -3,7 +3,7 @@
 import React from "react";
 import { useLanguage } from "@/lib/i18n";
 import Link from "next/link";
-import { MapPin, Clock, Store } from "lucide-react";
+import { Store } from "lucide-react";
 
 export function Footer() {
   const { t } = useLanguage();
@@ -14,14 +14,6 @@ export function Footer() {
           <p className="font-display font-black text-2xl text-white">TitikLapak</p>
           <p className="text-sm text-[#c9d8cd] leading-relaxed">
 {t("footerDesc")}
-          </p>
-          <p className="text-sm text-[#c9d8cd] flex items-start gap-2">
-            <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-sun" />
-            {t("footerAreas")}
-          </p>
-          <p className="text-sm text-[#c9d8cd] flex items-center gap-2">
-            <Clock className="w-4 h-4 shrink-0 text-sun" />
-            {t("footerSunday")}
           </p>
         </div>
 
