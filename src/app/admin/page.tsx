@@ -35,7 +35,7 @@ import {
   Power,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
-import { useLanguage, type DictKey } from "@/lib/i18n";
+import { localizeSchedule, useLanguage, type DictKey } from "@/lib/i18n";
 
 interface AdminStand {
   id: string;
@@ -213,6 +213,9 @@ export default function AdminDashboardPage() {
     closeTime: "12:00",
     statusNote: "",
   });
+
+  // Tab 2 User search
+  const [userSearch, setUserSearch] = useState("");
 
   // Tab 3 Product search & filter
   const [productSearch, setProductSearch] = useState("");
@@ -703,6 +706,16 @@ export default function AdminDashboardPage() {
     });
   }, [data, standFilter, standSearch]);
 
+  const filteredUsers = useMemo(() => {
+    if (!data) return [];
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return data.users;
+    return data.users.filter((u) => {
+      const hay = `${u.name} ${u.email} ${u.role} ${u.phone ?? ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [data, userSearch]);
+
   const filteredProducts = useMemo(() => {
     if (!data) return [];
     const q = productSearch.trim().toLowerCase();
@@ -792,10 +805,15 @@ export default function AdminDashboardPage() {
             </div>
             {confirmDialog.reasonInput && (
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-bold text-[#17352B]">
+                <label
+                  htmlFor="admin-confirm-reason"
+                  className="block text-[11px] font-bold text-[#17352B]"
+                >
                   {confirmDialog.reasonInput.label}
                 </label>
                 <input
+                  id="admin-confirm-reason"
+                  name="adminConfirmReason"
                   type="text"
                   maxLength={180}
                   value={confirmReason}
@@ -936,7 +954,7 @@ export default function AdminDashboardPage() {
                   </p>
                   <p className="flex items-center gap-1.5 text-[#17352B]/80">
                     <Clock className="w-3.5 h-3.5 text-[#17352B]" />
-                    {reviewStand.openDays} · {reviewStand.openTime}–{reviewStand.closeTime} WIB
+                    {localizeSchedule(reviewStand.computedStatus.scheduleSummary, lang)}
                   </p>
                   <div className="pt-1 flex flex-wrap gap-2">
                     <Link
@@ -1020,10 +1038,15 @@ export default function AdminDashboardPage() {
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label
+                      htmlFor="admin-edit-stand-name"
+                      className="block text-[10px] font-bold uppercase mb-1"
+                    >
                       Nama Stand
                     </label>
                     <input
+                      id="admin-edit-stand-name"
+                      name="adminEditStandName"
                       type="text"
                       required
                       minLength={2}
@@ -1036,10 +1059,15 @@ export default function AdminDashboardPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label
+                      htmlFor="admin-edit-stand-owner"
+                      className="block text-[10px] font-bold uppercase mb-1"
+                    >
                       Nama Pemilik
                     </label>
                     <input
+                      id="admin-edit-stand-owner"
+                      name="adminEditStandOwner"
                       type="text"
                       required
                       minLength={2}
@@ -1057,10 +1085,15 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold uppercase mb-1">
+                  <label
+                    htmlFor="admin-edit-stand-desc"
+                    className="block text-[10px] font-bold uppercase mb-1"
+                  >
                     Deskripsi
                   </label>
                   <textarea
+                    id="admin-edit-stand-desc"
+                    name="adminEditStandDesc"
                     rows={2}
                     maxLength={600}
                     value={editStandForm.description}
@@ -1076,10 +1109,15 @@ export default function AdminDashboardPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label
+                      htmlFor="admin-edit-stand-cat"
+                      className="block text-[10px] font-bold uppercase mb-1"
+                    >
                       Kategori
                     </label>
                     <select
+                      id="admin-edit-stand-cat"
+                      name="adminEditStandCategory"
                       value={editStandForm.categoryId}
                       onChange={(e) =>
                         setEditStandForm((f) => ({
@@ -1097,10 +1135,15 @@ export default function AdminDashboardPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label
+                      htmlFor="admin-edit-stand-zone"
+                      className="block text-[10px] font-bold uppercase mb-1"
+                    >
                       Zona
                     </label>
                     <select
+                      id="admin-edit-stand-zone"
+                      name="adminEditStandZone"
                       value={editStandForm.zoneId}
                       onChange={(e) =>
                         setEditStandForm((f) => ({
@@ -1162,10 +1205,15 @@ export default function AdminDashboardPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label
+                      htmlFor="admin-edit-stand-open"
+                      className="block text-[10px] font-bold uppercase mb-1"
+                    >
                       Jam Buka (WIB)
                     </label>
                     <input
+                      id="admin-edit-stand-open"
+                      name="adminEditStandOpenTime"
                       type="text"
                       pattern="^([01]\d|2[0-3]):[0-5]\d$"
                       value={editStandForm.openTime}
@@ -1180,10 +1228,15 @@ export default function AdminDashboardPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label
+                      htmlFor="admin-edit-stand-close"
+                      className="block text-[10px] font-bold uppercase mb-1"
+                    >
                       Jam Tutup (WIB)
                     </label>
                     <input
+                      id="admin-edit-stand-close"
+                      name="adminEditStandCloseTime"
                       type="text"
                       pattern="^([01]\d|2[0-3]):[0-5]\d$"
                       value={editStandForm.closeTime}
@@ -1392,6 +1445,9 @@ export default function AdminDashboardPage() {
                 <div className="relative w-full lg:w-72">
                   <Search className="w-4 h-4 text-[#17352B]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    id="admin-stand-search"
+                    name="adminStandSearch"
+                    aria-label="Cari kode, nama booth, atau pemilik"
                     type="search"
                     value={standSearch}
                     onChange={(e) => setStandSearch(e.target.value)}
@@ -1408,7 +1464,145 @@ export default function AdminDashboardPage() {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
+            {/* Tampilan Kartu Responsif Khusus HP (<768px) agar tidak terpotong horizontal */}
+            <div className="md:hidden space-y-3">
+              {filteredStands.length === 0 ? (
+                <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-8 text-center text-xs font-bold text-[#17352B]/65">
+                  Tidak ada booth yang cocok dengan filter ini.
+                </div>
+              ) : (
+                filteredStands.map((stand) => (
+                  <div
+                    key={stand.id}
+                    className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openReviewDrawer(stand)}
+                        className="text-left min-w-0 flex-1 cursor-pointer"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-black text-[#C7432B]">
+                            {stand.code}
+                          </span>
+                          <span className="rounded-full bg-[#FBF3DF] border border-[#17352B]/30 px-2 py-0.5 text-[10px] font-extrabold text-[#17352B]">
+                            {stand.zone.code}
+                          </span>
+                        </div>
+                        <p className="text-sm font-black uppercase text-[#17352B] mt-1 leading-snug">
+                          {stand.name}
+                        </p>
+                        <p className="text-[11px] font-medium text-[#17352B]/70 mt-0.5">
+                          {stand.ownerName} · {stand.location?.name ?? "Sunmor UGM"} ·{" "}
+                          {categoryName(stand.category.slug, stand.category.name)}
+                        </p>
+                      </button>
+                      <StandStatusBadge status={stand.computedStatus.status} compact />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <select
+                        id={`mobile-stand-status-${stand.code}`}
+                        name={`mobileStandStatus-${stand.code}`}
+                        value={stand.manualStatus}
+                        onChange={(e) =>
+                          toggleStandField(stand.code, {
+                            manualStatus: e.target.value,
+                          })
+                        }
+                        aria-label={t("aManualStatus", { code: stand.code })}
+                        className="h-8 rounded-full border border-[#17352B] bg-[#FBF3DF] pl-3 pr-7 text-[10.5px] font-bold cursor-pointer"
+                      >
+                        <option value="OPEN">{t("aOptOpen")}</option>
+                        <option value="CLOSED">{t("aOptClosed")}</option>
+                        <option value="NOT_OPEN_YET">{t("aOptNotOpenYet")}</option>
+                        <option value="TEMPORARILY_UNAVAILABLE">{t("aOptHoliday")}</option>
+                        <option value="RELOCATED">{t("aOptRelocated")}</option>
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleStandField(stand.code, {
+                            isFeatured: !stand.isFeatured,
+                          })
+                        }
+                        className={`inline-flex items-center gap-1 h-8 rounded-full border border-[#17352B] px-2.5 text-[10px] font-bold uppercase cursor-pointer ${
+                          stand.isFeatured
+                            ? "bg-[#F2A81D] text-[#17352B]"
+                            : "bg-[#FBF3DF] text-[#17352B]/70"
+                        }`}
+                      >
+                        <Star className="w-3 h-3 shrink-0" />
+                        <span>{stand.isFeatured ? t("aFeatured") : t("aRegular")}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (stand.isVerified) {
+                            requestRevokeApproval(stand);
+                          } else {
+                            verifyStandDecision(stand.code, true);
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1 h-8 rounded-full border border-[#17352B] px-2.5 text-[10px] font-bold uppercase cursor-pointer ${
+                          stand.isVerified
+                            ? "bg-[#17624A] text-[#FFFDF7]"
+                            : "bg-[#C7432B] text-[#FFFDF7]"
+                        }`}
+                      >
+                        <CheckCircle className="w-3 h-3 shrink-0" />
+                        <span>{stand.isVerified ? t("aApproved") : t("aPending")}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmReason("");
+                          setConfirmDialog({
+                            title: `Ubah Label Data ${stand.code}?`,
+                            message: stand.isSample
+                              ? `Ubah label "${stand.name}" dari Data Contoh menjadi Data Asli?`
+                              : `Tandai "${stand.name}" sebagai Data Contoh?`,
+                            confirmLabel: "Ya, Ubah Label",
+                            onConfirm: () =>
+                              toggleStandField(stand.code, {
+                                isSample: !stand.isSample,
+                              }),
+                          });
+                        }}
+                        className="inline-flex items-center h-8 rounded-full border border-[#17352B] bg-[#FBF3DF] hover:bg-[#F2A81D] px-2.5 text-[10px] font-bold uppercase cursor-pointer"
+                      >
+                        {stand.isSample ? t("sampleBoothBadge") : t("aRealData")}
+                      </button>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-[#17352B]/15 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openReviewDrawer(stand)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-full border border-[#17352B] bg-[#F2A81D] text-[#17352B] px-3 text-[11px] font-extrabold uppercase cursor-pointer hover:bg-[#17352B] hover:text-[#FBF3DF]"
+                      >
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                        <span>Tinjau & Edit Booth</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => requestDeleteStand(stand.code, stand.name)}
+                        aria-label={`Hapus booth ${stand.code}`}
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-[#17352B] bg-[#FFFDF7] hover:bg-[#C7432B] hover:text-[#FFFDF7] cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="hidden md:block rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
@@ -1463,6 +1657,8 @@ export default function AdminDashboardPage() {
                               compact
                             />
                             <select
+                              id={`stand-status-${stand.code}`}
+                              name={`standStatus-${stand.code}`}
                               value={stand.manualStatus}
                               onChange={(e) =>
                                 toggleStandField(stand.code, {
@@ -1573,12 +1769,113 @@ export default function AdminDashboardPage() {
         {/* TAB 2: USERS & VERIFICATION */}
         {tab === "users" && (
           <div className="space-y-4">
-            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 text-xs font-semibold text-[#17352B]/80">
-              <p>
+            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs font-semibold text-[#17352B]/80">
+              <p className="flex-1">
                 <strong>Verifikasi Akun vs Persetujuan Booth:</strong> Status di bawah menunjukkan verifikasi email akun pengguna. Persetujuan tampilnya booth ke katalog publik dikelola per pengajuan di tab <strong>Stand & Status</strong>. Akun demo juri (<code>merchant@titiklapak.com</code>) terhubung ke 1 booth utama (<code>SM-B012</code>), sedangkan booth contoh lainnya berasal dari katalog seed demo.
               </p>
+              <div className="relative w-full lg:w-64 shrink-0">
+                <Search className="w-3.5 h-3.5 text-[#17352B]/60 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  id="admin-user-search"
+                  name="adminUserSearch"
+                  aria-label="Cari nama atau email pengguna"
+                  type="search"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Cari nama, email, peran..."
+                  className="w-full h-9 pl-8 pr-3 rounded-full border border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
+                />
+              </div>
             </div>
-            <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
+
+            {/* Kartu Responsif Khusus HP (<768px) agar peran & verifikasi tidak terpotong */}
+            <div className="md:hidden space-y-3">
+              {filteredUsers.length === 0 ? (
+                <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-8 text-center text-xs font-bold text-[#17352B]/65">
+                  Tidak ada pengguna yang cocok dengan pencarian.
+                </div>
+              ) : (
+                filteredUsers.map((u) => (
+                  <div
+                    key={u.id}
+                    className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-black text-[#17352B] leading-snug">
+                          {u.name}
+                        </p>
+                        <p className="text-xs font-medium text-[#17352B]/75 break-all mt-0.5">
+                          {u.email}
+                        </p>
+                        {u.email === "merchant@titiklapak.com" && (
+                          <span className="inline-block mt-1 rounded-full bg-[#dff2e4] text-[#11603f] px-2 py-0.5 text-[10px] font-bold">
+                            Akun Demo Pedagang · 1 Booth
+                          </span>
+                        )}
+                      </div>
+                      <span className="rounded-full bg-[#FBF3DF] border border-[#17352B]/30 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#17352B] shrink-0">
+                        {u._count.stands} {t("dStandWord")}
+                      </span>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-[#17352B]/15 flex flex-wrap items-center justify-between gap-2">
+                      <select
+                        id={`mobile-user-role-${u.id}`}
+                        name={`mobileUserRole-${u.id}`}
+                        value={u.role}
+                        onChange={(e) => {
+                          const nextRole = e.target.value;
+                          if (nextRole === u.role) return;
+                          setConfirmDialog({
+                            title: `Ubah Peran ${u.name}?`,
+                            message: `Peran akun ${u.email} akan diubah dari ${u.role} menjadi ${nextRole}.`,
+                            confirmLabel: "Ya, Ubah Peran",
+                            danger: nextRole === "ADMIN",
+                            onConfirm: () =>
+                              updateUser(u.id, { role: nextRole }, u.name),
+                          });
+                        }}
+                        aria-label={`${t("aColRole")} ${u.name}`}
+                        className="h-9 rounded-full border border-[#17352B] bg-[#FBF3DF] pl-3 pr-7 text-[11px] font-bold cursor-pointer"
+                      >
+                        <option value="VISITOR">Pengunjung</option>
+                        <option value="MERCHANT">Pedagang</option>
+                        <option value="ADMIN">Admin</option>
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDialog({
+                            title: u.isVerified
+                              ? `Batalkan Verifikasi Akun ${u.name}?`
+                              : `Verifikasi Akun ${u.name}?`,
+                            message: `Status verifikasi email akun ${u.email} akan diubah.`,
+                            confirmLabel: "Ya, Simpan",
+                            onConfirm: () =>
+                              updateUser(
+                                u.id,
+                                { isVerified: !u.isVerified },
+                                u.name
+                              ),
+                          });
+                        }}
+                        className={`h-9 rounded-full border border-[#17352B] px-3.5 text-[10.5px] font-extrabold uppercase cursor-pointer ${
+                          u.isVerified
+                            ? "bg-[#17624A] text-[#FFFDF7]"
+                            : "bg-[#F2A81D] text-[#17352B]"
+                        }`}
+                      >
+                        {u.isVerified ? t("aVerified") : t("aVerifyNow")}
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="hidden md:block rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b-[1.5px] border-[#17352B] bg-[#FBF3DF] text-[10px] font-black uppercase tracking-wider">
@@ -1590,7 +1887,7 @@ export default function AdminDashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#17352B]/15">
-                  {data.users.map((u) => (
+                  {filteredUsers.map((u) => (
                     <tr key={u.id}>
                       <td className="p-3">
                         <p className="font-extrabold">{u.name}</p>
@@ -1605,6 +1902,8 @@ export default function AdminDashboardPage() {
                       </td>
                       <td className="p-3 whitespace-nowrap">
                         <select
+                          id={`user-role-${u.id}`}
+                          name={`userRole-${u.id}`}
                           value={u.role}
                           onChange={(e) => {
                             const nextRole = e.target.value;
@@ -1680,9 +1979,11 @@ export default function AdminDashboardPage() {
               </div>
               <form
                 onSubmit={createCategory}
-                className="flex flex-wrap gap-2.5 items-center"
+                className="flex flex-col sm:flex-row gap-2.5 sm:items-center"
               >
                 <input
+                  id="admin-new-cat-name"
+                  name="adminNewCatName"
                   type="text"
                   required
                   aria-label={t("aNewCategoryPlaceholder")}
@@ -1691,11 +1992,11 @@ export default function AdminDashboardPage() {
                   onChange={(e) =>
                     setNewCat({ ...newCat, name: e.target.value })
                   }
-                  className="h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
+                  className="w-full sm:w-64 h-10 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 h-10 px-5 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> {t("aAddCategory")}
                 </button>
@@ -1793,10 +2094,13 @@ export default function AdminDashboardPage() {
                   <div className="relative">
                     <Search className="w-3.5 h-3.5 text-[#17352B]/60 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
+                      id="admin-product-search"
+                      name="adminProductSearch"
+                      aria-label="Cari produk atau kode booth"
                       type="search"
                       value={productSearch}
                       onChange={(e) => setProductSearch(e.target.value)}
-                      placeholder="Cari produk atau kode booth..."
+                      placeholder="Cari produk / kode..."
                       className="h-9 pl-8 pr-3 rounded-full border border-[#17352B] bg-[#FBF3DF] text-xs font-medium w-full sm:w-56"
                     />
                   </div>

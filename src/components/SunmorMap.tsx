@@ -82,6 +82,7 @@ interface SunmorMapProps {
   centerOverride?: LatLng | null;
   zoomOverride?: number | null;
   fitBoundsTrigger?: string | number | null;
+  disableMobileCenterOffset?: boolean;
   zoom?: number;
   interactive?: boolean;
   youAreHereLabel?: string;
@@ -104,6 +105,7 @@ export default function SunmorMap({
   centerOverride,
   zoomOverride = null,
   fitBoundsTrigger = null,
+  disableMobileCenterOffset = false,
   zoom = 16,
   interactive = true,
   youAreHereLabel = "Kamu di sini",
@@ -255,7 +257,9 @@ export default function SunmorMap({
       lastViewKeyRef.current = viewKey;
       const isMobile = window.innerWidth < 1024;
       const target: LatLng =
-        isMobile && (!zoomOverride || zoomOverride >= 16)
+        !disableMobileCenterOffset &&
+        isMobile &&
+        (!zoomOverride || zoomOverride >= 16)
           ? [centerLatVal - 0.00045, centerLngVal]
           : [centerLatVal, centerLngVal];
       const nextZoom = zoomOverride ?? Math.max(map.getZoom(), 17);
@@ -263,7 +267,7 @@ export default function SunmorMap({
         animate: true,
       });
     }
-  }, [fitBoundsTrigger, centerLatVal, centerLngVal, zoomOverride]);
+  }, [fitBoundsTrigger, centerLatVal, centerLngVal, zoomOverride, disableMobileCenterOffset]);
 
   // Render Boundary & Zones
   useEffect(() => {

@@ -377,6 +377,7 @@ export function Navbar() {
         {/* Dropdown animasi halus khusus HP (<768px) */}
         <div
           aria-hidden={!mobileOpen}
+          inert={!mobileOpen}
           className={`md:hidden grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             mobileOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
           }`}

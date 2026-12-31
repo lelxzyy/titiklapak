@@ -60,7 +60,7 @@ export function StandStatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${s.bg} ${s.text}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap shrink-0 ${s.bg} ${s.text}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
       {t(compact ? s.shortKey : s.labelKey)}
@@ -86,7 +86,7 @@ export function StockStatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${c.bg} ${c.text}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap shrink-0 ${c.bg} ${c.text}`}
     >
       {t(c.labelKey)}
       {typeof qty === "number" && status !== "SOLD_OUT" ? ` · ${qty}` : ""}

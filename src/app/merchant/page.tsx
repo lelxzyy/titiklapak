@@ -40,6 +40,9 @@ import {
   RotateCcw,
   CheckCircle2,
   AlertTriangle,
+  LocateFixed,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import {
@@ -113,17 +116,18 @@ function Time24Select({
     : [...BASE_MINUTES, rawM].sort();
 
   return (
-    <div>
+    <div className="min-w-0">
       <label htmlFor={`${id}-h`} className="block text-[11px] font-bold uppercase mb-1">
         {label}
       </label>
-      <div className="flex items-center gap-1.5 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-2.5 h-10">
+      <div className="flex items-center gap-1 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] px-2.5 h-10 min-w-0">
         <select
           id={`${id}-h`}
+          name={`${id}-h`}
           aria-label={`${label} (Jam)`}
           value={hour}
           onChange={(e) => onChange(`${e.target.value}:${rawM}`)}
-          className="bg-transparent text-xs font-extrabold text-[#17352B] focus:outline-none cursor-pointer"
+          className="compact-select bg-transparent text-xs font-extrabold text-[#17352B] focus:outline-none cursor-pointer shrink-0"
         >
           {HOURS_24.map((h) => (
             <option key={h} value={h}>
@@ -131,13 +135,14 @@ function Time24Select({
             </option>
           ))}
         </select>
-        <span className="text-xs font-black text-[#17352B]/60">:</span>
+        <span className="text-xs font-black text-[#17352B]/60 shrink-0">:</span>
         <select
           id={`${id}-m`}
+          name={`${id}-m`}
           aria-label={`${label} (Menit)`}
           value={rawM}
           onChange={(e) => onChange(`${hour}:${e.target.value}`)}
-          className="bg-transparent text-xs font-extrabold text-[#17352B] focus:outline-none cursor-pointer"
+          className="compact-select bg-transparent text-xs font-extrabold text-[#17352B] focus:outline-none cursor-pointer shrink-0"
         >
           {minuteOptions.map((m) => (
             <option key={m} value={m}>
@@ -145,7 +150,7 @@ function Time24Select({
             </option>
           ))}
         </select>
-        <span className="ml-auto text-[10px] font-black uppercase text-[#17624A]">
+        <span className="ml-auto text-[10px] font-black uppercase text-[#17624A] shrink-0">
           WIB
         </span>
       </div>
@@ -172,6 +177,10 @@ export default function MerchantDashboardPage() {
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingLocation, setSavingLocation] = useState(false);
+  const [addingProduct, setAddingProduct] = useState(false);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [showAllBoothsSummary, setShowAllBoothsSummary] = useState(false);
+  const [mapFocusCenter, setMapFocusCenter] = useState<LatLng | null>(null);
   const [statusDraft, setStatusDraft] = useState<string>("OPEN");
   const [confirmSoldOutId, setConfirmSoldOutId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -181,6 +190,7 @@ export default function MerchantDashboardPage() {
     prevQty: number;
     prevStatus: string;
   } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stockUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedCodeRef = useRef<string>("");
 
@@ -242,10 +252,11 @@ export default function MerchantDashboardPage() {
     zoneId: "",
   });
 
-  const notify = (msg: string) => {
+  const notify = useCallback((msg: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(msg);
-    setTimeout(() => setToast(null), 3200);
-  };
+    toastTimerRef.current = setTimeout(() => setToast(null), 3200);
+  }, []);
 
   const syncProfileForm = useCallback((stand: DashboardStand) => {
     const parsedDays = parseOpenDays(stand.openDays);
@@ -263,6 +274,7 @@ export default function MerchantDashboardPage() {
       zoneId: stand.zoneId,
       categoryId: stand.categoryId,
     });
+    setMapFocusCenter([stand.lat, stand.lng]);
     setStatusDraft(stand.manualStatus);
     setConfirmSoldOutId(null);
     setConfirmDeleteId(null);
@@ -664,37 +676,79 @@ export default function MerchantDashboardPage() {
     );
   }
 
+  function handleUseMyGpsPin() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      notify(
+        lang === "en"
+          ? "GPS is not supported on this browser."
+          : "GPS tidak tersedia pada browser ini."
+      );
+      return;
+    }
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setProfileForm((p) => ({ ...p, lat, lng }));
+        setMapFocusCenter([lat, lng]);
+        setLocatingGps(false);
+        notify(
+          lang === "en"
+            ? "Pin moved to your current GPS position. Click Save Location."
+            : "Pin dipindahkan ke posisi GPS kamu sekarang. Klik Simpan Lokasi."
+        );
+      },
+      () => {
+        setLocatingGps(false);
+        notify(
+          lang === "en"
+            ? "Could not read GPS permission. Tap the map directly to set your pin."
+            : "Izin GPS ditolak atau gagal dibaca. Klik peta langsung untuk menaruh pin."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
   async function addProduct(e: React.FormEvent) {
     e.preventDefault();
-    if (!activeStand) return;
-    const res = await fetch("/api/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...newProd,
-        standId: activeStand.id,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok && data?.product) {
-      setShowNewProduct(false);
-      setNewProd({
-        name: "",
-        price: 10000,
-        description: "",
-        image: activeStand.image,
-        stockQty: 25,
+    if (!activeStand || addingProduct) return;
+    setAddingProduct(true);
+    try {
+      const res = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...newProd,
+          standId: activeStand.id,
+        }),
       });
-      setStands((prev) =>
-        prev.map((s) =>
-          s.code === activeStand.code
-            ? { ...s, products: [...s.products, data.product] }
-            : s
-        )
-      );
-      notify(t("mToastProductAdded"));
-    } else {
-      notify(data?.error || t("mToastProductAddFail"));
+      const data = await res.json();
+      if (res.ok && data?.product) {
+        setShowNewProduct(false);
+        setNewProd({
+          name: "",
+          price: 10000,
+          description: "",
+          image: activeStand.image,
+          stockQty: 25,
+        });
+        setStands((prev) =>
+          prev.map((s) =>
+            s.code === activeStand.code
+              ? { ...s, products: [...s.products, data.product] }
+              : s
+          )
+        );
+        notify(t("mToastProductAdded"));
+      } else {
+        notify(data?.error || t("mToastProductAddFail"));
+      }
+    } catch {
+      notify(t("dConnectionError"));
+    } finally {
+      setAddingProduct(false);
     }
   }
 
@@ -829,6 +883,9 @@ export default function MerchantDashboardPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             {stands.length > 0 && (
               <select
+                id="merchant-active-stand"
+                name="merchantActiveStand"
+                aria-label={lang === "en" ? "Select active booth" : "Pilih booth aktif"}
                 value={selectedCode}
                 onChange={(e) => {
                   const code = e.target.value;
@@ -885,47 +942,112 @@ export default function MerchantDashboardPage() {
               })()}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label
+                  htmlFor="m-new-stand-name"
+                  className="block text-[10.5px] font-bold uppercase mb-1"
+                >
+                  {t("mStandName")} *
+                </label>
+                <input
+                  id="m-new-stand-name"
+                  name="newStandName"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  placeholder={t("mBusinessName")}
+                  value={newStand.name}
+                  onChange={(e) =>
+                    setNewStand({ ...newStand, name: e.target.value })
+                  }
+                  className="w-full h-10 px-3.5 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="m-new-stand-cat"
+                  className="block text-[10.5px] font-bold uppercase mb-1"
+                >
+                  {t("mCategory")} *
+                </label>
+                <select
+                  id="m-new-stand-cat"
+                  name="newStandCategory"
+                  value={newStand.categoryId}
+                  onChange={(e) =>
+                    setNewStand({ ...newStand, categoryId: e.target.value })
+                  }
+                  className="w-full h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {categoryName(c.slug, c.name)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="m-new-stand-zone"
+                  className="block text-[10.5px] font-bold uppercase mb-1"
+                >
+                  {t("mAreaZone")} *
+                </label>
+                <select
+                  id="m-new-stand-zone"
+                  name="newStandZone"
+                  value={newStand.zoneId}
+                  onChange={(e) =>
+                    setNewStand({ ...newStand, zoneId: e.target.value })
+                  }
+                  className="w-full h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
+                >
+                  {locations.length > 0
+                    ? locations.map((loc) => {
+                        const locZones = zones.filter((z) => z.locationId === loc.id);
+                        if (locZones.length === 0) return null;
+                        return (
+                          <optgroup key={loc.id} label={loc.name}>
+                            {locZones.map((z) => (
+                              <option key={z.id} value={z.id}>
+                                {z.code} — {z.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        );
+                      })
+                    : zones.map((z) => (
+                        <option key={z.id} value={z.id}>
+                          {zoneOptionLabel(z)}
+                        </option>
+                      ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label
+                htmlFor="m-new-stand-desc"
+                className="block text-[10.5px] font-bold uppercase mb-1"
+              >
+                {t("mBusinessDesc")} ({lang === "en" ? "Optional" : "Opsional"})
+              </label>
               <input
+                id="m-new-stand-desc"
+                name="newStandDescription"
                 type="text"
-                required
-                minLength={2}
-                maxLength={80}
-                aria-label={t("mStandName")}
-                placeholder={t("mBusinessName")}
-                value={newStand.name}
-                onChange={(e) =>
-                  setNewStand({ ...newStand, name: e.target.value })
+                maxLength={600}
+                placeholder={
+                  lang === "en"
+                    ? "Short description of your booth & signature items"
+                    : "Ceritakan singkat menu andalan atau ciri khas booth-mu"
                 }
-                className="h-10 px-3.5 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
+                value={newStand.description}
+                onChange={(e) =>
+                  setNewStand({ ...newStand, description: e.target.value })
+                }
+                className="w-full h-10 px-3.5 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
               />
-              <select
-                value={newStand.categoryId}
-                onChange={(e) =>
-                  setNewStand({ ...newStand, categoryId: e.target.value })
-                }
-                aria-label={t("mCategory")}
-                className="h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {categoryName(c.slug, c.name)}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={newStand.zoneId}
-                onChange={(e) =>
-                  setNewStand({ ...newStand, zoneId: e.target.value })
-                }
-                aria-label={t("mAreaZone")}
-                className="h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
-              >
-                {zones.map((z) => (
-                  <option key={z.id} value={z.id}>
-                    {zoneOptionLabel(z)}
-                  </option>
-                ))}
-              </select>
             </div>
             <div className="flex gap-2">
               <button
@@ -965,66 +1087,93 @@ export default function MerchantDashboardPage() {
             {/* Ringkasan Daftar Booth jika memiliki > 1 booth */}
             {stands.length > 1 && (
               <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 space-y-2.5">
-                <p className="text-[11px] font-black uppercase tracking-wider text-[#17352B]/75">
-                  {lang === "en"
-                    ? `Your Booths (${stands.length})`
-                    : `Ringkasan Booth Kamu (${stands.length})`}
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {stands.map((s) => {
-                    const selected = s.code === activeStand.code;
-                    return (
-                      <button
-                        key={s.code}
-                        type="button"
-                        onClick={() => {
-                          setSelectedCode(s.code);
-                          syncProfileForm(s);
-                        }}
-                        className={`text-left rounded-xl border-[1.5px] p-3 transition-colors cursor-pointer ${
-                          selected
-                            ? "bg-[#17352B] text-[#FBF3DF] border-[#17352B]"
-                            : "bg-[#FBF3DF] text-[#17352B] border-[#17352B]/40 hover:border-[#17352B]"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`text-[11px] font-black uppercase ${
-                              selected ? "text-[#F2A81D]" : "text-[#C7432B]"
-                            }`}
-                          >
-                            {s.code}
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold uppercase ${
-                              s.isVerified
-                                ? "bg-[#dff2e4] text-[#11603f]"
-                                : "bg-[#fff0c2] text-[#7a5600]"
-                            }`}
-                          >
-                            {s.isVerified
-                              ? lang === "en"
-                                ? "Approved"
-                                : "Disetujui"
-                              : lang === "en"
-                              ? "Pending"
-                              : "Menunggu"}
-                          </span>
-                        </div>
-                        <p className="text-xs font-extrabold truncate mt-1">
-                          {s.name}
-                        </p>
-                        <p
-                          className={`text-[10.5px] truncate ${
-                            selected ? "text-[#FBF3DF]/75" : "text-[#17352B]/65"
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-[#17352B]/75">
+                    {lang === "en"
+                      ? `Your Booths (${stands.length})`
+                      : `Ringkasan Booth Kamu (${stands.length})`}
+                  </p>
+                  {stands.length > 6 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllBoothsSummary((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#FBF3DF] hover:bg-[#F2A81D] px-3 py-1 text-[10px] font-extrabold uppercase cursor-pointer"
+                    >
+                      {showAllBoothsSummary ? (
+                        <>
+                          <ChevronUp className="w-3 h-3" />
+                          {lang === "en" ? "Collapse" : "Sembunyikan"}
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="w-3 h-3" />
+                          {lang === "en" ? `Show All (${stands.length})` : `Lihat Semua (${stands.length})`}
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+                {(stands.length <= 6 || showAllBoothsSummary) && (
+                  <div
+                    className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 ${
+                      stands.length > 9 ? "max-h-[300px] overflow-y-auto pr-1" : ""
+                    }`}
+                  >
+                    {stands.map((s) => {
+                      const selected = s.code === activeStand.code;
+                      return (
+                        <button
+                          key={s.code}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCode(s.code);
+                            syncProfileForm(s);
+                          }}
+                          className={`text-left rounded-xl border-[1.5px] p-3 transition-colors cursor-pointer ${
+                            selected
+                              ? "bg-[#17352B] text-[#FBF3DF] border-[#17352B]"
+                              : "bg-[#FBF3DF] text-[#17352B] border-[#17352B]/40 hover:border-[#17352B]"
                           }`}
                         >
-                          {s.location?.name ?? "Sunmor UGM"} · {s.ownerName}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-[11px] font-black uppercase ${
+                                selected ? "text-[#F2A81D]" : "text-[#C7432B]"
+                              }`}
+                            >
+                              {s.code}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold uppercase ${
+                                s.isVerified
+                                  ? "bg-[#dff2e4] text-[#11603f]"
+                                  : "bg-[#fff0c2] text-[#7a5600]"
+                              }`}
+                            >
+                              {s.isVerified
+                                ? lang === "en"
+                                  ? "Approved"
+                                  : "Disetujui"
+                                : lang === "en"
+                                ? "Pending"
+                                : "Menunggu"}
+                            </span>
+                          </div>
+                          <p className="text-xs font-extrabold truncate mt-1">
+                            {s.name}
+                          </p>
+                          <p
+                            className={`text-[10.5px] truncate ${
+                              selected ? "text-[#FBF3DF]/75" : "text-[#17352B]/65"
+                            }`}
+                          >
+                            {s.location?.name ?? "Sunmor UGM"} · {s.ownerName}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
@@ -1137,6 +1286,7 @@ export default function MerchantDashboardPage() {
                   </label>
                   <select
                     id="merchant-status-select"
+                    name="merchantStatusSelect"
                     value={statusDraft}
                     onChange={(e) => setStatusDraft(e.target.value)}
                     className="w-full h-11 pl-4 pr-9 rounded-full border-2 border-[#17352B] bg-[#FBF3DF] text-xs font-extrabold text-[#17352B] cursor-pointer focus:outline-none focus:border-[#17624A]"
@@ -1151,6 +1301,8 @@ export default function MerchantDashboardPage() {
 
                 <div className="md:col-span-8 flex flex-col sm:flex-row gap-2 min-w-0">
                   <input
+                    id="merchant-status-note"
+                    name="merchantStatusNote"
                     type="text"
                     aria-label={t("mNotePlaceholder")}
                     value={profileForm.statusNote}
@@ -1158,7 +1310,7 @@ export default function MerchantDashboardPage() {
                       setProfileForm({ ...profileForm, statusNote: e.target.value })
                     }
                     placeholder={t("mNotePlaceholder")}
-                    className="flex-1 min-w-0 h-11 px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
+                    className="w-full sm:flex-1 min-w-0 h-11 min-h-[44px] px-4 rounded-full border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-medium"
                   />
                   <button
                     type="button"
@@ -1409,9 +1561,10 @@ export default function MerchantDashboardPage() {
                     <div className="flex items-center gap-2">
                       <button
                         type="submit"
-                        className="flex-1 h-9 px-3 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer"
+                        disabled={addingProduct || uploadingNewProdPhoto}
+                        className="flex-1 h-9 px-3 rounded-full border-[1.5px] border-[#17352B] bg-[#17352B] text-[#FBF3DF] text-xs font-extrabold uppercase cursor-pointer disabled:opacity-60"
                       >
-                        {t("mSaveProduct")}
+                        {addingProduct ? t("dSaving") : t("mSaveProduct")}
                       </button>
                       <button
                         type="button"
@@ -1939,7 +2092,7 @@ export default function MerchantDashboardPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Time24Select
                     id="m-open-time"
                     label={t("mOpenTime")}
@@ -1987,6 +2140,7 @@ export default function MerchantDashboardPage() {
                     </label>
                     <select
                       id="m-area-zone"
+                      name="merchantAreaZone"
                       value={profileForm.zoneId}
                       onChange={(e) => {
                         const nextZoneId = e.target.value;
@@ -1999,6 +2153,9 @@ export default function MerchantDashboardPage() {
                             ? { lat: nextZone.centerLat, lng: nextZone.centerLng }
                             : {}),
                         }));
+                        if (nextZone) {
+                          setMapFocusCenter([nextZone.centerLat, nextZone.centerLng]);
+                        }
                       }}
                       className="w-full h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
                     >
@@ -2038,10 +2195,25 @@ export default function MerchantDashboardPage() {
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] font-semibold text-[#17352B]/70">
-                  {t("mClickMapPin")}
-                </p>
-                <div className="h-[300px] rounded-2xl border-[1.5px] border-[#17352B] overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-[#17352B]/70">
+                    {t("mClickMapPin")}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={locatingGps}
+                    onClick={handleUseMyGpsPin}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#17352B] bg-[#FBF3DF] hover:bg-[#F2A81D] px-3 py-1 text-[10.5px] font-extrabold uppercase cursor-pointer disabled:opacity-60"
+                  >
+                    {locatingGps ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <LocateFixed className="w-3 h-3 text-[#C7432B]" />
+                    )}
+                    {lang === "en" ? "Use My GPS" : "Gunakan GPS Saya"}
+                  </button>
+                </div>
+                <div className="relative isolate z-0 h-[300px] rounded-2xl border-[1.5px] border-[#17352B] overflow-hidden">
                   <SunmorMap
                     boundaryPolygon={activeMapBoundary}
                     zones={activeMapZones}
@@ -2054,10 +2226,11 @@ export default function MerchantDashboardPage() {
                     ]}
                     selectedStandCode={activeStand.code}
                     pickLocationMode={true}
+                    disableMobileCenterOffset={true}
                     onMapClick={(lat, lng) =>
                       setProfileForm((p) => ({ ...p, lat, lng }))
                     }
-                    centerOverride={[profileForm.lat, profileForm.lng]}
+                    centerOverride={mapFocusCenter}
                     zoom={17}
                   />
                 </div>

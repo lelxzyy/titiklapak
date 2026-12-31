@@ -1554,7 +1554,7 @@ export function MapExplorerClient({
 
       {/* RIGHT MAP CANVAS */}
       <div
-        className={`flex-1 min-h-0 lg:col-span-8 xl:col-span-8 relative lg:h-[calc(100vh-7.5rem)] ${
+        className={`sunmor-fullscreen-map flex-1 min-h-0 lg:col-span-8 xl:col-span-8 relative lg:h-[calc(100vh-7.5rem)] ${
           selectedStand ? "map-sheet-open" : ""
         }`}
       >

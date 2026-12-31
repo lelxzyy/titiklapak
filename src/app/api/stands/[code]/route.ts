@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeeded, prisma } from "@/lib/db";
 import { getSessionUser, requireRole } from "@/lib/auth";
-import { canViewStand } from "@/lib/stand-visibility";
+import { canViewStand, isCategoryActive, isLocationActive, isZoneActive } from "@/lib/stand-visibility";
 import { computeStandStatus, parseOpenDays } from "@/lib/stand-status";
 import {
   checkPersistentRateLimit,
@@ -128,11 +128,17 @@ export async function PATCH(
       }
       const catExists = await prisma.category.findUnique({
         where: { id: catId },
-        select: { id: true },
+        select: { id: true, name: true, isActive: true },
       });
       if (!catExists) {
         return NextResponse.json(
           { error: "Kategori tidak ditemukan." },
+          { status: 400 }
+        );
+      }
+      if (user.role === "MERCHANT" && !isCategoryActive(catExists)) {
+        return NextResponse.json(
+          { error: `Kategori "${catExists.name}" sedang dinonaktifkan admin.` },
           { status: 400 }
         );
       }
@@ -333,11 +339,29 @@ export async function PATCH(
     if (nextZoneId !== undefined && nextZoneId !== existing.zoneId) {
       const foundZone = await prisma.zone.findUnique({
         where: { id: nextZoneId },
-        include: { location: { select: { slug: true } } },
+        include: { location: { select: { slug: true, name: true, isActive: true } } },
       });
       if (!foundZone) {
         return NextResponse.json(
           { error: "Zona kawasan tidak ditemukan." },
+          { status: 400 }
+        );
+      }
+      if (user.role === "MERCHANT" && !isZoneActive(foundZone)) {
+        return NextResponse.json(
+          { error: `Zona "${foundZone.code}" sedang dinonaktifkan admin.` },
+          { status: 400 }
+        );
+      }
+      if (
+        user.role === "MERCHANT" &&
+        foundZone.location &&
+        !isLocationActive(foundZone.location)
+      ) {
+        return NextResponse.json(
+          {
+            error: `Kawasan "${foundZone.location.name}" sedang dinonaktifkan admin.`,
+          },
           { status: 400 }
         );
       }
