@@ -522,7 +522,29 @@ export async function DELETE(
       );
     }
     const { code } = await context.params;
-    await prisma.stand.delete({ where: { code: code.toUpperCase() } });
+    const upperCode = code.toUpperCase();
+    const existing = await prisma.stand.findUnique({
+      where: { code: upperCode },
+      select: { id: true, code: true },
+    });
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Booth tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    // Bersihkan seluruh relasi (termasuk stempel quest yang merujuk standCode) agar tidak tersisa data yatim
+    await prisma.questStamp.deleteMany({
+      where: { standCode: existing.code },
+    });
+    await prisma.bookmark.deleteMany({
+      where: { standId: existing.id },
+    });
+    await prisma.product.deleteMany({
+      where: { standId: existing.id },
+    });
+    await prisma.stand.delete({ where: { id: existing.id } });
     return NextResponse.json({ ok: true });
   } catch (err) {
     if ((err as { code?: string })?.code === "P2025") {

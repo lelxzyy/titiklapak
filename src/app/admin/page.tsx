@@ -181,6 +181,7 @@ export default function AdminDashboardPage() {
   const { t, lang, categoryName } = useLanguage();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [currentAdminId, setCurrentAdminId] = useState<string | null>(null);
   const [data, setData] = useState<AdminOverview | null>(null);
   const [tab, setTab] = useState<AdminTab>("stands");
   const [toast, setToast] = useState<string | null>(null);
@@ -261,6 +262,7 @@ export default function AdminDashboardPage() {
         router.push("/login");
         return;
       }
+      setCurrentAdminId(me.user.id);
 
       const res = await fetch("/api/admin/overview");
       if (!res.ok) {
@@ -359,8 +361,29 @@ export default function AdminDashboardPage() {
         );
       }
 
-      const changedKeys = Object.keys(payload).join(", ");
-      recordLog(`${code}: ubah ${changedKeys}`);
+      const logParts: string[] = [];
+      if (payload.isFeatured !== undefined) {
+        logParts.push(payload.isFeatured ? "ditandai Unggulan" : "diubah ke Reguler");
+      }
+      if (payload.isVerified !== undefined) {
+        logParts.push(payload.isVerified ? "disetujui" : "dikembalikan ke Menunggu");
+      }
+      if (payload.isSample !== undefined) {
+        logParts.push(payload.isSample ? "dilabeli Data Contoh" : "dilabeli Data Asli");
+      }
+      if (payload.manualStatus !== undefined) {
+        const statusMap: Record<string, string> = {
+          OPEN: "Buka",
+          CLOSED: "Tutup",
+          NOT_OPEN_YET: "Belum Buka",
+          TEMPORARILY_UNAVAILABLE: "Libur",
+          RELOCATED: "Pindah",
+        };
+        logParts.push(
+          `status manual → ${statusMap[payload.manualStatus] ?? payload.manualStatus}`
+        );
+      }
+      recordLog(`${code}: ${logParts.join(", ") || "data diperbarui"}`);
 
       const undoPayload: Record<string, unknown> = {};
       if (existing) {
@@ -466,10 +489,13 @@ export default function AdminDashboardPage() {
     if (!reviewStand || savingReviewEdit) return;
     setSavingReviewEdit(true);
     try {
+      // Jangan kirim statusNote di form profil ini agar catatan penolakan/catatan pedagang tidak tertimpa tidak sengaja
+      const { statusNote: _ignoredStatusNote, ...profilePayload } = editStandForm;
+      void _ignoredStatusNote;
       const res = await fetch(`/api/stands/${reviewStand.code}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editStandForm),
+        body: JSON.stringify(profilePayload),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -522,9 +548,18 @@ export default function AdminDashboardPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok) {
+        const roleLabels: Record<string, string> = {
+          VISITOR: "Pengunjung",
+          MERCHANT: "Pedagang",
+          ADMIN: "Admin",
+        };
         recordLog(
           `Akun ${userName}: ${
-            payload.role ? `ubah peran → ${payload.role}` : `emailVerified → ${payload.isVerified}`
+            payload.role
+              ? `peran diubah ke ${roleLabels[payload.role] ?? payload.role}`
+              : payload.isVerified
+              ? "email diverifikasi"
+              : "verifikasi email dibatalkan"
           }`
         );
         notify(t("aToastUserUpdated"));
@@ -539,6 +574,7 @@ export default function AdminDashboardPage() {
 
   async function adjustProductStockAdmin(
     productId: string,
+    productName: string,
     payload: { stockQty?: number; stockStatus?: string }
   ) {
     try {
@@ -551,7 +587,11 @@ export default function AdminDashboardPage() {
         notify(t("mToastStockFail"));
         return;
       }
-      recordLog(`Stok produk ID ${productId.slice(-5)} diperbarui admin`);
+      recordLog(
+        payload.stockStatus === "SOLD_OUT"
+          ? `Produk "${productName}" ditandai Habis`
+          : `Stok "${productName}" diubah menjadi ${payload.stockQty}`
+      );
       notify(t("mToastStockOk"));
       await loadOverview();
     } catch {
@@ -741,6 +781,16 @@ export default function AdminDashboardPage() {
   const approvedCount = data.stands.length - pendingCount;
   const sampleCount = data.stands.filter((s) => s.isSample).length;
   const realCount = data.stands.length - sampleCount;
+  const liveOpenStands = data.stands.filter((s) => s.computedStatus.isOpenNow).length;
+  const liveActiveScheduledStands = data.stands.filter(
+    (s) =>
+      s.isVerified &&
+      s.manualStatus !== "CLOSED" &&
+      s.manualStatus !== "TEMPORARILY_UNAVAILABLE"
+  ).length;
+  const liveSoldOutProducts = data.products.filter(
+    (p) => p.stockStatus === "SOLD_OUT"
+  ).length;
 
   const reviewOpenDaysParsed = parseOpenDays(editStandForm.openDays);
   const reviewDayIndices = reviewOpenDaysParsed.valid
@@ -1130,6 +1180,7 @@ export default function AdminDashboardPage() {
                       {data.categories.map((c) => (
                         <option key={c.id} value={c.id}>
                           {categoryName(c.slug, c.name)}
+                          {c.isActive === false ? " (Nonaktif)" : ""}
                         </option>
                       ))}
                     </select>
@@ -1162,6 +1213,7 @@ export default function AdminDashboardPage() {
                         .map((z) => (
                           <option key={z.id} value={z.id}>
                             {z.code}
+                            {z.isActive === false ? " (Nonaktif)" : ""}
                           </option>
                         ))}
                     </select>
@@ -1335,19 +1387,19 @@ export default function AdminDashboardPage() {
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
               {t("aTotalStands")}
             </span>
-            <p className="text-2xl font-black mt-0.5">{data.stats.totalStands}</p>
+            <p className="text-2xl font-black mt-0.5">{data.stands.length}</p>
             <span className="text-[11px] font-bold text-[#17624A]">
-              {t("aOpenNow", { n: data.stats.openStands })} ·{" "}
-              {data.stats.activeScheduledStands} jadwal aktif
+              {t("aOpenNow", { n: liveOpenStands })} ·{" "}
+              {liveActiveScheduledStands} jadwal aktif
             </span>
           </div>
           <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
             <span className="text-[10px] font-bold uppercase text-[#17352B]/65">
               {t("aTotalProducts")}
             </span>
-            <p className="text-2xl font-black mt-0.5">{data.stats.totalProducts}</p>
+            <p className="text-2xl font-black mt-0.5">{data.products.length}</p>
             <span className="text-[11px] font-bold text-[#C7432B]">
-              {t("aSoldOut", { n: data.stats.soldOutProducts })}
+              {t("aSoldOut", { n: liveSoldOutProducts })}
             </span>
           </div>
           <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
@@ -1363,7 +1415,7 @@ export default function AdminDashboardPage() {
               }}
               className="text-[11px] font-bold text-[#C7432B] hover:underline cursor-pointer text-left"
             >
-              {t("aNeedVerification", { n: data.stats.unverifiedStands })}
+              {t("aNeedVerification", { n: pendingCount })}
             </button>
           </div>
           <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4">
@@ -1771,7 +1823,7 @@ export default function AdminDashboardPage() {
           <div className="space-y-4">
             <div className="rounded-2xl bg-[#FFFDF7] border-[1.5px] border-[#17352B] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs font-semibold text-[#17352B]/80">
               <p className="flex-1">
-                <strong>Verifikasi Akun vs Persetujuan Booth:</strong> Status di bawah menunjukkan verifikasi email akun pengguna. Persetujuan tampilnya booth ke katalog publik dikelola per pengajuan di tab <strong>Stand & Status</strong>. Akun demo juri (<code>merchant@titiklapak.com</code>) terhubung ke 1 booth utama (<code>SM-B012</code>), sedangkan booth contoh lainnya berasal dari katalog seed demo.
+                <strong>Verifikasi Akun vs Persetujuan Booth:</strong> Status di bawah menunjukkan verifikasi email akun pengguna. Persetujuan tayangnya booth ke katalog dan peta publik dikelola per pengajuan di tab <strong>Stand & Status</strong>.
               </p>
               <div className="relative w-full lg:w-64 shrink-0">
                 <Search className="w-3.5 h-3.5 text-[#17352B]/60 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1802,15 +1854,23 @@ export default function AdminDashboardPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-black text-[#17352B] leading-snug">
-                          {u.name}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-sm font-black text-[#17352B] leading-snug">
+                            {u.name}
+                          </p>
+                          {u.id === currentAdminId && (
+                            <span className="rounded-full bg-[#17352B] text-[#FBF3DF] px-2 py-0.5 text-[9.5px] font-extrabold uppercase">
+                              Akun Anda
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs font-medium text-[#17352B]/75 break-all mt-0.5">
                           {u.email}
                         </p>
-                        {u.email === "merchant@titiklapak.com" && (
+                        {(u.email === "merchant@titiklapak.com" ||
+                          u.email === "merchant@smartsunmor.id") && (
                           <span className="inline-block mt-1 rounded-full bg-[#dff2e4] text-[#11603f] px-2 py-0.5 text-[10px] font-bold">
-                            Akun Demo Pedagang · 1 Booth
+                            Akun Demo Pedagang
                           </span>
                         )}
                       </div>
@@ -1823,10 +1883,17 @@ export default function AdminDashboardPage() {
                       <select
                         id={`mobile-user-role-${u.id}`}
                         name={`mobileUserRole-${u.id}`}
+                        disabled={u.id === currentAdminId}
+                        title={
+                          u.id === currentAdminId
+                            ? "Admin tidak dapat mengubah perannya sendiri"
+                            : undefined
+                        }
                         value={u.role}
                         onChange={(e) => {
                           const nextRole = e.target.value;
                           if (nextRole === u.role) return;
+                          setConfirmReason("");
                           setConfirmDialog({
                             title: `Ubah Peran ${u.name}?`,
                             message: `Peran akun ${u.email} akan diubah dari ${u.role} menjadi ${nextRole}.`,
@@ -1837,7 +1904,7 @@ export default function AdminDashboardPage() {
                           });
                         }}
                         aria-label={`${t("aColRole")} ${u.name}`}
-                        className="h-9 rounded-full border border-[#17352B] bg-[#FBF3DF] pl-3 pr-7 text-[11px] font-bold cursor-pointer"
+                        className="h-9 rounded-full border border-[#17352B] bg-[#FBF3DF] pl-3 pr-7 text-[11px] font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         <option value="VISITOR">Pengunjung</option>
                         <option value="MERCHANT">Pedagang</option>
@@ -1890,10 +1957,18 @@ export default function AdminDashboardPage() {
                   {filteredUsers.map((u) => (
                     <tr key={u.id}>
                       <td className="p-3">
-                        <p className="font-extrabold">{u.name}</p>
-                        {u.email === "merchant@titiklapak.com" && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-extrabold">{u.name}</p>
+                          {u.id === currentAdminId && (
+                            <span className="rounded-full bg-[#17352B] text-[#FBF3DF] px-2 py-0.5 text-[9.5px] font-extrabold uppercase">
+                              Akun Anda
+                            </span>
+                          )}
+                        </div>
+                        {(u.email === "merchant@titiklapak.com" ||
+                          u.email === "merchant@smartsunmor.id") && (
                           <span className="inline-block mt-0.5 rounded-full bg-[#dff2e4] text-[#11603f] px-2 py-0.5 text-[10px] font-bold">
-                            Akun Demo Pedagang · 1 Booth
+                            Akun Demo Pedagang
                           </span>
                         )}
                       </td>
@@ -1904,10 +1979,17 @@ export default function AdminDashboardPage() {
                         <select
                           id={`user-role-${u.id}`}
                           name={`userRole-${u.id}`}
+                          disabled={u.id === currentAdminId}
+                          title={
+                            u.id === currentAdminId
+                              ? "Admin tidak dapat mengubah perannya sendiri"
+                              : undefined
+                          }
                           value={u.role}
                           onChange={(e) => {
                             const nextRole = e.target.value;
                             if (nextRole === u.role) return;
+                            setConfirmReason("");
                             setConfirmDialog({
                               title: `Ubah Peran ${u.name}?`,
                               message: `Peran akun ${u.email} akan diubah dari ${u.role} menjadi ${nextRole}.`,
@@ -1918,7 +2000,7 @@ export default function AdminDashboardPage() {
                             });
                           }}
                           aria-label={`${t("aColRole")} ${u.name}`}
-                          className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2.5 pr-7 py-1 text-[11px] font-bold cursor-pointer"
+                          className="rounded-lg border border-[#17352B] bg-[#FBF3DF] pl-2.5 pr-7 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           <option value="VISITOR">Pengunjung</option>
                           <option value="MERCHANT">Pedagang</option>
@@ -2128,19 +2210,20 @@ export default function AdminDashboardPage() {
                     <div className="flex items-center gap-1.5 pt-1 border-t border-[#17352B]/15">
                       <button
                         type="button"
+                        disabled={p.stockQty <= 0}
                         onClick={() =>
-                          adjustProductStockAdmin(p.id, {
+                          adjustProductStockAdmin(p.id, p.name, {
                             stockQty: Math.max(0, p.stockQty - 1),
                           })
                         }
-                        className="px-2.5 py-1 rounded-full border border-[#17352B] bg-[#FFFDF7] text-[10px] font-black cursor-pointer"
+                        className="px-2.5 py-1 rounded-full border border-[#17352B] bg-[#FFFDF7] text-[10px] font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         -1
                       </button>
                       <button
                         type="button"
                         onClick={() =>
-                          adjustProductStockAdmin(p.id, {
+                          adjustProductStockAdmin(p.id, p.name, {
                             stockQty: p.stockQty + 5,
                           })
                         }
@@ -2150,13 +2233,14 @@ export default function AdminDashboardPage() {
                       </button>
                       <button
                         type="button"
+                        disabled={p.stockStatus === "SOLD_OUT"}
                         onClick={() =>
-                          adjustProductStockAdmin(p.id, {
+                          adjustProductStockAdmin(p.id, p.name, {
                             stockQty: 0,
                             stockStatus: "SOLD_OUT",
                           })
                         }
-                        className="px-2.5 py-1 rounded-full border border-[#17352B] bg-[#C7432B] text-white text-[10px] font-extrabold uppercase cursor-pointer ml-auto"
+                        className="px-2.5 py-1 rounded-full border border-[#17352B] bg-[#C7432B] text-white text-[10px] font-extrabold uppercase cursor-pointer ml-auto disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         Habis
                       </button>

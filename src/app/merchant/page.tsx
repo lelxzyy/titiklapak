@@ -20,7 +20,7 @@ import type { LatLng } from "@/lib/sunmor-graph";
 import { getLocationMeta } from "@/lib/locations-meta";
 import { formatAutoCodePreview } from "@/lib/stand-code";
 import { compressUploadedImage } from "@/lib/image-upload";
-import { isDataImageUrl, safeImageSrc } from "@/lib/validators";
+import { isDataImageUrl, safeImageSrc, validateOperatingHours } from "@/lib/validators";
 import {
   Store,
   Plus,
@@ -68,6 +68,9 @@ interface DashboardStand extends MapStand {
   categoryId: string;
   zoneId: string;
   statusUpdatedAt: string;
+  category: MapStand["category"] & { isActive?: boolean | null };
+  zone: MapStand["zone"] & { isActive?: boolean | null };
+  location?: (NonNullable<MapStand["location"]> & { isActive?: boolean | null }) | null;
   products: Array<{
     id: string;
     name: string;
@@ -260,6 +263,9 @@ export default function MerchantDashboardPage() {
 
   const syncProfileForm = useCallback((stand: DashboardStand) => {
     const parsedDays = parseOpenDays(stand.openDays);
+    const isAdminRejectionNote = Boolean(
+      stand.statusNote?.startsWith("[Ditolak Admin]")
+    );
     setProfileForm({
       name: stand.name,
       ownerName: stand.ownerName,
@@ -268,7 +274,8 @@ export default function MerchantDashboardPage() {
       openDays: parsedDays.valid ? parsedDays.normalized : "Sunday",
       openTime: stand.openTime,
       closeTime: stand.closeTime,
-      statusNote: stand.statusNote ?? "",
+      // Jangan campur catatan penolakan internal admin ke kolom catatan publik pedagang
+      statusNote: isAdminRejectionNote ? "" : stand.statusNote ?? "",
       lat: stand.lat,
       lng: stand.lng,
       zoneId: stand.zoneId,
@@ -443,7 +450,13 @@ export default function MerchantDashboardPage() {
   async function updateStandStatus(nextStatus: string, noteOverride?: string) {
     if (!activeStand) return;
     const targetCode = activeStand.code;
-    const nextNote = noteOverride ?? profileForm.statusNote;
+    const preserveRejectionNote =
+      noteOverride === undefined &&
+      Boolean(activeStand.statusNote?.startsWith("[Ditolak Admin]")) &&
+      !profileForm.statusNote.trim();
+    const nextNote = preserveRejectionNote
+      ? activeStand.statusNote
+      : (noteOverride ?? profileForm.statusNote);
     const nowIso = new Date().toISOString();
 
     // Update UI optimistik secara instan (0ms delay)
@@ -471,7 +484,7 @@ export default function MerchantDashboardPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           manualStatus: nextStatus,
-          statusNote: nextNote,
+          ...(!preserveRejectionNote ? { statusNote: nextNote } : {}),
         }),
       });
       if (!res.ok) {
@@ -543,12 +556,23 @@ export default function MerchantDashboardPage() {
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     if (!activeStand || savingProfile) return;
+    const hoursValidation = validateOperatingHours(
+      profileForm.openTime,
+      profileForm.closeTime
+    );
+    if (!hoursValidation.valid) {
+      notify(hoursValidation.error || t("mToastProfileFail"));
+      return;
+    }
     setSavingProfile(true);
     try {
+      // Jangan kirim statusNote di form profil agar catatan status/penolakan tidak ikut tertimpa
+      const { statusNote: _ignoredNote, ...profilePayload } = profileForm;
+      void _ignoredNote;
       const res = await fetch(`/api/stands/${activeStand.code}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profileForm),
+        body: JSON.stringify(profilePayload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -842,15 +866,82 @@ export default function MerchantDashboardPage() {
 
   const currentStatusMeta =
     STATUS_OPTIONS.find((o) => o.value === statusDraft) ?? STATUS_OPTIONS[0];
+  const activeStandRejectionReason = activeStand?.statusNote?.startsWith(
+    "[Ditolak Admin]"
+  )
+    ? activeStand.statusNote.replace(/^\[Ditolak Admin\]\s*/i, "").trim()
+    : null;
+  const savedPublicNote = activeStandRejectionReason
+    ? ""
+    : activeStand?.statusNote ?? "";
   const statusDirty =
     Boolean(activeStand) &&
     (statusDraft !== activeStand?.manualStatus ||
-      profileForm.statusNote !== (activeStand?.statusNote ?? ""));
+      profileForm.statusNote !== savedPublicNote);
   const locationDirty =
     Boolean(activeStand) &&
     (Math.abs(profileForm.lat - (activeStand?.lat ?? 0)) > 1e-6 ||
       Math.abs(profileForm.lng - (activeStand?.lng ?? 0)) > 1e-6 ||
       profileForm.zoneId !== activeStand?.zoneId);
+
+  const disabledScopes: string[] = [];
+  if (activeStand?.location?.isActive === false) {
+    disabledScopes.push(
+      lang === "en"
+        ? `area "${activeStand.location.name}"`
+        : `kawasan "${activeStand.location.name}"`
+    );
+  }
+  if (activeStand?.zone?.isActive === false) {
+    disabledScopes.push(
+      lang === "en"
+        ? `zone "${activeStand.zone.code}"`
+        : `zona "${activeStand.zone.code}"`
+    );
+  }
+  if (activeStand?.category?.isActive === false) {
+    disabledScopes.push(
+      lang === "en"
+        ? `category "${categoryName(activeStand.category.slug, activeStand.category.name)}"`
+        : `kategori "${categoryName(activeStand.category.slug, activeStand.category.name)}"`
+    );
+  }
+
+  const hoursCheck = validateOperatingHours(
+    profileForm.openTime,
+    profileForm.closeTime
+  );
+
+  // Pastikan kategori & zona booth saat ini tetap muncul di dropdown meski sedang dinonaktifkan admin
+  const profileCategoryOptions: Array<CategoryOption & { inactive: boolean }> =
+    activeStand && !categories.some((c) => c.id === activeStand.categoryId)
+      ? [
+          ...categories.map((c) => ({ ...c, inactive: false })),
+          {
+            id: activeStand.category.id,
+            name: activeStand.category.name,
+            slug: activeStand.category.slug,
+            inactive: true,
+          },
+        ]
+      : categories.map((c) => ({ ...c, inactive: false }));
+
+  const profileZoneOptions =
+    activeStand && !activeMapZones.some((z) => z.id === activeStand.zoneId)
+      ? [
+          ...activeMapZones.map((z) => ({
+            id: z.id,
+            label: zoneOptionLabel(z),
+          })),
+          {
+            id: activeStand.zone.id,
+            label: `${activeStand.zone.code} (${lang === "en" ? "Inactive" : "Nonaktif"})`,
+          },
+        ]
+      : activeMapZones.map((z) => ({
+          id: z.id,
+          label: zoneOptionLabel(z),
+        }));
 
   if (loading) {
     return (
@@ -1052,7 +1143,7 @@ export default function MerchantDashboardPage() {
             <div className="flex gap-2">
               <button
                 type="submit"
-                disabled={creatingStand}
+                disabled={creatingStand || !newStand.categoryId || !newStand.zoneId}
                 className="rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] px-5 py-2 text-xs font-extrabold uppercase cursor-pointer disabled:opacity-60"
               >
                 {creatingStand ? t("dSaving") : t("mSaveNewStand")}
@@ -1177,26 +1268,55 @@ export default function MerchantDashboardPage() {
               </div>
             )}
 
-            {/* Status Persetujuan Admin (selalu terlihat jelas baik Disetujui maupun Menunggu) */}
+            {/* Status Persetujuan & Visibilitas Publik (jujur termasuk jika kawasan/zona/kategori sedang nonaktif atau ada catatan penolakan admin) */}
             {activeStand.isVerified ? (
-              <div
-                role="status"
-                className="rounded-2xl bg-[#dff2e4] text-[#11603f] border-[1.5px] border-[#17624A]/50 px-4 py-3 text-xs sm:text-sm font-bold flex items-start gap-2.5"
-              >
-                <BadgeCheck className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  {lang === "en"
-                    ? "Admin Approved — This booth is live and visible in the public catalog and zone map."
-                    : "Disetujui Admin — Booth ini sudah tampil di katalog dan peta publik untuk pengunjung."}
-                </span>
-              </div>
+              disabledScopes.length > 0 ? (
+                <div
+                  role="status"
+                  className="rounded-2xl bg-[#fff0c2] text-[#7a5600] border-[1.5px] border-[#d97c06] px-4 py-3 text-xs sm:text-sm font-bold flex items-start gap-2.5"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {lang === "en"
+                      ? `Approved, but temporarily hidden from visitors because ${disabledScopes.join(", ")} is currently disabled by Admin.`
+                      : `Booth sudah disetujui, namun sementara disembunyikan dari pengunjung karena ${disabledScopes.join(", ")} sedang dinonaktifkan sementara oleh Admin.`}
+                  </span>
+                </div>
+              ) : (
+                <div
+                  role="status"
+                  className="rounded-2xl bg-[#dff2e4] text-[#11603f] border-[1.5px] border-[#17624A]/50 px-4 py-3 text-xs sm:text-sm font-bold flex items-start gap-2.5"
+                >
+                  <BadgeCheck className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {lang === "en"
+                      ? "Admin Approved — This booth is live and visible in the public catalog and zone map."
+                      : "Disetujui Admin — Booth ini sudah tampil di katalog dan peta publik untuk pengunjung."}
+                  </span>
+                </div>
+              )
             ) : (
               <div
                 role="status"
-                className="rounded-2xl bg-[#fff0c2] text-[#7a5600] border-[1.5px] border-[#d97c06] px-4 py-3 text-xs sm:text-sm font-bold flex items-start gap-2.5"
+                className="rounded-2xl bg-[#fff0c2] text-[#7a5600] border-[1.5px] border-[#d97c06] px-4 py-3 text-xs sm:text-sm font-bold space-y-2"
               >
-                <Clock className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{t("mPendingApproval")}</span>
+                <div className="flex items-start gap-2.5">
+                  <Clock className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{t("mPendingApproval")}</span>
+                </div>
+                {activeStandRejectionReason && (
+                  <div className="rounded-xl bg-[#f8e2dc] text-[#8d2c19] border border-[#C7432B]/50 px-3 py-2 text-xs font-semibold flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>
+                        {lang === "en"
+                          ? "Admin Review Note:"
+                          : "Catatan Peninjauan Admin:"}
+                      </strong>{" "}
+                      {activeStandRejectionReason}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1516,7 +1636,8 @@ export default function MerchantDashboardPage() {
                         id="m-new-prod-price"
                         type="number"
                         required
-                        min={500}
+                        min={0}
+                        max={50000000}
                         value={newProd.price}
                         onChange={(e) =>
                           setNewProd({ ...newProd, price: Number(e.target.value) })
@@ -1533,6 +1654,7 @@ export default function MerchantDashboardPage() {
                         type="number"
                         required
                         min={0}
+                        max={10000}
                         value={newProd.stockQty}
                         onChange={(e) =>
                           setNewProd({
@@ -1842,13 +1964,14 @@ export default function MerchantDashboardPage() {
                                 <div className="flex items-center gap-1.5">
                                   <button
                                     type="button"
+                                    disabled={prod.stockQty <= 0}
                                     aria-label={`Kurangi stok ${prod.name}`}
                                     onClick={() =>
                                       adjustProductStock(prod.id, {
                                         stockQty: Math.max(0, prod.stockQty - 1),
                                       })
                                     }
-                                    className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer"
+                                    className="min-w-[34px] h-9 px-2 rounded-full border-[1.5px] border-[#17352B] bg-[#FFFDF7] text-xs font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                   >
                                     -1
                                   </button>
@@ -1878,12 +2001,13 @@ export default function MerchantDashboardPage() {
                                   </button>
                                   <button
                                     type="button"
+                                    disabled={prod.stockStatus === "SOLD_OUT"}
                                     aria-label={`Tandai habis ${prod.name}`}
                                     onClick={() => {
                                       setConfirmDeleteId(null);
                                       setConfirmSoldOutId(prod.id);
                                     }}
-                                    className="px-3 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[11px] font-extrabold uppercase cursor-pointer"
+                                    className="px-3 h-9 rounded-full border-[1.5px] border-[#17352B] bg-[#C7432B] text-[#FFFDF7] text-[11px] font-extrabold uppercase cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                                   >
                                     {t("mSoldOutBtn")}
                                   </button>
@@ -2092,23 +2216,30 @@ export default function MerchantDashboardPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Time24Select
-                    id="m-open-time"
-                    label={t("mOpenTime")}
-                    value={profileForm.openTime}
-                    onChange={(next) =>
-                      setProfileForm({ ...profileForm, openTime: next })
-                    }
-                  />
-                  <Time24Select
-                    id="m-close-time"
-                    label={t("mCloseTime")}
-                    value={profileForm.closeTime}
-                    onChange={(next) =>
-                      setProfileForm({ ...profileForm, closeTime: next })
-                    }
-                  />
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Time24Select
+                      id="m-open-time"
+                      label={t("mOpenTime")}
+                      value={profileForm.openTime}
+                      onChange={(next) =>
+                        setProfileForm({ ...profileForm, openTime: next })
+                      }
+                    />
+                    <Time24Select
+                      id="m-close-time"
+                      label={t("mCloseTime")}
+                      value={profileForm.closeTime}
+                      onChange={(next) =>
+                        setProfileForm({ ...profileForm, closeTime: next })
+                      }
+                    />
+                  </div>
+                  {!hoursCheck.valid && (
+                    <p className="text-[11px] font-bold text-[#C7432B]">
+                      {hoursCheck.error}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2118,6 +2249,7 @@ export default function MerchantDashboardPage() {
                     </label>
                     <select
                       id="m-category"
+                      name="merchantCategory"
                       value={profileForm.categoryId}
                       onChange={(e) =>
                         setProfileForm({
@@ -2127,9 +2259,12 @@ export default function MerchantDashboardPage() {
                       }
                       className="w-full h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
                     >
-                      {categories.map((c) => (
+                      {profileCategoryOptions.map((c) => (
                         <option key={c.id} value={c.id}>
                           {categoryName(c.slug, c.name)}
+                          {c.inactive
+                            ? ` (${lang === "en" ? "Inactive" : "Nonaktif"})`
+                            : ""}
                         </option>
                       ))}
                     </select>
@@ -2159,9 +2294,9 @@ export default function MerchantDashboardPage() {
                       }}
                       className="w-full h-10 pl-3 pr-8 rounded-xl border-[1.5px] border-[#17352B] bg-[#FBF3DF] text-xs font-bold cursor-pointer"
                     >
-                      {activeMapZones.map((z) => (
+                      {profileZoneOptions.map((z) => (
                         <option key={z.id} value={z.id}>
-                          {zoneOptionLabel(z)}
+                          {z.label}
                         </option>
                       ))}
                     </select>
@@ -2170,7 +2305,7 @@ export default function MerchantDashboardPage() {
 
                 <button
                   type="submit"
-                  disabled={savingProfile}
+                  disabled={savingProfile || !hoursCheck.valid}
                   className="inline-flex items-center gap-2 rounded-full bg-[#17352B] text-[#FBF3DF] border-[1.5px] border-[#17352B] px-6 py-3 text-xs font-extrabold uppercase tracking-wider hover:bg-[#C7432B] cursor-pointer disabled:opacity-60"
                 >
                   <Save className="w-4 h-4" />{" "}

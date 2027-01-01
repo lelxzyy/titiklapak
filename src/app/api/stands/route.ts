@@ -373,7 +373,7 @@ export async function POST(req: Request) {
             openTime,
             closeTime,
             manualStatus: "OPEN",
-            statusNote: "Baru terdaftar di Titik Lapak.",
+            statusNote: "Baru terdaftar di TitikLapak.",
             statusUpdatedAt: new Date(),
             isFeatured: user.role === "ADMIN" ? body.isFeatured === true : false,
             // Booth pedagang selalu menunggu persetujuan admin sebelum tampil publik
